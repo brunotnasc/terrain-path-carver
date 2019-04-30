@@ -1,0 +1,2 @@
+Assets/Heightmap.psd filter=lfs diff=lfs merge=lfs -text
+Assets/Textures/Heightmap.psd filter=lfs diff=lfs merge=lfs -text

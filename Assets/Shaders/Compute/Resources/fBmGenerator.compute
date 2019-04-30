@@ -1,0 +1,84 @@
+﻿// *************************************** //
+// Author: Bruno Torres do Nascimento
+// Last modified: Apr 29 2019
+// *************************************** //
+
+#pragma kernel FillTexture
+
+#include "UnityCG.cginc"
+
+///////////////////////// VARIABLES //////////
+
+struct NoiseParameters
+{
+    int seed;
+    float2 offset;
+    int octaves;
+    float lacunarity;
+    float gain;
+    float scale;
+}
+
+NoiseParameters _Params;
+RWStructuredBuffer<float> _TargetTex;
+int _TexResolution;
+
+///////////////////////// FUNCTIONS //////////
+
+float random (float2 st)
+{
+    return fract(sin(dot(st.xy, vec2(12.9898,78.233))) * 43758.5453123);
+}
+
+float noise (float2 st) {
+    float2 i = floor(st);
+    float2 f = frac(st);
+
+    // Four corners in 2D of a tile
+    float a = random(i);
+    float b = random(i + float2(1.0, 0.0));
+    float c = random(i + float2(0.0, 1.0));
+    float d = random(i + float2(1.0, 1.0));
+
+    float2 u = f * f * (3.0 - 2.0 * f);
+
+    return lerp(a, b, u.x) +
+            (c - a) * u.y * (1.0 - u.x) +
+            (d - b) * u.x * u.y;
+}
+
+#define OCTAVES 6
+float fbm (float2 st) {
+    // Initial values
+    float value = 0.0;
+    float amplitude = .5;
+    float frequency = 0.;
+    //
+    // Loop of octaves
+    for (int i = 0; i < OCTAVES; i++) {
+        value += amplitude * noise(st);
+        st *= 2.;
+        amplitude *= .5;
+    }
+    return value;
+}
+
+/// Samples and normalizes all the height values (considering the Vector Features) used to create the terrain collider.
+[numthreads(8, 8, 1)]
+void FillTexture(uint3 id : SV_DispatchThreadID)
+{
+	if (id.x >= _TexResolution || id.y >= _TexResolution)
+	{
+		return;
+	}
+
+	
+    
+
+
+
+
+	float noiseValue = 1;
+
+	_TargetTex[id.xy] = noiseValue;
+}

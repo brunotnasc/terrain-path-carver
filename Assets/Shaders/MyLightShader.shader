@@ -35,19 +35,20 @@ Shader "My Custom/My Lighting"
 		[HideInInspector] _ZWrite ("_ZWrite", Float) = 1
 	}
 
-	//CustomEditor "MyLightingShaderGUI"
+	CustomEditor "MyLightingShaderGUI"
 	
 	CGINCLUDE
 
-	// #define BINORMAL_PER_FRAGMENT // calculates the binormal vector in the fragment program
-	// #define FOG_DISTANCE // uses the distance from the camera to the fragmente, otherwise uses the fragment depth
-	#define PARALLAX_BIAS 0 // bias is used to reduce artifacts at shallow view angles
-	// #define PARALLAX_OFFSET_LIMITING // good only at low strengths; slightly cheaper
-	#define PARALLAX_RAYMARCHING_STEPS 10 // number of samples using Parallax Raymarching
-	#define PARALLAX_RAYMARCHING_INTERPOLATE // linearly interpolates between step during Raymarching for smoother results
-	#define PARALLAX_RAYMARCHING_SEARCH_STEPS 3 // number of binary search steps between the last two Raymarching samples; for smoother results
-	#define PARALLAX_FUNCTION ParallaxRaymarching
-	#define PARALLAX_SUPPORT_SCALED_DYNAMIC_BATCHING
+	#define BINORMAL_PER_FRAGMENT // calculates the binormal vector in the fragment program
+	#define FOG_DISTANCE // uses the distance from the camera to the fragmente, otherwise uses the fragment depth
+
+	// #define PARALLAX_BIAS 0 // bias is used to reduce artifacts at shallow view angles
+	// // #define PARALLAX_OFFSET_LIMITING // good only at low strengths; slightly cheaper
+	// #define PARALLAX_RAYMARCHING_STEPS 10 // number of samples using Parallax Raymarching
+	// #define PARALLAX_RAYMARCHING_INTERPOLATE // linearly interpolates between step during Raymarching for smoother results
+	// #define PARALLAX_RAYMARCHING_SEARCH_STEPS 3 // number of binary search steps between the last two Raymarching samples; for smoother results
+	// #define PARALLAX_FUNCTION ParallaxRaymarching
+	// #define PARALLAX_SUPPORT_SCALED_DYNAMIC_BATCHING
 
 	#define _PARALLAX_MAP
 	#define VERTEX_DISPLACEMENT_INSTEAD_OF_PARALLAX

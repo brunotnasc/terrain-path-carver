@@ -360,7 +360,7 @@ float3 CalculateNormal (float l, float r, float t, float b, float normalStrength
 void CreateNormalAndTanget(float2 uv, inout float3 normal, inout float3 tangent)
 {
     const float3 offset = float3(-1, 0, 1);
-
+    
     float l = SAMPLE_TEX2D_LOD(_MainTex, float4(uv.xy + _MainTex_TexelSize.xy * offset.xy, 0, 0)).r;
     float r = SAMPLE_TEX2D_LOD(_MainTex, float4(uv.xy + _MainTex_TexelSize.xy * offset.zy, 0, 0)).r;
     float t = SAMPLE_TEX2D_LOD(_MainTex, float4(uv.xy + _MainTex_TexelSize.xy * offset.yz, 0, 0)).r;
@@ -382,8 +382,6 @@ InterpolatorsVertex vert (VertexData v)
 
     i.uv.xy = TRANSFORM_TEX(v.uv, _MainTex);
     i.uv.zw = TRANSFORM_TEX(v.uv, _DetailTex);
-
-
 
     #if VERTEX_DISPLACEMENT
         float displacement = SAMPLE_TEX2D_LOD(_MainTex, float4(i.uv.xy, 0, 0)).r;

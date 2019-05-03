@@ -1,0 +1,25 @@
+﻿// *************************************** //
+// Author: Bruno Torres do Nascimento
+// Last modified: Apr 16 2019
+// *************************************** //
+
+#pragma kernel SampleScreenPosition
+
+#include "UnityCG.cginc"
+
+float2 _SampleUV; // cursor UV
+float4x4 _InvViewMatrix; // cameraToWorld
+sampler2D _CameraDepthTexture; // global; sometimes it's not set in the first two frames
+RWStructuredBuffer<float4> _PositionOutputBuffer; // output world space position with offset
+
+// 
+// http://www.thelazydev.net/86_/toolbox-of-shading-4-reconstructing-world-positions-in-post-processing/
+[numthreads(1, 1, 1)]
+void SampleScreenPosition (uint3 id : SV_DispatchThreadID)
+{
+	float linearDepth = LinearEyeDepth(SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture, float4(_SampleUV, 0, 0)));
+	float3 vPos = float3((_SampleUV * 2 - 1) * unity_CameraInvProjection._11_22, -1) * linearDepth;
+	float4 wsPos = mul(_InvViewMatrix, float4(vPos, 1));
+	wsPos.w = linearDepth;
+	_PositionOutputBuffer[0] = wsPos;
+}

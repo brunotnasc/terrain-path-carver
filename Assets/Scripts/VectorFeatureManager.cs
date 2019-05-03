@@ -65,6 +65,8 @@ public class VectorFeatureManager : MonoBehaviour
         Vector2Int cellA = new Vector2Int(cellIndexA % hashSize, cellIndexA / hashSize);
         Vector2Int cellB = new Vector2Int(cellIndexB % hashSize, cellIndexB / hashSize);
 
+
+
         // TODO
     }
 
@@ -73,4 +75,70 @@ public class VectorFeatureManager : MonoBehaviour
     //    Bounds bounds = new Bounds(cell * CellSize, CellSize);
     //    return bounds;
     //}
+
+
+}
+
+
+namespace MyGeometry
+{
+    public struct LineSegment2D
+    {
+        public static float 
+
+        public Vector2 a;
+        public Vector2 b;
+
+        public Vector2 Dir { get { return b - a; } }
+        public Vector2 Perp { get { return new Vector2(-Dir.y, Dir.x); } }
+
+        public LineSegment2D(Vector2 a, Vector2 b)
+        {
+            this.a = a;
+            this.b = b;
+        }
+
+        public float Dot(LineSegment2D other)
+        {
+            return Dir.x * other.Dir.x + Dir.y + other.Dir.y;
+        }
+
+        public float PerpDot(LineSegment2D other)
+        {
+            return Perp.x * other.Dir.x + Perp.y + other.Dir.y;
+        }
+
+        public float DotPerp(LineSegment2D other)
+        {
+            return Dir.x * other.Perp.x + Dir.y + other.Perp.y;
+        }
+
+        public bool IsParallel(LineSegment2D other)
+        {
+            return PerpDot(other) == 0f;
+        }
+
+        public bool Intersects(LineSegment2D other)
+        {
+            if (IsParallel(other))
+            {
+
+            }
+            else
+            {
+                float t = (other.Perp.x * (other.a.x - a.x) + other.Perp.y * (other.a.y - a.y)) / (DotPerp(other));
+                float s = (Perp.x * (a.x - other.a.x) + Perp.y * (a.y - other.a.y)) / (PerpDot(other));
+
+                return t >= 0f && t <= 1f && s >= 0f && s <= 1f;
+            }
+
+
+        }
+
+        public bool ContainsPoint(Vector2 point)
+        {
+            float t = 0f;
+        }
+
+    }
 }

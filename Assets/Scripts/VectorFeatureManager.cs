@@ -79,66 +79,131 @@ public class VectorFeatureManager : MonoBehaviour
 
 }
 
+public static class GeometryExtensions
+{
+    public static Vector2 XZ(this Vector3 vec)
+    {
+        return new Vector2(vec.x, vec.z);
+    }
+}
+
 
 namespace MyGeometry
 {
     public struct LineSegment2D
     {
-        public static float 
+        public static float Tolerance = 1e-05f; // ~zero
 
-        public Vector2 a;
-        public Vector2 b;
-
-        public Vector2 Dir { get { return b - a; } }
-        public Vector2 Perp { get { return new Vector2(-Dir.y, Dir.x); } }
+        public readonly Vector2 a;
+        public readonly Vector2 b;
+        public readonly Vector2 ab;
+        public readonly Vector2 abPerp;
 
         public LineSegment2D(Vector2 a, Vector2 b)
         {
             this.a = a;
             this.b = b;
+            ab = b - a;
+            abPerp = new Vector2(-ab.y, ab.x);
         }
 
         public float Dot(LineSegment2D other)
         {
-            return Dir.x * other.Dir.x + Dir.y + other.Dir.y;
+            return ab.x * other.ab.x + ab.y * other.ab.y;
         }
 
         public float PerpDot(LineSegment2D other)
         {
-            return Perp.x * other.Dir.x + Perp.y + other.Dir.y;
+            return abPerp.x * other.ab.x + abPerp.y * other.ab.y;
         }
 
         public float DotPerp(LineSegment2D other)
         {
-            return Dir.x * other.Perp.x + Dir.y + other.Perp.y;
+            return ab.x * other.abPerp.x + ab.y * other.abPerp.y;
         }
 
         public bool IsParallel(LineSegment2D other)
         {
-            return PerpDot(other) == 0f;
+            return Mathf.Abs(PerpDot(other)) <= Tolerance;
         }
 
-        public bool Intersects(LineSegment2D other)
+        public bool Intersects(LineSegment2D line)
         {
-            if (IsParallel(other))
+            if (IsParallel(line))
             {
+                LineSegment2D ac = new LineSegment2D(a, line.a);
+                float kac = PerpDot(ac);
 
+                //float kac = abPerp.x * (line.a.x - a.x) + abPerp.y * (line.a.y - a.y);
+                if (Mathf.Abs(kac) > Tolerance)
+                {
+                    /// Non collinear
+                    return false;
+                }
+                else
+                {
+                    float t0 = Dot(ac) / Dot(this);
+                    float t1 = t0 + Dot(line) / Dot(this);
+
+                    /// true if t0..t1 overlaps 0..1
+                    return
+                        (t0 >= 0f && t0 <= 1f) ||              /// t0 in 0..1
+                        (t0 < 0f && ((t1 - t0) >= (-t0))) ||   /// overlaps from the left
+                        (t0 > 1f && ((t0 - t1) >= (t0 - 1f))); /// overlaps from the right
+                }
             }
             else
             {
-                float t = (other.Perp.x * (other.a.x - a.x) + other.Perp.y * (other.a.y - a.y)) / (DotPerp(other));
-                float s = (Perp.x * (a.x - other.a.x) + Perp.y * (a.y - other.a.y)) / (PerpDot(other));
-
+                float t = (line.abPerp.x * (line.a.x - a.x) + line.abPerp.y * (line.a.y - a.y)) / (DotPerp(line));
+                float s = (abPerp.x * (a.x - line.a.x) + abPerp.y * (a.y - line.a.y)) / (PerpDot(line));
                 return t >= 0f && t <= 1f && s >= 0f && s <= 1f;
             }
-
-
         }
 
-        public bool ContainsPoint(Vector2 point)
+        public bool Intersects(Rect rect)
         {
-            float t = 0f;
+            if (rect.Contains(a) || rect.Contains(b))
+            {
+                return true;
+            }
+
+            /// Rect corners
+            Vector2 c0 = new Vector2(rect.xMin, rect.yMin);
+            Vector2 c1 = new Vector2(rect.xMax, rect.yMin);
+            Vector2 c2 = new Vector2(rect.xMax, rect.yMax);
+            Vector2 c3 = new Vector2(rect.xMin, rect.yMax);
+            /// Rect sides
+            LineSegment2D l0 = new LineSegment2D(c0, c1);
+            LineSegment2D l1 = new LineSegment2D(c1, c2);
+            LineSegment2D l2 = new LineSegment2D(c2, c3);
+            LineSegment2D l3 = new LineSegment2D(c3, c0);
+
+            return Intersects(l0) || Intersects(l1) || Intersects(l2) || Intersects(l3);
         }
 
+        /// https://www.lucidar.me/en/mathematics/check-if-a-point-belongs-on-a-line-segment/
+        public bool Contains(Vector2 point)
+        {
+            LineSegment2D ac = new LineSegment2D(a, point);
+            if (!IsParallel(ac))
+            {
+                return false;
+            }
+            float kac = Dot(ac);
+            float kab = Dot(this);
+            return (0 <= kac) && (kac <= kab);
+        }
+
+        public bool Contains(LineSegment2D line)
+        {
+            return Contains(line.a) && Contains(line.b);
+        }
+
+        public bool IsContained(Rect rect)
+        {
+            return
+                !(a.x < rect.xMin || a.x > rect.xMax || a.y < rect.yMin || a.y > rect.yMax ||
+                  b.x < rect.xMin || b.x > rect.xMax || b.y < rect.yMin || b.y > rect.yMax);
+        }
     }
 }

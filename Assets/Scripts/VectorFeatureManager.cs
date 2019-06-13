@@ -14,8 +14,7 @@ public class VectorFeatureManager : MonoBehaviour
             return new Vector2(transform.lossyScale.x / hashSize, transform.lossyScale.z / hashSize);
         }
     }
-
-
+    
     private List<int>[] hash;
 
     private int HashFunction(Vector3 point)

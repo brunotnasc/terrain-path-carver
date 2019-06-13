@@ -401,7 +401,7 @@ InterpolatorsVertex vert (VertexData v)
 
     #if VERTEX_DISPLACEMENT
         float displacement = GetDisplacement(i.uv.xy);
-        displacement = (displacement - 0.5) * _DisplacementStrength;
+        displacement = (displacement) * _DisplacementStrength;
         v.normal = normalize(v.normal);
         v.vertex.xyz += v.normal * displacement;
 
@@ -481,6 +481,11 @@ FragmentOutput frag (Interpolators i)
     float3 albedo = ALBEDO_FUNCTION(i);
     float3 albedo2 = UNITY_SAMPLE_TEX2D(_SecondaryTex, i.uv.zw).rgb;
     albedo = lerp(albedo, albedo2, t);
+
+    albedo = lerp(albedo, 
+        UNITY_SAMPLE_TEX2D(_RoadTex, i.uv.xy).rgb, 
+        smoothstep(12 * _Slider3, 10 * _Slider3, GetDistanceToRoad(i.worldPos.xz)));
+
     albedo = DiffuseAndSpecularFromMetallic(albedo, GetMetallic(i), specularTint, oneMinusReflectivity);
 
     #if defined(_RENDERING_TRANSPARENT)

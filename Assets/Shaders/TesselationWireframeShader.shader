@@ -44,6 +44,10 @@ Shader "My Custom/Tessellation Wireframe"
 
 		[NoScaleOffset] _DetailMask ("Detail Mask", 2D) = "white" {}
 
+		_Slider1 ("Slider 1", Range(0, 2)) = 0.5
+		_Slider2 ("Slider 2", Range(0, 2)) = 0.5
+		_Slider3 ("Slider 3", Range(0, 2)) = 0.5
+
 		_Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
 
 		_WireframeColor ("Wireframe Color", Color) = (0, 0, 0)

@@ -348,6 +348,13 @@ public class MyLightingShaderGUI : ShaderGUI
     {
         GUILayout.Label("Advanced Options", EditorStyles.boldLabel);
         editor.EnableInstancingField();
+
+        MaterialProperty slider1 = FindProperty("_Slider1");
+        MaterialProperty slider2 = FindProperty("_Slider2");
+        MaterialProperty slider3 = FindProperty("_Slider3");
+        editor.ShaderProperty(slider1, MakeLabel(slider1));
+        editor.ShaderProperty(slider2, MakeLabel(slider2));
+        editor.ShaderProperty(slider3, MakeLabel(slider3));
     }
 
     void DoWireframe()

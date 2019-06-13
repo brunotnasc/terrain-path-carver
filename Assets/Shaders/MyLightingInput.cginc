@@ -8,6 +8,7 @@
 
 #include "UnityPBSLighting.cginc"
 #include "AutoLight.cginc"
+#include "Noise.cginc"
 
 #define TESSELLATION_TANGENT 1
 #define TESSELLATION_UV1 1
@@ -188,6 +189,10 @@ UNITY_INSTANCING_BUFFER_START(InstanceProperties)
     UNITY_DEFINE_INSTANCED_PROP(float4, _Color)
 UNITY_INSTANCING_BUFFER_END(InstanceProperties)
 
+float _Slider1, _Slider2, _Slider3; // Debug only
+
+#include "MyVectorFeatures.cginc"
+
 ///////////////////////// FUNCTIONS //////////
 
 float GetMetallic (Interpolators i)
@@ -234,6 +239,10 @@ float GetOcclusion(Interpolators i)
 
 float GetDetailMask(Interpolators i)
 {
+    //return saturate(pow(fbm(i.worldPos.xz / 1024), 3));
+
+    return smoothstep(_Slider1, _Slider2, pow(UNITY_SAMPLE_TEX2D(_DisplacementMap, i.worldPos.xz / _MainTex_ST.xy).g, 2));
+
     #if defined(_DETAIL_MASK)
         return UNITY_SAMPLE_TEX2D(_DetailMask, i.uv.xy).a;
     #else
@@ -246,7 +255,7 @@ float3 GetAlbedo (Interpolators i)
     float3 albedo = UNITY_SAMPLE_TEX2D(_MainTex, i.uv.xy).rgb * UNITY_ACCESS_INSTANCED_PROP(InstanceProperties, _Color).rgb;
     #if defined(_DETAIL_ALBEDO_MAP)
         float3 details = UNITY_SAMPLE_TEX2D(_DetailTex, i.uv.zw) * unity_ColorSpaceDouble;
-        albedo = lerp(albedo, albedo * details, GetDetailMask(i));
+        albedo = lerp(albedo, details, GetDetailMask(i));
     #endif
     return albedo;
 }
@@ -274,6 +283,7 @@ float3 GetTangentSpaceNormal (Interpolators i)
     #if defined(_DETAIL_NORMAL_MAP)
         float3 detailNormal = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_DetailNormalMap, i.uv.zw), _DetailBumpScale);
         detailNormal = lerp(float3(0, 0, 1), detailNormal, GetDetailMask(i));
+        normal = lerp(float3(0, 0, 1), normal, 1 - GetDetailMask(i));
         normal = BlendNormals(normal, detailNormal);
     #endif
     return normal;

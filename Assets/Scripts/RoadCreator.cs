@@ -28,7 +28,30 @@ public class RoadCreator : MonoBehaviour
     public KeyCode polyLineToggleKey = KeyCode.P;
     public KeyCode boundsToggleKey = KeyCode.B;
 
-    private List<Vector3> pointsList;
+    public List<Vector3> PointsList { get; private set; }
+
+    public ComputeBuffer Points2DBuffer
+    {
+        get
+        {
+            if(PointsList.Count == 0)
+                return m_Points2DBuffer;
+
+            if (m_Points2DBuffer == null || m_Points2DBuffer.count != PointsList.Count)
+            {
+                m_Points2DBuffer?.Release();
+                m_Points2DBuffer = new ComputeBuffer(PointsList.Count, 2 * sizeof(float));
+            }
+
+            List<Vector2> pointsList2D = PointsList.ConvertAll(p => new Vector2(p.x, p.z));
+            m_Points2DBuffer.SetData(pointsList2D);
+
+            return m_Points2DBuffer;
+        }
+    }
+
+    private ComputeBuffer m_Points2DBuffer;
+
     private Dictionary<Vector3, GameObject> pointsObjects;
     private Material pointMaterial;
     private Material polyLineMaterial;
@@ -50,6 +73,8 @@ public class RoadCreator : MonoBehaviour
 
     private bool isInitialized = false;
 
+    public UnityEngine.Events.UnityAction OnPointsListChanged { get; set; }
+
     void Start()
     {
         CreateLineMaterial(out polyLineMaterial, polyLineColor);
@@ -57,7 +82,7 @@ public class RoadCreator : MonoBehaviour
         CreatePointMaterial(out pointMaterial, pointColor);
 
         boundingBox = new Bounds(Vector3.zero, Vector3.zero);
-        pointsList = new List<Vector3>();
+        PointsList = new List<Vector3>();
         pointsObjects = new Dictionary<Vector3, GameObject>();
         pointsParent = new GameObject("Points");
         posSampler = FindObjectOfType<WorldSpacePositionSampler>();
@@ -121,7 +146,7 @@ public class RoadCreator : MonoBehaviour
 
     private void OnRenderObject()
     {
-        if (pointsList.Count == 0)
+        if (PointsList.Count == 0)
         {
             return;
         }
@@ -138,7 +163,7 @@ public class RoadCreator : MonoBehaviour
 
         if (showPolygonLine)
         {
-            DrawPolygon(pointsList, closeLoop);
+            DrawPolygon(PointsList, closeLoop);
         }
 
         GL.PopMatrix();
@@ -189,7 +214,7 @@ public class RoadCreator : MonoBehaviour
 
     private void UpdateBounds()
     {
-        if (pointsList.Count == 0)
+        if (PointsList.Count == 0)
         {
             boundingBox.SetMinMax(Vector3.zero, Vector3.zero);
         }
@@ -197,7 +222,7 @@ public class RoadCreator : MonoBehaviour
         Vector3 min = Vector3.positiveInfinity;
         Vector3 max = Vector3.negativeInfinity;
 
-        foreach (Vector3 point in pointsList)
+        foreach (Vector3 point in PointsList)
         {
             min = Vector3.Min(min, point);
             max = Vector3.Max(max, point);
@@ -214,7 +239,7 @@ public class RoadCreator : MonoBehaviour
 
     private void InsertPointInTheClosestSegment()
     {
-        if (pointsList.Count < 2)
+        if (PointsList.Count < 2)
         {
             Debug.LogError("No line segment to append to. The points list must have at least 2 points.");
             return;
@@ -222,21 +247,21 @@ public class RoadCreator : MonoBehaviour
 
         Vector3 point = posSampler.SampleCursorPosition();
 
-        if (pointsList.Count == 2) /// Only one line segment exists
+        if (PointsList.Count == 2) /// Only one line segment exists
         {
             AddPoint(point, 1);
             return;
         }
 
         int index = GetClosestPoint(point);
-        int prevIndex = index == 0 ? 0 : index == (pointsList.Count - 1) ? index - 2 : index - 1;
-        int nextIndex = Mathf.Min(prevIndex + 2, pointsList.Count - 1);
+        int prevIndex = index == 0 ? 0 : index == (PointsList.Count - 1) ? index - 2 : index - 1;
+        int nextIndex = Mathf.Min(prevIndex + 2, PointsList.Count - 1);
 
         index = prevIndex + 1;
 
-        Vector3 lineA = pointsList[index] - pointsList[prevIndex];
-        Vector3 lineB = pointsList[nextIndex] - pointsList[index];
-        Plane dividingPlane = new Plane(lineA + lineB, pointsList[index]);
+        Vector3 lineA = PointsList[index] - PointsList[prevIndex];
+        Vector3 lineB = PointsList[nextIndex] - PointsList[index];
+        Plane dividingPlane = new Plane(lineA + lineB, PointsList[index]);
 
         if (dividingPlane.GetSide(point))
         {
@@ -258,21 +283,23 @@ public class RoadCreator : MonoBehaviour
 
         if (index >= 0)
         {
-            pointsList.Insert(Mathf.Clamp(index, 0, pointsList.Count - 1), point);
+            PointsList.Insert(Mathf.Clamp(index, 0, PointsList.Count - 1), point);
         }
         else
         {
-            pointsList.Add(point);
+            PointsList.Add(point);
         }
 
         GameObject pointObject = Instantiate(pointPrefab, point, Quaternion.identity, pointsParent.transform);
         pointObject.SetActive(true);
         pointsObjects.Add(point, pointObject);
+
+        OnPointsListChanged?.Invoke();
     }
 
     private void RemoveLastPoint()
     {
-        RemovePoint(pointsList.Count - 1);
+        RemovePoint(PointsList.Count - 1);
     }
 
     private void RemoveClosestPoint()
@@ -284,37 +311,39 @@ public class RoadCreator : MonoBehaviour
 
     private void RemovePoint(int index)
     {
-        if (pointsList.Count == 0)
+        if (PointsList.Count == 0)
         {
             Debug.LogWarning("Can't remove from an empty list.");
             return;
         }
 
-        if (index < 0 || index > (pointsList.Count - 1))
+        if (index < 0 || index > (PointsList.Count - 1))
         {
-            Debug.LogError("Invalid index (" + index + " / " + (pointsList.Count - 1) + ")");
+            Debug.LogError("Invalid index (" + index + " / " + (PointsList.Count - 1) + ")");
             return;
         }
 
-        Vector3 p = pointsList[index];
+        Vector3 p = PointsList[index];
         Destroy(pointsObjects[p].gameObject);
         pointsObjects.Remove(p);
-        pointsList.RemoveAt(index);
+        PointsList.RemoveAt(index);
+
+        OnPointsListChanged?.Invoke();
     }
 
     private int GetClosestPoint(Vector3 point)
     {
-        if (pointsList.Count == 0)
+        if (PointsList.Count == 0)
         {
             return -1;
         }
 
         int pointIndex = 0;
-        float closestDistance = Vector3.Distance(pointsList[pointIndex], point);
+        float closestDistance = Vector3.Distance(PointsList[pointIndex], point);
 
-        for (int i = 1; i < pointsList.Count; i++)
+        for (int i = 1; i < PointsList.Count; i++)
         {
-            float currentDistance = Vector3.Distance(pointsList[i], point);
+            float currentDistance = Vector3.Distance(PointsList[i], point);
 
             if (currentDistance < closestDistance)
             {
@@ -333,7 +362,9 @@ public class RoadCreator : MonoBehaviour
             Destroy(g);
         }
         pointsObjects.Clear();
-        pointsList.Clear();
+        PointsList.Clear();
+
+        OnPointsListChanged?.Invoke();
     }
 
     private void DrawPolygon(List<Vector3> polygon, bool closeLoop = true)
@@ -401,6 +432,11 @@ public class RoadCreator : MonoBehaviour
                 g.transform.localScale = new Vector3(pointSize, pointSize, pointSize);
             }
         }
+    }
+
+    private void OnApplicationQuit()
+    {
+        m_Points2DBuffer?.Release();
     }
 
     //private float Determinant(Vector3 a, Vector3 b, Vector3 c)

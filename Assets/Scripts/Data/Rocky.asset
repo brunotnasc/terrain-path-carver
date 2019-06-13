@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: Rocky
   m_EditorClassIdentifier: 
   autoUpdate: 1
-  seed: 16
+  seed: 11
   offset: {x: 0, y: 0}
   octaves: 5
   lacunarity: 2.95

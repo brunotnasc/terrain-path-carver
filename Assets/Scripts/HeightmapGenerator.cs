@@ -3,7 +3,8 @@
 public class HeightmapGenerator : MonoBehaviour
 {
     public int textureResolution = 128;
-    public NoiseSettings noise;
+    public NoiseSettings terrainNoise;
+    public NoiseSettings detailTexNoise;
 
     public RenderTexture HeightmapTexture { get { return heightmapTex; } }
 
@@ -18,7 +19,7 @@ public class HeightmapGenerator : MonoBehaviour
 
     private void Awake()
     {
-        noise.OnValuesUpdated += UpdateTexture;
+        terrainNoise.OnValuesUpdated += UpdateHeightmapTexture;
 
         fBmGenerator = Resources.Load<ComputeShader>("fBmGenerator");
         fillTextureKernel = fBmGenerator.FindKernel("FillTexture");
@@ -28,12 +29,12 @@ public class HeightmapGenerator : MonoBehaviour
 
     private void Start()
     {
-        UpdateTexture();
+        UpdateHeightmapTexture();
     }
 
-    private void UpdateTexture()
+    private void UpdateHeightmapTexture()
     {
-        SetNoiseParameters(noise);
+        SetNoiseParameters(fBmGenerator, terrainNoise);
 
         int gsz = Mathf.CeilToInt(textureResolution / 8f);
         fBmGenerator.Dispatch(fillTextureKernel, gsz, gsz, 1);
@@ -60,14 +61,24 @@ public class HeightmapGenerator : MonoBehaviour
         Debug.Log("Heightmap texture created: " + textureResolution);
     }
 
-    private void SetNoiseParameters(NoiseSettings parameters)
+    public static void SetNoiseParameters(ComputeShader compute, NoiseSettings parameters)
     {
-        fBmGenerator.SetInt("_Seed", parameters.seed);
-        fBmGenerator.SetVector("_Offset", parameters.offset);
-        fBmGenerator.SetInt("_Octaves", parameters.octaves);
-        fBmGenerator.SetFloat("_Lacunarity", parameters.lacunarity);
-        fBmGenerator.SetFloat("_Gain", parameters.gain);
-        fBmGenerator.SetFloat("_Scale", parameters.scale);
+        compute.SetInt("_Seed", parameters.seed);
+        compute.SetVector("_Offset", parameters.offset);
+        compute.SetInt("_Octaves", parameters.octaves);
+        compute.SetFloat("_Lacunarity", parameters.lacunarity);
+        compute.SetFloat("_Gain", parameters.gain);
+        compute.SetFloat("_Scale", parameters.scale);
+    }
+
+    public static void SetNoiseParameters(Material material, NoiseSettings parameters)
+    {
+        material.SetInt("_Seed", parameters.seed);
+        material.SetVector("_Offset", parameters.offset);
+        material.SetInt("_Octaves", parameters.octaves);
+        material.SetFloat("_Lacunarity", parameters.lacunarity);
+        material.SetFloat("_Gain", parameters.gain);
+        material.SetFloat("_Scale", parameters.scale);
     }
 
     private void OnApplicationQuit()
@@ -86,7 +97,7 @@ public class HeightmapGenerator : MonoBehaviour
                 CreateTexture();
             }
 
-            UpdateTexture();
+            UpdateHeightmapTexture();
         }
     }
 }

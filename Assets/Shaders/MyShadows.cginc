@@ -106,7 +106,7 @@ InterpolatorsVertex shadowsVert (VertexData v)
     #if VERTEX_DISPLACEMENT
         float isSkirt = (i.uv.x - floor(i.uv.x)) == 0.0 || (i.uv.y - floor(i.uv.y)) == 0.0;
         float displacement = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(i.uv.xy, 0, 0)).g * !isSkirt;
-        displacement = (displacement - 0.5) * _DisplacementStrength;
+        displacement = (displacement) * _DisplacementStrength;
         v.normal = normalize(v.normal);
         v.vertex.xyz += v.normal * displacement;
     #endif

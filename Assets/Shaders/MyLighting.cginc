@@ -305,6 +305,14 @@ void InitializeFragmentNormal (inout Interpolators i)
     // i.normal = normalize(cross(dpdy, dpdx)); // flat shading
 
     float3 tangentSpaceNormal = GetTangentSpaceNormal(i);
+
+    float3 normal2 = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_NormalMap2, i.uv.zw), _BumpScale2);
+
+    float y = smoothstep(_Transition2.x, _Transition2.y, normalize(i.normal).y);
+    float t = saturate((1 - y) * _Transition2.z);
+    normal2 = lerp(float3(0, 0, 1), normal2, t);
+    tangentSpaceNormal = BlendNormals(tangentSpaceNormal, normal2);
+
     #if defined(BINORMAL_PER_FRAGMENT)
         float3 binormal = CreateBinormal(i.normal, i.tangent.xyz, i.tangent.w);
     #else
@@ -357,17 +365,26 @@ float3 CalculateNormal (float l, float r, float t, float b, float normalStrength
     return normalize(cross(dy, dx)); // dy CROSS dx because Unity is left handed
 }
 
+float GetDisplacement(float2 uv)
+{
+    float isSkirt = frac(uv.x) == 0.0 || frac(uv.y) == 0.0;
+    float displacement = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(uv.xy, 0, 0)).r * !isSkirt;
+    return displacement;
+}
+
 void CreateNormalAndTanget(float2 uv, inout float3 normal, inout float3 tangent)
 {
-    const float3 offset = float3(-1, 0, 1);
-    
-    float l = SAMPLE_TEX2D_LOD(_MainTex, float4(uv.xy + _MainTex_TexelSize.xy * offset.xy, 0, 0)).r;
-    float r = SAMPLE_TEX2D_LOD(_MainTex, float4(uv.xy + _MainTex_TexelSize.xy * offset.zy, 0, 0)).r;
-    float t = SAMPLE_TEX2D_LOD(_MainTex, float4(uv.xy + _MainTex_TexelSize.xy * offset.yz, 0, 0)).r;
-    float b = SAMPLE_TEX2D_LOD(_MainTex, float4(uv.xy + _MainTex_TexelSize.xy * offset.yx, 0, 0)).r;
+    #if VERTEX_DISPLACEMENT
+        const float3 offset = float3(-1, 0, 1);
 
-    normal.xyz = CalculateNormal(l, r, t, b, _BumpScale, _MainTex_TexelSize.xy * float2(2, 2));
-    tangent.xyz = normalize(cross(normal.xyz, float3(0, 0, 1))); // Recalculate the tangent
+        float l = GetDisplacement(uv.xy + _DisplacementMap_TexelSize.xy * offset.xy);
+        float r = GetDisplacement(uv.xy + _DisplacementMap_TexelSize.xy * offset.zy);
+        float t = GetDisplacement(uv.xy + _DisplacementMap_TexelSize.xy * offset.yz);
+        float b = GetDisplacement(uv.xy + _DisplacementMap_TexelSize.xy * offset.yx);
+
+        normal.xyz = CalculateNormal(l, r, t, b, _TerrainNormal, _DisplacementMap_TexelSize.xy * float2(2, 2));
+        tangent.xyz = normalize(cross(normal.xyz, float3(0, 0, 1))); // Recalculate the tangent
+    #endif
 }
 
 /////////////////////////////////////////////////////////////
@@ -380,17 +397,19 @@ InterpolatorsVertex vert (VertexData v)
     UNITY_SETUP_INSTANCE_ID(v);
     UNITY_TRANSFER_INSTANCE_ID(v, i);
 
-    i.uv.xy = TRANSFORM_TEX(v.uv, _MainTex);
-    i.uv.zw = TRANSFORM_TEX(v.uv, _DetailTex);
+    i.uv.xy = v.uv.xy;
 
     #if VERTEX_DISPLACEMENT
-        float displacement = SAMPLE_TEX2D_LOD(_MainTex, float4(i.uv.xy, 0, 0)).r;
+        float displacement = GetDisplacement(i.uv.xy);
         displacement = (displacement - 0.5) * _DisplacementStrength;
         v.normal = normalize(v.normal);
         v.vertex.xyz += v.normal * displacement;
+
+        CreateNormalAndTanget(i.uv, v.normal, v.tangent.xyz);
     #endif
 
-    CreateNormalAndTanget(i.uv, v.normal, v.tangent.xyz);
+    i.uv.xy = TRANSFORM_TEX(v.uv, _MainTex);
+    i.uv.zw = TRANSFORM_TEX(v.uv, _DetailTex);
 
     i.pos = UnityObjectToClipPos(v.vertex);
     i.worldPos.xyz = mul(unity_ObjectToWorld, v.vertex);
@@ -451,11 +470,19 @@ FragmentOutput frag (Interpolators i)
         clip(alpha - _Cutoff);
     #endif
 
+    float y = smoothstep(_Transition2.x, _Transition2.y, normalize(i.normal).y);
+    float t = saturate((1 - y) * _Transition2.z);
+
     InitializeFragmentNormal(i);
     float3 viewDir = normalize(_WorldSpaceCameraPos - i.worldPos.xyz);
     float3 specularTint;
     float oneMinusReflectivity;
-    float3 albedo = DiffuseAndSpecularFromMetallic(ALBEDO_FUNCTION(i), GetMetallic(i), specularTint, oneMinusReflectivity);    
+
+    float3 albedo = ALBEDO_FUNCTION(i);
+    float3 albedo2 = UNITY_SAMPLE_TEX2D(_SecondaryTex, i.uv.zw).rgb;
+    albedo = lerp(albedo, albedo2, t);
+    albedo = DiffuseAndSpecularFromMetallic(albedo, GetMetallic(i), specularTint, oneMinusReflectivity);
+
     #if defined(_RENDERING_TRANSPARENT)
         albedo *= alpha;
         alpha = 1 - oneMinusReflectivity + alpha * oneMinusReflectivity;

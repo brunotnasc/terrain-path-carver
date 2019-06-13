@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Default
   m_EditorClassIdentifier: 
   autoUpdate: 1
-  seed: 0
-  offset: {x: -0.59, y: 0}
+  seed: 16
+  offset: {x: 1.6, y: -0.3}
   octaves: 4
-  lacunarity: 2.41
+  lacunarity: 2
   gain: 0.3
   scale: 11.9

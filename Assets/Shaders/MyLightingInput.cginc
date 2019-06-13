@@ -17,6 +17,7 @@
     #undef _PARALLAX_MAP
     #define VERTEX_DISPLACEMENT 1
     #define _DisplacementMap _ParallaxMap
+    #define _DisplacementMap_TexelSize _ParallaxMap_TexelSize
     #define _DisplacementStrength _ParallaxStrength
 #endif
 
@@ -166,10 +167,21 @@ UNITY_DECLARE_TEX2D(_EmissionMap);
 UNITY_DECLARE_TEX2D(_ParallaxMap);
 UNITY_DECLARE_TEX2D(_OcclusionMap);
 UNITY_DECLARE_TEX2D(_DetailMask);
-float4 _MainTex_ST, _DetailTex_ST;
-float4 _MainTex_TexelSize;
+
+UNITY_DECLARE_TEX2D(_SecondaryTex);
+UNITY_DECLARE_TEX2D(_NormalMap2);
+float _BumpScale2;
+float3 _Transition2;
+
+UNITY_DECLARE_TEX2D(_RoadTex);
+UNITY_DECLARE_TEX2D(_RoadNormal);
+float _BumpScaleRoad;
+float3 _RoadTransition;
+
+float4 _MainTex_ST, _DetailTex_ST, _ParallaxMap_ST;
+float4 _MainTex_TexelSize, _ParallaxMap_TexelSize;
 float3 _Emission;
-float _BumpScale, _DetailBumpScale;
+float _BumpScale, _DetailBumpScale, _TerrainNormal;
 float _Metallic, _Smoothness, _ParallaxStrength, _OcclusionStrength, _Cutoff;
 
 UNITY_INSTANCING_BUFFER_START(InstanceProperties)

@@ -83,7 +83,8 @@ public class Tester : MonoBehaviour
 
     private void UpdateMaterialTexture()
     {
-        meshRenderer.sharedMaterial.mainTexture = heightmapGenerator.HeightmapTexture;
+        meshRenderer.sharedMaterial.SetTexture("_ParallaxMap", heightmapGenerator.HeightmapTexture);
+        meshRenderer.sharedMaterial.EnableKeyword("_PARALLAX_MAP");
     }
 
     private void OnValidate()

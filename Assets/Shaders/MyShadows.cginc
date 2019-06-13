@@ -78,7 +78,7 @@ struct Interpolators
 UNITY_DECLARE_TEX3D(_DitherMaskLOD);
 UNITY_DECLARE_TEX2D(_MainTex);
 UNITY_DECLARE_TEX2D(_ParallaxMap);
-float4 _MainTex_ST;
+float4 _MainTex_ST, _ParallaxMap_ST;
 float _ParallaxStrength;
 float _Cutoff;
 
@@ -100,11 +100,12 @@ InterpolatorsVertex shadowsVert (VertexData v)
     UNITY_TRANSFER_INSTANCE_ID(v, i);
 
     #if SHADOWS_NEED_UV
-        i.uv = TRANSFORM_TEX(v.uv, _MainTex);
+        i.uv = TRANSFORM_TEX(v.uv, _DisplacementMap);
     #endif
 
     #if VERTEX_DISPLACEMENT
-        float displacement = SAMPLE_TEX2D_LOD(_MainTex, float4(i.uv.xy, 0, 0)).g;
+        float isSkirt = (i.uv.x - floor(i.uv.x)) == 0.0 || (i.uv.y - floor(i.uv.y)) == 0.0;
+        float displacement = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(i.uv.xy, 0, 0)).g * !isSkirt;
         displacement = (displacement - 0.5) * _DisplacementStrength;
         v.normal = normalize(v.normal);
         v.vertex.xyz += v.normal * displacement;

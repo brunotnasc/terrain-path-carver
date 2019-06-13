@@ -215,6 +215,7 @@ public class MyLightingShaderGUI : ShaderGUI
         Texture tex = map.textureValue;
         EditorGUI.BeginChangeCheck();
         editor.TexturePropertySingleLine(MakeLabel(map), map, map.textureValue ? FindProperty("_BumpScale") : null);
+        editor.ShaderProperty(FindProperty("_TerrainNormal"), "Terrain Normal");
         if (EditorGUI.EndChangeCheck() && tex != map.textureValue)
         {
             SetKeyword("_NORMAL_MAP", map.textureValue);
@@ -225,8 +226,27 @@ public class MyLightingShaderGUI : ShaderGUI
     {
         GUILayout.Label("Secondary Maps", EditorStyles.boldLabel);
 
+        MaterialProperty secondaryTex = FindProperty("_SecondaryTex");
+        MaterialProperty normalMap2 = FindProperty("_NormalMap2");
+        MaterialProperty bumpScale2 = FindProperty("_BumpScale2");
+        MaterialProperty transition2 = FindProperty("_Transition2");
+
+        MaterialProperty roadTex = FindProperty("_RoadTex");
+        MaterialProperty roadNormal = FindProperty("_RoadNormal");
+        MaterialProperty roadBump = FindProperty("_BumpScaleRoad");
+        MaterialProperty roadTransition = FindProperty("_RoadTransition");
+
         MaterialProperty detailTex = FindProperty("_DetailTex");
         EditorGUI.BeginChangeCheck();
+
+        editor.TexturePropertySingleLine(MakeLabel(secondaryTex), secondaryTex);
+        editor.TexturePropertySingleLine(MakeLabel(normalMap2), normalMap2, normalMap2.textureValue ? bumpScale2 : null);
+        editor.ShaderProperty(transition2, MakeLabel(transition2));
+
+        editor.TexturePropertySingleLine(MakeLabel(roadTex), roadTex);
+        editor.TexturePropertySingleLine(MakeLabel(roadNormal), roadNormal, roadNormal.textureValue ? roadBump : null);
+        editor.ShaderProperty(roadTransition, MakeLabel(roadTransition));
+
         editor.TexturePropertySingleLine(MakeLabel(detailTex, "Albedo (RGB) multiplied by 2"), detailTex);
         if (EditorGUI.EndChangeCheck())
         {
@@ -357,7 +377,7 @@ public class MyLightingShaderGUI : ShaderGUI
             editor.ShaderProperty(FindProperty("_WireframeColor"), MakeLabel("Color"));
             editor.ShaderProperty(FindProperty("_WireframeSmoothing"), MakeLabel("Smoothing", "In screen space."));
             editor.ShaderProperty(FindProperty("_WireframeThickness"), MakeLabel("Thickness", "In screen space."));
-        }        
+        }
         EditorGUI.indentLevel -= 2;
     }
 

@@ -10,8 +10,20 @@ Shader "My Custom/Tessellation Wireframe"
 		_Color ("Tint", Color) = (1, 1, 1, 1)
 		_MainTex ("Albedo", 2D) = "white" {}
 
+		_SecondaryTex ("Secondary Texture", 2D) = "white" {}
+		[NoScaleOffset] _NormalMap2 ("Secondary Normals", 2D) = "bump" {}
+		_BumpScale2 ("Secondary Bump Scale", Float) = 1
+		_Transition2 ("Secondary Transition", Vector) = (0, 0, 0, 0)
+
+		_RoadTex ("Road", 2D) = "white" {}
+		[NoScaleOffset] _RoadNormal ("Road Normal", 2D) = "bump" {}
+		_BumpScaleRoad ("Road Bump Scale", Float) = 1
+		_RoadTransition ("Road Transition", Vector) = (0, 0, 0, 0)
+
 		[NoScaleOffset] _NormalMap ("Normals", 2D) = "bump" {}
 		_BumpScale ("Bump Scale", Float) = 1
+
+		_TerrainNormal ("Terrain Normal", Float) = 1
 
 		[NoScaleOffset] _MetallicMap ( "Metallic", 2D) = "white" {}
 		[Gamma] _Metallic ("Metallic", Range(0, 1)) = 0

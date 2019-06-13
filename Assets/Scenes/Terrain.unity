@@ -508,13 +508,14 @@ MonoBehaviour:
   pointColor: {r: 1, g: 0, b: 0.00900507, a: 1}
   pointSize: 2.5
   showPolygonLine: 1
+  lineDepthTest: 1
   closeLoop: 0
   showBoundingBox: 0
   polyLineColor: {r: 0, g: 1, b: 0.116175175, a: 1}
   boundsColor: {r: 1, g: 1, b: 1, a: 1}
-  addPointKey: 306
+  addPointToEndKey: 306
   removeLastPointKey: 304
-  removeClosestKeyMod: 306
+  modifierKey: 304
   clearAllKey: 27
   polyLineToggleKey: 112
   boundsToggleKey: 98
@@ -549,7 +550,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   textureResolution: 2048
-  noise: {fileID: 11400000, guid: cdfa574de52814b4d9780b84bee08134, type: 2}
+  noise: {fileID: 11400000, guid: d25c74fe2848a2d4ebfb564ad762572b, type: 2}
 --- !u!114 &2037789049
 MonoBehaviour:
   m_ObjectHideFlags: 0

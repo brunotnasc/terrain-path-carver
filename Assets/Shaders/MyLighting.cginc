@@ -287,7 +287,7 @@ UnityIndirect CreateIndirectLight (Interpolators i, float3 viewDir)
     #else
         indirectLight.specular = probe0;
     #endif
-        float occlusion = GetOcclusion(i);
+        float occlusion = lerp(GetOcclusion(i), 1, GetDetailMask(i));
         indirectLight.diffuse *= occlusion;
         indirectLight.specular *= occlusion;
 
@@ -298,7 +298,7 @@ UnityIndirect CreateIndirectLight (Interpolators i, float3 viewDir)
     return indirectLight;
 }
 
-void InitializeFragmentNormal (inout Interpolators i)
+void InitializeFragmentNormal (inout Interpolators i, float2 roadUV, float roadt)
 {
     // float3 dpdx = ddx(i.worldPos); // screen-space derivative X
     // float3 dpdy = ddy(i.worldPos); // screen-space derivative Y
@@ -306,12 +306,15 @@ void InitializeFragmentNormal (inout Interpolators i)
 
     float3 tangentSpaceNormal = GetTangentSpaceNormal(i);
 
-    float3 normal2 = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_NormalMap2, i.uv.zw), _BumpScale2);
-
     float y = smoothstep(_Transition2.x, _Transition2.y, normalize(i.normal).y);
     float t = saturate((1 - y) * _Transition2.z);
+    
+    float3 normal2 = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_NormalMap2, i.uv.zw), _BumpScale2);
     normal2 = lerp(float3(0, 0, 1), normal2, t);
-    tangentSpaceNormal = BlendNormals(tangentSpaceNormal, normal2);
+    float3 roadNormal = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_RoadNormal, roadUV), _BumpScaleRoad);
+    roadNormal = lerp(float3(0, 0, 1), roadNormal, roadt);
+
+    tangentSpaceNormal = BlendNormals(tangentSpaceNormal, BlendNormals(normal2, roadNormal));
 
     #if defined(BINORMAL_PER_FRAGMENT)
         float3 binormal = CreateBinormal(i.normal, i.tangent.xyz, i.tangent.w);
@@ -470,21 +473,38 @@ FragmentOutput frag (Interpolators i)
         clip(alpha - _Cutoff);
     #endif
 
-    float y = smoothstep(_Transition2.x, _Transition2.y, normalize(i.normal).y);
-    float t = saturate((1 - y) * _Transition2.z);
+    /////////////// ROAD
+    float3 info;
+    float roadt = smoothstep(_RoadTransition.x + _RoadTransition.y, _RoadTransition.x, GetDistanceToRoad(i.worldPos.xz, info));
 
-    InitializeFragmentNormal(i);
+    float2 a = _PointsList[info.x];
+    float2 b = _PointsList[info.x + 1];
+    float2 c = i.worldPos.xz;
+    float2 ba = b - a;
+    float2 ca = c - a;
+    float side = sign(ba.x * ca.y - ba.y * ca.x);
+
+    float roadX = frac(length(ba) * info.y / _RoadTransition.z);
+    float roadY = (((info.z * side) / _RoadTransition.x) + 1) * 0.5;
+    float2 roadUV = float2(roadX, roadY);
+    //////////////////////
+
+    InitializeFragmentNormal(i, roadUV, roadt);
     float3 viewDir = normalize(_WorldSpaceCameraPos - i.worldPos.xyz);
     float3 specularTint;
     float oneMinusReflectivity;
 
     float3 albedo = ALBEDO_FUNCTION(i);
-    float3 albedo2 = UNITY_SAMPLE_TEX2D(_SecondaryTex, i.uv.zw).rgb;
-    albedo = lerp(albedo, albedo2, t);
 
-    albedo = lerp(albedo, 
-        UNITY_SAMPLE_TEX2D(_RoadTex, i.uv.xy).rgb, 
-        smoothstep(12 * _Slider3, 10 * _Slider3, GetDistanceToRoad(i.worldPos.xz)));
+    float y = smoothstep(_Transition2.x, _Transition2.y, normalize(i.normal).y);
+    float t = saturate((1 - y) * _Transition2.z);
+    albedo = lerp(albedo, UNITY_SAMPLE_TEX2D(_SecondaryTex, i.uv.zw).rgb, t);
+
+    //////////////// ROAD
+
+    albedo = lerp(albedo, UNITY_SAMPLE_TEX2D(_RoadTex, roadUV).rgb, roadt);
+
+    ////////////////////////
 
     albedo = DiffuseAndSpecularFromMetallic(albedo, GetMetallic(i), specularTint, oneMinusReflectivity);
 
@@ -506,7 +526,7 @@ FragmentOutput frag (Interpolators i)
             color.rgb = exp2(-color.rgb);
         #endif
         output.gBuffer0.rgb = albedo;
-        output.gBuffer0.a = GetOcclusion(i);
+        output.gBuffer0.a = lerp(GetOcclusion(i), 1, GetDetailMask(i));
         output.gBuffer1.rgb = specularTint;
         output.gBuffer1.a = GetSmoothness(i);
         output.gBuffer2 = float4(i.normal * 0.5 + 0.5, 1);

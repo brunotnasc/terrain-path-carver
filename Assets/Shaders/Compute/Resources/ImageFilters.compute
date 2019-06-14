@@ -1,0 +1,85 @@
+﻿// *************************************** //
+// Author: Bruno Torres do Nascimento
+// Last modified: Jun 14 2019
+// *************************************** //
+
+#pragma kernel UnsharpMasking
+#pragma kernel Sharpen
+#pragma kernel Contrast
+
+#include "UnityCG.cginc"
+
+///////////////////////// VARIABLES //////////
+
+RWTexture2D<float4> _TargetTex;
+uint _TexResolution;
+
+///////////////////////// FUNCTIONS //////////
+
+[numthreads(8, 8, 1)]
+void UnsharpMasking(uint3 id : SV_DispatchThreadID)
+{
+	if (id.x >= _TexResolution || id.y >= _TexResolution)
+	{
+		return;
+	}
+    
+    /// UNSHARP MASKING //
+    float value = 0;
+    value +=  1 * 
+        (_TargetTex.Load(id.xy + uint2(-2, -2)) + _TargetTex.Load(id.xy + uint2( 2, -2)) +
+         _TargetTex.Load(id.xy + uint2(-2,  2)) + _TargetTex.Load(id.xy + uint2( 2,  2)));
+    value +=  4 * 
+        (_TargetTex.Load(id.xy + uint2(-2, -1)) + _TargetTex.Load(id.xy + uint2( 2, -1)) +
+         _TargetTex.Load(id.xy + uint2(-2,  1)) + _TargetTex.Load(id.xy + uint2( 2,  1)) +
+         _TargetTex.Load(id.xy + uint2(-1, -2)) + _TargetTex.Load(id.xy + uint2( 1, -2)) +
+         _TargetTex.Load(id.xy + uint2(-1,  2)) + _TargetTex.Load(id.xy + uint2( 1,  2)));
+    value +=  6 * 
+        (_TargetTex.Load(id.xy + uint2(-2,  0)) + _TargetTex.Load(id.xy + uint2( 2,  0)) +
+         _TargetTex.Load(id.xy + uint2( 0, -2)) + _TargetTex.Load(id.xy + uint2( 0,  2)));
+    value +=  16 * 
+        (_TargetTex.Load(id.xy + uint2(-1, -1)) + _TargetTex.Load(id.xy + uint2( 1, -1)) +
+         _TargetTex.Load(id.xy + uint2(-1,  1)) + _TargetTex.Load(id.xy + uint2( 1,  1)));
+    value +=  24 * 
+        (_TargetTex.Load(id.xy + uint2(-1,  0)) + _TargetTex.Load(id.xy + uint2( 1,  0)) +
+         _TargetTex.Load(id.xy + uint2( 0, -1)) + _TargetTex.Load(id.xy + uint2( 0,  1)));
+    value +=  -476 * _TargetTex.Load(id.xy);
+    value *= -0.00390625;
+
+	_TargetTex[id.xy] = float4(value, value, value, 1);
+}
+
+[numthreads(8, 8, 1)]
+void Sharpen(uint3 id : SV_DispatchThreadID)
+{
+	if (id.x >= _TexResolution || id.y >= _TexResolution)
+	{
+		return;
+	}
+    
+    /// SHARPEN //
+    float value = 0;
+    value +=  -1 * _TargetTex.Load(id.xy + uint2( 0, -1));
+    value +=  -1 * _TargetTex.Load(id.xy + uint2( 0,  1));
+    value +=   5 * _TargetTex.Load(id.xy);
+    value +=  -1 * _TargetTex.Load(id.xy + uint2(-1,  0));
+    value +=  -1 * _TargetTex.Load(id.xy + uint2( 1,  0));
+
+	_TargetTex[id.xy] = float4(value, value, value, 1);
+}
+
+float _ContrastValue;
+
+[numthreads(8, 8, 1)]
+void Contrast(uint3 id : SV_DispatchThreadID)
+{
+	if (id.x >= _TexResolution || id.y >= _TexResolution)
+	{
+		return;
+	}
+    
+    /// Contrast //
+    float value = saturate(pow(_TargetTex.Load(id.xy) + 0.5, 1 + _ContrastValue) - 0.5);
+
+	_TargetTex[id.xy] = float4(value, value, value, 1);
+}

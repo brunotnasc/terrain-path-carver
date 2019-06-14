@@ -1,0 +1,29 @@
+﻿// *************************************** //
+// Author: Bruno Torres do Nascimento
+// Last modified: Jun 14 2019
+// *************************************** //
+
+#pragma kernel ErodeTerrain
+
+#include "UnityCG.cginc"
+
+///////////////////////// VARIABLES //////////
+
+RWTexture2D<float4> _TargetTex;
+uint _TexResolution;
+uint _Iterations;
+uint _DropSteps;
+
+///////////////////////// FUNCTIONS //////////
+
+[numthreads(8, 8, 1)]
+void ErodeTerrain(uint3 id : SV_DispatchThreadID)
+{
+	if (id.x >= _TexResolution || id.y >= _TexResolution)
+	{
+		return;
+	}
+    
+    // float value = _TargetTex.Load(id.xy);
+	// _TargetTex[id.xy] = float4(value, value, value, 1);
+}

@@ -46,7 +46,7 @@ Shader "My Custom/Tessellation Wireframe"
 
 		_Slider1 ("Slider 1", Range(0, 2)) = 0.5
 		_Slider2 ("Slider 2", Range(0, 2)) = 0.5
-		_Slider3 ("Slider 3", Range(0, 2)) = 0.5
+		_Slider3 ("Slider 3", Range(0, 10)) = 0.5
 
 		_Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
 

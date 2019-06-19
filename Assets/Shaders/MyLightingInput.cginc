@@ -172,12 +172,11 @@ UNITY_DECLARE_TEX2D(_DetailMask);
 UNITY_DECLARE_TEX2D(_SecondaryTex);
 UNITY_DECLARE_TEX2D(_NormalMap2);
 float _BumpScale2;
-float3 _Transition2;
+float4 _Transition2;
 
 UNITY_DECLARE_TEX2D(_RoadTex);
 UNITY_DECLARE_TEX2D(_RoadNormal);
 float _BumpScaleRoad;
-float3 _RoadTransition;
 
 float4 _MainTex_ST, _DetailTex_ST, _ParallaxMap_ST;
 float4 _MainTex_TexelSize, _ParallaxMap_TexelSize;
@@ -188,8 +187,6 @@ float _Metallic, _Smoothness, _ParallaxStrength, _OcclusionStrength, _Cutoff;
 UNITY_INSTANCING_BUFFER_START(InstanceProperties)
     UNITY_DEFINE_INSTANCED_PROP(float4, _Color)
 UNITY_INSTANCING_BUFFER_END(InstanceProperties)
-
-float _Slider1, _Slider2, _Slider3; // Debug only
 
 #include "MyVectorFeatures.cginc"
 

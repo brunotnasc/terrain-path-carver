@@ -318,6 +318,7 @@ GameObject:
   - component: {fileID: 963194229}
   - component: {fileID: 963194226}
   - component: {fileID: 963194231}
+  - component: {fileID: 963194233}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -507,8 +508,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   pointColor: {r: 1, g: 0, b: 0.00900507, a: 1}
-  pointSize: 2.5
-  showPolygonLine: 1
+  pointSize: 1
+  showPolygonLine: 0
   lineDepthTest: 1
   closeLoop: 0
   showBoundingBox: 0
@@ -520,6 +521,7 @@ MonoBehaviour:
   clearAllKey: 286
   polyLineToggleKey: 112
   boundsToggleKey: 98
+  verticalSmoothness: 0.4
 --- !u!114 &963194232
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -537,6 +539,30 @@ MonoBehaviour:
   blendDistance: 0
   weight: 1
   priority: 0
+--- !u!114 &963194233
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 963194225}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e875969f56ed1f24a97542d3c1d580b1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  curveType: 0
+  steps: 40
+  gizmosRadius: 0.2
+  lineColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}
+  curveColor: {r: 0, g: 1, b: 0, a: 1}
+  ctrlPointColor: {r: 0, g: 0.57800555, b: 1, a: 1}
+  differentColorPerPatch: 0
+  drawCurve: 1
+  drawLines: 1
+  drawCtrlPoints: 1
+  knotsVector: 
+  weightsVector: []
 --- !u!1 &2037789047
 GameObject:
   m_ObjectHideFlags: 0
@@ -570,6 +596,9 @@ MonoBehaviour:
   textureResolution: 4096
   terrainNoise: {fileID: 11400000, guid: d25c74fe2848a2d4ebfb564ad762572b, type: 2}
   detailTexNoise: {fileID: 11400000, guid: e217a66514fc6764a9e7690f1802e25b, type: 2}
+  erosionIterations: 10000
+  erosionDropSteps: 30
+  contrast: 0
 --- !u!114 &2037789049
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -87,7 +87,7 @@ Material:
     m_Floats:
     - _BumpScale: 0.8
     - _BumpScale2: 0.8
-    - _BumpScaleRoad: 0.8
+    - _BumpScaleRoad: 1
     - _Cutoff: 0.5
     - _DetailBumpScale: 0.5
     - _DetailNormalMapScale: 1
@@ -102,7 +102,7 @@ Material:
     - _ParallaxStrength: 1
     - _Slider1: 0.11
     - _Slider2: 0.953
-    - _Slider3: 0.5
+    - _Slider3: 0
     - _Smoothness: 0.15
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
@@ -118,6 +118,6 @@ Material:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _Emission: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _RoadTransition: {r: 2, g: 0.1, b: 8, a: 0}
+    - _RoadTransition: {r: 2.73, g: 0.1, b: 8, a: 0}
     - _Transition2: {r: 0.2, g: 0.9, b: 2.03, a: 0}
     - _WireframeColor: {r: 0, g: 0, b: 0, a: 1}

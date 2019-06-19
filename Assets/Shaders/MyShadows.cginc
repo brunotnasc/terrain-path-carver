@@ -88,6 +88,8 @@ UNITY_INSTANCING_BUFFER_END(InstanceProperties)
 
 #define vert shadowsVert
 
+#include "MyVectorFeatures.cginc"
+
 ///////////////////////// FUNCTIONS //////////
 
 /////////////////////////////////////////////////////////////
@@ -104,9 +106,7 @@ InterpolatorsVertex shadowsVert (VertexData v)
     #endif
 
     #if VERTEX_DISPLACEMENT
-        float isSkirt = (i.uv.x - floor(i.uv.x)) == 0.0 || (i.uv.y - floor(i.uv.y)) == 0.0;
-        float displacement = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(i.uv.xy, 0, 0)).g * !isSkirt;
-        displacement = (displacement) * _DisplacementStrength;
+        float displacement = GetDisplacement(v, float2(0, 0));
         v.normal = normalize(v.normal);
         v.vertex.xyz += v.normal * displacement;
     #endif

@@ -36,12 +36,13 @@ public class Tester : MonoBehaviour
 
         heightmapGenerator = FindObjectOfType<HeightmapGenerator>();
         heightmapGenerator.OnTextureUpdated += UpdateMaterialTexture;
-        heightmapGenerator.detailTexNoise.OnValuesUpdated += UpdateDetailParameters;
+        //heightmapGenerator.detailTexNoise.OnValuesUpdated += UpdateDetailParameters;
 
         posSampler = FindObjectOfType<WorldSpacePositionSampler>();
 
         roadCreator = FindObjectOfType<RoadCreator>();
-        roadCreator.OnPointsListChanged += SendPointsToGPU;
+        //roadCreator.OnPointsListChanged += SendPointsToGPU;
+        roadCreator.OnBezierPointsChanged += SendBezierToGPU;
     }
 
     private void Start()
@@ -91,13 +92,23 @@ public class Tester : MonoBehaviour
                 marker.transform.position = posSampler.LastWorldPosition;
             }
         }
+
+        if (Input.GetKeyUp(KeyCode.U))
+        {
+            UpdateMaterialTexture();
+            //UpdateDetailParameters();
+            //SendPointsToGPU();
+            SendBezierToGPU();
+        }
     }
 
     private void UpdateMaterialTexture()
     {
         TerrainMaterial.SetTexture("_ParallaxMap", heightmapGenerator.HeightmapTexture);
         TerrainMaterial.EnableKeyword("_PARALLAX_MAP");
-        Debug.Log("Terrain Heightmap updated.");
+        TerrainMaterial.SetVector("_TerrainSize", transform.lossyScale);
+
+        Debug.Log("Terrain Heightmap updated. _TerrainSize: " + transform.lossyScale);
     }
 
     private void UpdateDetailParameters()
@@ -106,11 +117,23 @@ public class Tester : MonoBehaviour
         Debug.Log("Detail Noise parameters updated.");
     }
 
-    private void SendPointsToGPU()
+    //private void SendPointsToGPU()
+    //{
+    //    //TerrainMaterial.SetBuffer("_PointsList", roadCreator.Points2DBuffer);
+    //    //TerrainMaterial.SetInt("_PointsCount", roadCreator.PointsList.Count);
+    //    //Debug.Log("Road points updated. (" + roadCreator.PointsList.Count + ")");
+    //}
+
+    private void SendBezierToGPU()
     {
-        TerrainMaterial.SetBuffer("_PointsList", roadCreator.Points2DBuffer);
+        TerrainMaterial.SetBuffer("_BezierPoints", roadCreator.BezierPointsBuffer);
+        TerrainMaterial.SetInt("_BezierPointsCount", roadCreator.BezierCurvePoints.Count);
         TerrainMaterial.SetInt("_PointsCount", roadCreator.PointsList.Count);
-        Debug.Log("Road points updated. (" + roadCreator.PointsList.Count + ")");
+
+        Vector2 minmax = new Vector2(roadCreator.BezierCurvePoints.Min(a => a.y), roadCreator.BezierCurvePoints.Max(a => a.y));
+        TerrainMaterial.SetVector("_MinMax", minmax);
+
+        Debug.Log("Bezier points updated. (" + roadCreator.BezierCurvePoints.Count + ")");
     }
 
     private void OnValidate()
@@ -124,6 +147,11 @@ public class Tester : MonoBehaviour
                 meshFilter.mesh = MeshGenerator.GenGridMesh(meshResolution);
                 Debug.Log("Mesh updated: " + meshResolution);
             }
+
+            UpdateMaterialTexture();
+            //UpdateDetailParameters();
+            //SendPointsToGPU();
+            SendBezierToGPU();
         }
     }
 }

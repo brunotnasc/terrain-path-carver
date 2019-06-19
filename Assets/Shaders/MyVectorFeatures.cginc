@@ -9,7 +9,7 @@
     const float Tolerance = 1e-05;
 
     //StructuredBuffer<float2> _PointsList;
-    uint _PointsCount;
+    //uint _PointsCount;
     StructuredBuffer<float3> _BezierPoints;
     uint _BezierPointsCount;
 
@@ -17,6 +17,11 @@
 
     float3 _TerrainSize;
     float4 _RoadTransition;
+
+    float _Carving;
+    float _LateralSmoothing;
+
+    float _CarvingEnabled;
 
     float _Slider1, _Slider2, _Slider3; // Debug only
 
@@ -32,8 +37,6 @@
 
     float3 EvalCubicBezier(int index, float t)
     {
-        index *= 3;
-
         float3 p0 = _BezierPoints[index];
         float3 p1 = _BezierPoints[index + 1];
         float3 p2 = _BezierPoints[index + 2];
@@ -56,12 +59,12 @@
         float3 roadInfo = float3(-1, -1, dist);
 
         UNITY_BRANCH
-        if(_PointsCount > 1)
+        if(_BezierPointsCount > 3)
         {
-            for(uint i = 0; i < (_PointsCount - 1); i++)
+            for(uint i = 0; i < (_BezierPointsCount - 1); i += 3)
             {
                 float t;
-                float d = DistancePointToLineSegment(_BezierPoints[i*3].xz, _BezierPoints[(i+1)*3].xz, worldXZPos, t);
+                float d = DistancePointToLineSegment(_BezierPoints[i].xz, _BezierPoints[i + 3].xz, worldXZPos, t);
                 
                 if(d < dist)
                 {
@@ -76,34 +79,41 @@
 
     float2 GetRoadUV(Interpolators i, float3 roadInfo)
     {
-        float2 a = _BezierPoints[roadInfo.x*3].xz;
-        float2 b = _BezierPoints[(roadInfo.x+1)*3].xz;
+        float2 a = _BezierPoints[roadInfo.x].xz;
+        float2 b = _BezierPoints[roadInfo.x + 3].xz;
         float2 c = i.uv.xy * _TerrainSize.xz;
         float2 ba = b - a;
         float2 ca = c - a;
         float side = sign(ba.x * ca.y - ba.y * ca.x);
 
-        float roadUVx = frac(length(ba) * roadInfo.y / _RoadTransition.z);
+        float roadUVx = frac(length(ba) * roadInfo.y / 8);
         float roadUVy = (((roadInfo.z * side) / _RoadTransition.x) + 1) * 0.5;
         
         return float2(roadUVx, roadUVy);
     }
 
-    float GetRoadDistance(float2 uv, out float3 roadInfo, out float3 curvePoint)
+    float GetRoadDistance(float2 uv, out float3 roadInfo, out float3 pointOnLine)
     {
         UNITY_BRANCH
-        if(_PointsCount < 2)
+        if(_BezierPointsCount < 4)
         {
             roadInfo = float3(-1, -1, 99999);
-            curvePoint = float3(-1, -1, -1);
+            pointOnLine = float3(-1, -1, -1);
             return 99999;
         }
 
         float2 worldXZPos = uv.xy * _TerrainSize.xz;
         roadInfo = GetRoadInfo(worldXZPos);
-        curvePoint = EvalCubicBezier(roadInfo.x, roadInfo.y);
-        float roadDistance = distance(curvePoint.xz, worldXZPos);
-        return roadDistance;
+
+        float3 a = _BezierPoints[roadInfo.x];
+        float3 b = _BezierPoints[roadInfo.x + 3];
+        pointOnLine = a + (roadInfo.y * (b - a));
+        
+        //pointOnLine = EvalCubicBezier(roadInfo.x, roadInfo.y);
+        //float roadDistance = distance(pointOnLine.xz, worldXZPos);
+        //return roadDistance;
+
+        return roadInfo.z;
     }
 
     float GetRoadTextureContribution(float roadDistance)
@@ -111,22 +121,41 @@
         return smoothstep(_RoadTransition.x + _RoadTransition.y, _RoadTransition.x, roadDistance);
     }
 
-    float GetRoadLevelingContribution(float roadDistance)
+    float GetRoadLevelingContribution(float roadDistance, float smoothMultiplier)
     {
-        return smoothstep(_RoadTransition.x + _RoadTransition.y + _RoadTransition.w, _RoadTransition.x, roadDistance);
+        return smoothstep(
+            _RoadTransition.x + _RoadTransition.y + _RoadTransition.z + _RoadTransition.w * smoothMultiplier, 
+            _RoadTransition.x + _RoadTransition.y + _RoadTransition.z, 
+            roadDistance);
     }
 
-    float GetRoadDisplacement(float roadDistance, float2 roadTrackPoint, float terrainHeight)
+    float GetRoadDisplacement(float3 roadInfo, float terrainHeight)
     {
-        // float2 a = _BezierPoints[roadInfo.x*3].xz;
-        // float2 b = _BezierPoints[(roadInfo.x+1)*3].xz;
-        // float2 ba = b - a;
-        //float2 roadTrackPoint = a + ba * roadInfo.y;
+        UNITY_BRANCH
+        if(!_CarvingEnabled)
+        {
+            return 0;
+        }
 
-        float2 roadTrackUV = roadTrackPoint / _TerrainSize.xz;
+        /// Road Track Height
+        float3 a = _BezierPoints[roadInfo.x];
+        float3 b = _BezierPoints[roadInfo.x + 3];
+        float3 pointOnLine = a + (roadInfo.y * (b - a));
+        float2 roadTrackUV = pointOnLine.xz / _TerrainSize.xz;
         float roadTrackHeight = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(roadTrackUV.xy, 0, 0)).r;
-        float roadDisplacement = ((roadTrackHeight - terrainHeight) * GetRoadLevelingContribution(roadDistance));
 
+        /// Bezier Curve Height
+        float bezierHeight = EvalCubicBezier(roadInfo.x, roadInfo.y).y / _TerrainSize.y;
+
+        /// Road Track Height Difference
+        float roadTrackDiffToBezier = (bezierHeight - roadTrackHeight);
+        float bezierInfluence = pow(pow(_Carving, 10), abs(roadTrackDiffToBezier));
+
+        float multiplier = pow(abs(roadTrackDiffToBezier) + 1, max(1, 10 * _LateralSmoothing));
+        float contribution = GetRoadLevelingContribution(roadInfo.z, multiplier);
+
+        /// Road Displacement
+        float roadDisplacement = (roadTrackHeight - terrainHeight + roadTrackDiffToBezier * bezierInfluence) * contribution;
         return roadDisplacement;
     }
 
@@ -144,9 +173,9 @@
         float height = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(v.uv.xy + offset, 0, 0)).r;
 
         /////////////// ROAD
-        float3 roadInfo, curvePoint;
-        float roadDistance = GetRoadDistance(v.uv.xy + offset, roadInfo, curvePoint);
-        float roadDisplacement = GetRoadDisplacement(roadDistance, curvePoint.xz, height);
+        float3 roadInfo, pointOnLine;
+        float roadDistance = GetRoadDistance(v.uv.xy + offset, roadInfo, pointOnLine);
+        float roadDisplacement = GetRoadDisplacement(roadInfo, height);
 
         return (height + roadDisplacement) * _DisplacementStrength;
     }

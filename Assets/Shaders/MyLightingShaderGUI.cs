@@ -352,9 +352,13 @@ public class MyLightingShaderGUI : ShaderGUI
         MaterialProperty slider1 = FindProperty("_Slider1");
         MaterialProperty slider2 = FindProperty("_Slider2");
         MaterialProperty slider3 = FindProperty("_Slider3");
+        MaterialProperty carving = FindProperty("_Carving");
+        MaterialProperty lateralSmoothing = FindProperty("_LateralSmoothing");
         editor.ShaderProperty(slider1, MakeLabel(slider1));
         editor.ShaderProperty(slider2, MakeLabel(slider2));
         editor.ShaderProperty(slider3, MakeLabel(slider3));
+        editor.ShaderProperty(carving, MakeLabel(carving));
+        editor.ShaderProperty(lateralSmoothing, MakeLabel(lateralSmoothing));
     }
 
     void DoWireframe()

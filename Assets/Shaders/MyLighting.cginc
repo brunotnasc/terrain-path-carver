@@ -475,7 +475,7 @@
         float secText = saturate((1 - y) * _Transition2.z);
         //////////////////////
 
-        InitializeFragmentNormal(i, secText, roadUV, 0);// roadContribution);
+        InitializeFragmentNormal(i, secText, roadUV, roadContribution);
         float3 viewDir = normalize(_WorldSpaceCameraPos - i.worldPos.xyz);
         float3 specularTint;
         float oneMinusReflectivity;
@@ -485,13 +485,10 @@
         //////////////// SECONDARY TEXTURE
         albedo = lerp(albedo, UNITY_SAMPLE_TEX2D(_SecondaryTex, i.uv.zw).rgb, secText);
         //////////////// ROAD ALBEDO
-        //albedo = lerp(albedo, UNITY_SAMPLE_TEX2D(_RoadTex, roadUV).rgb, roadContribution);
-        albedo = float3(roadContribution, roadContribution, roadContribution);//lerp(albedo, float3(1, 0, 0), roadContribution);
+        albedo = lerp(albedo, UNITY_SAMPLE_TEX2D(_RoadTex, roadUV).rgb, roadContribution);
 
-        //float3 curvePoint = EvalCubicBezier(roadInfo.x, roadInfo.y);
-        //float bezDisplacement = ((curvePoint.y - _MinMax.x) / (_MinMax.y - _MinMax.x)) * roadContribution;
-        //albedo = float3(bezDisplacement, bezDisplacement, bezDisplacement);
-
+        // float bezierHeight = (EvalCubicBezier(roadInfo.x, roadInfo.y))s.y / _TerrainSize.y;
+        // albedo = float3(1, 1, 1) * roadContribution * bezierHeight;
         ////////////////////////
 
         albedo = DiffuseAndSpecularFromMetallic(albedo, GetMetallic(i), specularTint, oneMinusReflectivity);

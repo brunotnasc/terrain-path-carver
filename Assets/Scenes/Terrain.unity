@@ -521,7 +521,7 @@ MonoBehaviour:
   clearAllKey: 286
   polyLineToggleKey: 112
   boundsToggleKey: 98
-  verticalSmoothness: 0.4
+  verticalSmoothness: 1
 --- !u!114 &963194232
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -559,8 +559,9 @@ MonoBehaviour:
   ctrlPointColor: {r: 0, g: 0.57800555, b: 1, a: 1}
   differentColorPerPatch: 0
   drawCurve: 1
-  drawLines: 1
-  drawCtrlPoints: 1
+  drawLines: 0
+  drawCtrlPoints: 0
+  drawCtrlPointsLabel: 0
   knotsVector: 
   weightsVector: []
 --- !u!1 &2037789047

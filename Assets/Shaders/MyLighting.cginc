@@ -466,7 +466,7 @@
 
         /////////////// ROAD
         float3 roadInfo, curvePoint;
-        float roadDistance = GetRoadDistance(i.uv.xy / _MainTex_ST.xy, roadInfo, curvePoint);
+        float roadDistance = GetRoadDistance(i.worldPos.xz, roadInfo, curvePoint);
         float roadContribution = GetRoadTextureContribution(roadDistance);
 
         float2 roadUV = GetRoadUV(i, roadInfo);

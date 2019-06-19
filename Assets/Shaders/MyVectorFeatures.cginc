@@ -89,7 +89,7 @@
         return float2(roadUVx, roadUVy);
     }
 
-    float GetRoadDistance(float2 uv, out float3 roadInfo, out float3 curvePoint)
+    float GetRoadDistance(float2 worldXZPos, out float3 roadInfo, out float3 curvePoint)
     {
         UNITY_BRANCH
         if(_PointsCount < 2)
@@ -99,7 +99,7 @@
             return 99999;
         }
 
-        float2 worldXZPos = uv.xy * _TerrainSize.xz;
+        //float2 worldXZPos = uv.xy * _TerrainSize.xz;
         roadInfo = GetRoadInfo(worldXZPos);
         curvePoint = EvalCubicBezier(roadInfo.x, roadInfo.y);
         float roadDistance = distance(curvePoint.xz, worldXZPos);
@@ -130,7 +130,7 @@
         return roadDisplacement;
     }
 
-    float GetDisplacement(VertexData v, float2 offset)
+    float GetDisplacement(VertexData v, float2 posXZOffset)
     {
         float isSkirt = frac(v.uv.x) == 0.0 || frac(v.uv.y) == 0.0;
 
@@ -141,11 +141,11 @@
         }
 
         /////////////// HEIGHT
-        float height = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(v.uv.xy + offset, 0, 0)).r;
+        float height = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(v.uv.xy + posXZOffset, 0, 0)).r;
 
         /////////////// ROAD
         float3 roadInfo, curvePoint;
-        float roadDistance = GetRoadDistance(v.uv.xy + offset, roadInfo, curvePoint);
+        float roadDistance = GetRoadDistance(mul(unity_ObjectToWorld, v.vertex).xz + posXZOffset, roadInfo, curvePoint);
         float roadDisplacement = GetRoadDisplacement(roadDistance, curvePoint.xz, height);
 
         return (height + roadDisplacement) * _DisplacementStrength;

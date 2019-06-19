@@ -50,6 +50,9 @@ Shader "My Custom/Tessellation Wireframe"
 
 		_Cutoff ("Alpha Cutoff", Range(0, 1)) = 0.5
 
+		_Carving ("Carving", Range(0.1, 1)) = 0.5
+		_LateralSmoothing ("Lateral Smoothing", Range(0.1, 1)) = 0.5
+
 		_WireframeColor ("Wireframe Color", Color) = (0, 0, 0)
 		_WireframeSmoothing ("Wireframe Smoothing", Range(0, 10)) = 1
 		_WireframeThickness ("Wireframe Thickness", Range(0, 10)) = 1

@@ -453,6 +453,7 @@ public class RoadCreator : MonoBehaviour
             BezierCurvePoints.Clear();
             m_Bezier2DBuffer?.Release();
             m_Bezier2DBuffer = null;
+            OnBezierPointsChanged?.Invoke();
             return;
         }
 
@@ -464,7 +465,7 @@ public class RoadCreator : MonoBehaviour
         {
             GetPrevAndNext(i, out Vector3 prevDir, out float prevDistance, out Vector3 nextDir, out float nextDistance);
 
-            Vector3 handlesDir = (prevDir + nextDir).normalized;
+            Vector3 handlesDir = (prevDir * prevDistance + nextDir * nextDistance).normalized;
             Vector3 prevHandle = PointsList[i] - handlesDir * prevDistance * verticalSmoothness * 0.5f;
             Vector3 nextHandle = PointsList[i] + handlesDir * nextDistance * verticalSmoothness * 0.5f;
 
@@ -517,7 +518,6 @@ public class RoadCreator : MonoBehaviour
         nextDir = nextPoint - currPoint;
         nextDistance = nextDir.magnitude;
         nextDir.Normalize();
-
     }
 
     private void ClearAll()
@@ -601,6 +601,8 @@ public class RoadCreator : MonoBehaviour
             {
                 g.transform.localScale = new Vector3(pointSize, pointSize, pointSize);
             }
+
+            UpdateBezierCurvePoints();
         }
     }
 

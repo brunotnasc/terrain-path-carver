@@ -33,6 +33,7 @@ public class Tester : MonoBehaviour
         meshRenderer.sharedMaterial = Resources.Load<Material>("TerrainMaterial");
 
         TerrainMaterial = meshRenderer.sharedMaterial;
+        TerrainMaterial.SetFloat("_CarvingEnabled", 1);
 
         heightmapGenerator = FindObjectOfType<HeightmapGenerator>();
         heightmapGenerator.OnTextureUpdated += UpdateMaterialTexture;
@@ -99,6 +100,15 @@ public class Tester : MonoBehaviour
             //UpdateDetailParameters();
             //SendPointsToGPU();
             SendBezierToGPU();
+        }
+
+        if (Input.GetKeyDown(KeyCode.Space))
+        {
+            TerrainMaterial.SetFloat("_CarvingEnabled", 0);
+        }
+        if (Input.GetKeyUp(KeyCode.Space))
+        {
+            TerrainMaterial.SetFloat("_CarvingEnabled", 1);
         }
     }
 

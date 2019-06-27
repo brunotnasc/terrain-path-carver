@@ -152,11 +152,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fb2b198d3717200448967278cc52055f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  rangeType: 0
-  LODLevels: 5
-  factor: 0
-  minDistance: 100
-  maxDistance: 2000
+  rangeType: 1
+  LODCount: 1
+  factor: 1
+  baseRange: 1
 --- !u!114 &101878700
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -169,13 +168,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0acbc944e388dea49ad3a7283acbc30c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  sizeWorld: {x: 0, y: 0, z: 0}
-  lodLevelsCount: 1
-  heightmap: {fileID: 0}
+  sizeWorld: {x: 1, y: 0, z: 1}
+  lodCount: 4
   heightmapResolution: 1024
-  quadtree: {fileID: 0}
   nodeResolution: 128
   nodeSkirts: 0
+  maxNodesToRender: 100
 --- !u!4 &101878701
 Transform:
   m_ObjectHideFlags: 0
@@ -239,7 +237,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 583488189}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f42c1f7dc56e0154fa342f897f027769, type: 3}
   m_Name: 

@@ -25,16 +25,16 @@ public class TerrainQuadtree : MonoBehaviour
 
     public enum TraverseExecutionOrder { TopDown, BottomUp }
 
-    public Terrain Terrain { get; private set; }
+    public ProceduralTerrain Terrain { get; private set; }
     public Camera ReferenceCamera { get; set; }
     public QuadtreeNodePool NodePool { get; private set; }
     public QuadtreeNode Root { get; private set; }
     public LODDistances LODDistances { get { return Terrain.LODDistances; } }
-    public int LODLevels { get; private set; }
-    public int LastLODLevel { get { return LODLevels - 1; } }
-    public int NodeGridSize { get; private set; }
+    public int LODCount { get; private set; }
+    public int LastLevel { get { return LODCount - 1; } }
+    public int NodeResolution { get; private set; }
 
-    public int MaxNodeCount { get { return (int)Mathf.Pow(2f, LODLevels); } }
+    public int MaxNodeCount { get { return (int)Mathf.Pow(2f, LODCount); } }
     public bool IsInitiliazed { get; private set; } = false;
     public bool UseFrustumCulling { get; private set; } = true;
     public bool HasSelectionChanged { get; private set; } = true;
@@ -51,36 +51,28 @@ public class TerrainQuadtree : MonoBehaviour
 
     private Plane[] m_frustumPlanes;
 
-
-
-    public void Initialize(Terrain terrain, int nodeGridSize, int lodLevelsCount, int maxNodesToRender)
+    public void Initialize(ProceduralTerrain terrain)
     {
         Terrain = terrain;
-        NodeGridSize = nodeGridSize;
-        LODLevels = lodLevelsCount;
-        NodesToRender = new QuadtreeNode[maxNodesToRender];
+        NodeResolution = terrain.nodeResolution;
+        LODCount = terrain.lodCount;
+        Debug.Assert(LODDistances.LODCount == LODCount, "LODCount different from LODDistances!");
 
-        NodePool = new QuadtreeNodePool(this, 512, 32);
-        Debug.Assert(NodePool.IsInitiliazed, "QuadtreeNodePool NOT initialized!");
+        NodesToRender = new QuadtreeNode[terrain.maxNodesToRender];
 
-        Vector3 terrainSizeWorld = Terrain.sizeWorld;
+        NodePool = new QuadtreeNodePool(this, 256, 32);
+        Debug.Assert(NodePool.IsInitiliazed, "QuadtreeNodePool not initialized!");
 
-        Root = NodePool.GetNode(); // new QuadtreeNode(this);
+        Root = NodePool.GetNode();
         Root.Initialize(null, QuadtreeNode.NodeQuadrant.Root);
 
         ReferenceCamera = Camera.main;
         Debug.Assert(ReferenceCamera != null, "Main camera not found!");
 
-        LODDistances.Recalculate(
-            Mathf.Sqrt(2f * Mathf.Pow(nodeWorldSize * MinLODDistanceScale, 2f)),
-            //Mathf.Sqrt(2f * maxRasterDim * maxRasterDim) / 2f,
-            Mathf.Sqrt(2f * Mathf.Pow(terrainSizeWorld.x, 2f)) / 8f, /// half of the terrain diagonal
-                    LODLevels);
-
         m_frustumPlanes = new Plane[6];
         IsInitiliazed = true;
 
-        Debug.Log("TerrainQuadtree initialized. | Root Min: " + Root.Bounds.min + " | Root Center: " + Root.Bounds.center + " | LODLevels: " + LODLevels);
+        Debug.Log("TerrainQuadtree initialized. | Root Min: " + Root.Bounds.min + " | Root Center: " + Root.Bounds.center + " | LODLevels: " + LODCount);
     }
 
     /// <summary>
@@ -130,7 +122,7 @@ public class TerrainQuadtree : MonoBehaviour
 
         if (HasSelectionChanged)
         {
-            global::Terrain.Renderer.UpdateBuffers(SelectionCount, NodesToRender);
+            global::ProceduralTerrain.Renderer.UpdateBuffers(SelectionCount, NodesToRender);
         }
     }
 
@@ -156,7 +148,7 @@ public class TerrainQuadtree : MonoBehaviour
         Debug.Assert(IsInitiliazed, "A quadtree must be initialized before it can be reset.");
 
         Release();
-        Initialize(NodeGridSize, NodeRasterSizePadded);
+        Initialize(NodeResolution, NodeRasterSizePadded);
     }
 
     public void DebugWithGizmos()
@@ -242,7 +234,7 @@ public class TerrainQuadtree : MonoBehaviour
         node.LoadHeightmap();
 
         /// Refinement *****************************
-        if (node.Level < LastLODLevel)
+        if (node.Level < LastLevel)
         {
             BoundingSphere camSphere = new BoundingSphere(
                 ReferenceCamera.transform.position,
@@ -373,20 +365,21 @@ public class QuadtreeNode
     public Vector3 Position { get { return Bounds.center; } }
     public Vector3 Size { get { return Bounds.size; } }
     //public Vector4 PositionNScale { get { return new Vector4(Position.x, Position.y, Position.z, Mathf.Max(Size.x, Size.z)); } }
-    public Vector2 MinMax { get { return new Vector2(MinHeight, MaxHeight); } }
-    public float MinHeight { get; private set; }
-    public float MaxHeight { get; private set; }
-    public float NodeHeight { get { return MaxHeight - MinHeight; } }
-    public Vector2Int RasterPosition { get; private set; } // TL pixel position
-    public Vector2Int RasterSize { get; private set; } // TL pixel position
-    public Vector2Int BlockID { get; private set; }
+    //public Vector2 MinMax { get { return new Vector2(MinHeight, MaxHeight); } }
+    //public float MinHeight { get; private set; }
+    //public float MaxHeight { get; private set; }
+    //public float NodeHeight { get { return MaxHeight - MinHeight; } }
+    //public Vector2Int RasterPosition { get; private set; } // TL pixel position
+    //public Vector2Int RasterSize { get; private set; }
+    //public Vector2Int BlockID { get; private set; }
     public int Level { get; private set; } = -1;
-    public int RasterLODLevel { get { return quadtree.LastLODLevel - Level; } }
+    public int LOD { get { return quadtree.LastLevel - Level; } }
+    //public int RasterLODLevel { get { return quadtree.LastLevel - Level; } }
     public bool IsInitiliazed { get; private set; }
-    public bool IsHeightmapLoaded { get; private set; }
+    //public bool IsHeightmapLoaded { get; private set; }
     public bool IsRefined { get; private set; }
     public bool IsLeaf { get { return !IsRefined; } }
-    public bool IsInsideRasterBounds { get; private set; }
+    //public bool IsInsideRasterBounds { get; private set; }
     public RenderDescriptor Descriptor { get; private set; }
 
     /// JUST FOR TEST. REMOVE THIS. (Maybe not)
@@ -424,33 +417,33 @@ public class QuadtreeNode
         Quadrant = quadrant;
         Parent = parent;
         Level = (parent == null) ? 0 : parent.Level + 1;
-        CalculateNodeInfo(parent, quadrant, Level);
+        RecalculateNodeBound();
 
-        IsHeightmapLoaded = false;
+        //IsHeightmapLoaded = false;
         IsRefined = false;
         IsSelected = false;
         IsInitiliazed = true;
     }
 
-    public void LoadHeightmap()
-    {
-        if (IsHeightmapLoaded || !IsInsideRasterBounds)
-        {
-            return;
-        }
+    //public void LoadHeightmap()
+    //{
+    //    if (IsHeightmapLoaded || !IsInsideRasterBounds)
+    //    {
+    //        return;
+    //    }
 
-        //Debug.Log("Loading block: " + BlockID.x + " " + BlockID.y + " " + RasterLODLevel);
+    //    //Debug.Log("Loading block: " + BlockID.x + " " + BlockID.y + " " + RasterLODLevel);
 
-        Debug.Assert(HeightmapPage == null, "Node already have an Atlas Page!");
+    //    Debug.Assert(HeightmapPage == null, "Node already have an Atlas Page!");
 
-        HeightmapPage = quadtree.HeightmapAtlas.GetPage();
-        HeightmapPage.Load(HeightmapLoader.GetRawBlock(BlockID.x, BlockID.y, RasterLODLevel));
-        IsHeightmapLoaded = true;
+    //    HeightmapPage = quadtree.HeightmapAtlas.GetPage();
+    //    HeightmapPage.Load(HeightmapLoader.GetRawBlock(BlockID.x, BlockID.y, RasterLODLevel));
+    //    IsHeightmapLoaded = true;
 
-        quadtree.CalculateMinMax(this);
+    //    quadtree.CalculateMinMax(this);
 
-        Descriptor = new RenderDescriptor(Position, Size, MinMax, HeightmapPage.TL, HeightmapPage.Size, RasterLODLevel);
-    }
+    //    Descriptor = new RenderDescriptor(Position, Size, MinMax, HeightmapPage.TL, HeightmapPage.Size, RasterLODLevel);
+    //}
 
     public void Refine()
     {
@@ -476,11 +469,10 @@ public class QuadtreeNode
         Debug.Assert(IsRefined, "Node already unrefined.");
         Debug.Assert(!quadtree.NodesToRender.Contains(this), "Releasing selected node! " + Level + " " + Quadrant.ToString() + " | SelCount: " + quadtree.SelectionCount);
 
-        /// Release if not null
-        TL?.Release();
-        TR?.Release();
-        BL?.Release();
-        BR?.Release();
+        TL.Release();
+        TR.Release();
+        BL.Release();
+        BR.Release();
 
         children[0] = children[1] = children[2] = children[3] = null;
 
@@ -497,9 +489,9 @@ public class QuadtreeNode
         /// Relase stuff here
         Parent = null;
         Level = -1;
-        HeightmapPage?.Release();
-        HeightmapPage = null;
-        IsHeightmapLoaded = false;
+        //HeightmapPage?.Release();
+        //HeightmapPage = null;
+        //IsHeightmapLoaded = false;
         IsSelected = false;
         IsInitiliazed = false;
 
@@ -512,7 +504,7 @@ public class QuadtreeNode
     /// <param name="node"></param>
     public void DebugWithGizmos()
     {
-        Color c = Utils.ColorCycle(Level);
+        Color c = TerrainUtils.ColorCycle(Level);
 
         if (IsSelected && quadtree.DebugSelected)
         {
@@ -535,89 +527,66 @@ public class QuadtreeNode
     /// <param name="parent"></param>
     /// <param name="quadrant"></param>
     /// <returns></returns>
-    void CalculateNodeInfo(QuadtreeNode parent, NodeQuadrant quadrant, int level)
+    void RecalculateNodeBound(bool recalculateChildren = true)
     {
-        Debug.Assert((parent != null && quadrant != NodeQuadrant.Root) || (parent == null && quadrant == NodeQuadrant.Root));
+        Vector3 size = Vector3.zero;
+        Vector3 offset = Vector3.zero;
 
-        int rasterLODLevel = quadtree.LastLODLevel - level;
-        int nodeRasterSizeAtLevel = quadtree.NodeGridSize * (int)Mathf.Pow(2f, rasterLODLevel);
-
-        RasterSize = new Vector2Int(nodeRasterSizeAtLevel, nodeRasterSizeAtLevel);
-
-        MinHeight = (float)quadtree.Terrain.MinHeight;
-        MaxHeight = (float)quadtree.Terrain.MaxHeight;
-
-        Vector3 size;
-        Vector3 offset;
-
-        if (parent != null)
+        if (Quadrant != NodeQuadrant.Root)
         {
-            offset = parent.Bounds.size / 4f;
-            size = parent.Bounds.size / 2f;
-            size.y = NodeHeight;
-        }
-        else
-        {
-            size = quadtree.Terrain.TerrainWorldSize.ToVector3();
-            offset = size / 2f + quadtree.Terrain.QuadtreeWorldOffset.ToVector3(); /// center
-            offset.y = MinHeight;
+            offset = Parent.Bounds.size / 4f;
+            size = new Vector3(Parent.Bounds.size.x / 2f, Parent.Bounds.size.y, Parent.Bounds.size.x / 2f);
         }
 
-        switch (quadrant)
+        switch (Quadrant)
         {
             case NodeQuadrant.Root:
-                Bounds = new Bounds(offset, size);
-                RasterPosition = Vector2Int.zero;
+                Bounds = new Bounds(quadtree.Terrain.sizeWorld / 2f, quadtree.Terrain.sizeWorld);
                 break;
 
             case NodeQuadrant.TopLeft:
-                Bounds = new Bounds(parent.Bounds.center + new Vector3(-offset.x, 0f, offset.z), size);
-                RasterPosition = parent.RasterPosition;
+                Bounds = new Bounds(Parent.Bounds.center + new Vector3(-offset.x, 0f, offset.z), size);
                 break;
 
             case NodeQuadrant.TopRight:
-                Bounds = new Bounds(parent.Bounds.center + new Vector3(offset.x, 0f, offset.z), size);
-                RasterPosition = parent.RasterPosition + new Vector2Int(nodeRasterSizeAtLevel, 0);
+                Bounds = new Bounds(Parent.Bounds.center + new Vector3(offset.x, 0f, offset.z), size);
                 break;
 
             case NodeQuadrant.BottomLeft:
-                Bounds = new Bounds(parent.Bounds.center + new Vector3(-offset.x, 0f, -offset.z), size);
-                RasterPosition = parent.RasterPosition + new Vector2Int(0, nodeRasterSizeAtLevel);
+                Bounds = new Bounds(Parent.Bounds.center + new Vector3(-offset.x, 0f, -offset.z), size);
                 break;
 
             case NodeQuadrant.BottomRight:
-                Bounds = new Bounds(parent.Bounds.center + new Vector3(offset.x, 0f, -offset.z), size);
-                RasterPosition = parent.RasterPosition + new Vector2Int(nodeRasterSizeAtLevel, nodeRasterSizeAtLevel);
+                Bounds = new Bounds(Parent.Bounds.center + new Vector3(offset.x, 0f, -offset.z), size);
                 break;
 
             default:
                 Bounds = new Bounds();
-                RasterPosition = Vector2Int.zero;
                 break;
         }
 
-        BlockID = new Vector2Int(RasterPosition.x / RasterSize.x, RasterPosition.y / RasterSize.y);
-        ivec2 blockCount = quadtree.Terrain.HeightmapLoader.Reader.gpmAttribs.blockCountAtOverview[rasterLODLevel];
-        IsInsideRasterBounds = (BlockID.x < blockCount.x && BlockID.y < blockCount.y);
-        //Debug.Assert(IsInsideRasterBounds, "BlockID outside raster bounds! (" + BlockID + " | [" + blockCount + "]) " + Quadrant.ToString());
+        if (recalculateChildren && IsRefined)
+        {
+            foreach (QuadtreeNode child in children) child.RecalculateNodeBound();
+        }
     }
 
-    public void UpdateMinMaxHeight(float min, float max)
-    {
-        //Debug.Log("OldHeight: " + NodeHeight + " Min: " + MinHeight);
+    //public void UpdateMinMaxHeight(float min, float max)
+    //{
+    //    //Debug.Log("OldHeight: " + NodeHeight + " Min: " + MinHeight);
 
-        MinHeight = min;
-        MaxHeight = max;
+    //    MinHeight = min;
+    //    MaxHeight = max;
 
-        //Debug.Log("NewHeight: " + NodeHeight + " Min: " + MinHeight);
+    //    //Debug.Log("NewHeight: " + NodeHeight + " Min: " + MinHeight);
 
-        Vector3 center = Bounds.center;
-        Vector3 size = Bounds.size;
-        size.y = NodeHeight;
-        center.y = MinHeight + (size.y / 2f) + quadtree.YOffset;
+    //    Vector3 center = Bounds.center;
+    //    Vector3 size = Bounds.size;
+    //    size.y = NodeHeight;
+    //    center.y = MinHeight + (size.y / 2f) + quadtree.YOffset;
 
-        Bounds = new Bounds(center, size);
-    }
+    //    Bounds = new Bounds(center, size);
+    //}
 
     //void CalculateNodeRasterInfo(QuadtreeNode parent, NodeQuadrant quadrant, int rasterLODLevel)
     //{
@@ -680,8 +649,8 @@ public class QuadtreeNodePool
     private Stack<QuadtreeNode> nodePool;
     //private List<QuadtreeNode> unused;
 
-    private TerrainQuadtree quadtree;
-    private int resizeValue;
+    private readonly TerrainQuadtree quadtree;
+    private readonly int resizeValue;
 
     public QuadtreeNodePool(TerrainQuadtree quadtree, int initialCapacity, int resizeValue)
     {

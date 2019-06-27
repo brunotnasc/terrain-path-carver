@@ -6,17 +6,23 @@ using UnityEngine;
 /// Autor: Bruno Torres do Nascimento
 /// bruno.t.nasc@gmail.com | brunotn@inf.ufsm.br
 /// 
-/// Last update: Oct 1st 2018
+/// Last update: Jun 27 2019
 /// ************************************************** ///
 public class LODDistances : MonoBehaviour
 {
-    public enum RangeType { Linear, Parabolic };
+    public enum RangeType { Linear, Exponential };
 
     public RangeType rangeType = RangeType.Linear;
-    [Range(1, 20)] public int LODLevels = 1;
-    [Range(-10f, 10f)] public float factor = 0f;
-    [Range(1f, 10000f)] public float minDistance;
-    [Range(1f, 10000f)] public float maxDistance;
+    [Range(1, 20)] public int LODCount = 1;
+    [Range(0.01f, 10f)] public float factor = 0f;
+    [Range(1f, 1000f)] public float baseRange;
+
+    private Mesh circleMesh;
+
+    private void Awake()
+    {
+        circleMesh = MeshGenerator.CircleMesh(128);
+    }
 
     public float[] Radii { get; private set; }
 
@@ -25,14 +31,15 @@ public class LODDistances : MonoBehaviour
     /// </summary>
     /// <param name="minDistance"></param>
     /// <param name="maxDistance"></param>
-    /// <param name="LODLevels">Same as the quadtree</param>
+    /// <param name="LODCount">Same as the quadtree</param>
     /// <param name="factor"> -10 to 10</param>
     /// <param name="rangeType"></param>
-    public void Recalculate(float minDistance, float maxDistance, int LODLevels, RangeType rangeType = RangeType.Linear, float factor = 0f)
+    public void Recalculate(int LODCount, float baseRange, float factor, RangeType rangeType)
     {
-        this.minDistance = minDistance;
-        this.maxDistance = maxDistance;
-        this.LODLevels = LODLevels;
+        Debug.Assert(LODCount > 0, "LODCount must be grater than zero.");
+
+        this.LODCount = LODCount;
+        this.baseRange = baseRange;
         this.factor = factor;
         this.rangeType = rangeType;
 
@@ -44,29 +51,18 @@ public class LODDistances : MonoBehaviour
     /// </summary>
     public void Recalculate()
     {
-        maxDistance = Mathf.Max(maxDistance, LODLevels - 1 + minDistance);
-        factor = Mathf.Min(factor, Mathf.Log10(maxDistance) * 0.9f);
+        if (Radii == null || Radii.Length < LODCount)
+            Radii = new float[LODCount];
 
-        float a = ((maxDistance - minDistance) / (LODLevels - 1f));
-        float c = (1f / a) * Mathf.Pow(10f, factor);
-        float t = Mathf.Log((LODLevels - 1) / c) / Mathf.Log(maxDistance - minDistance);
-
-        //Debug.Assert(a >= 1f, "Distance range too short! Radii might be wrong.");
-
-        if (Radii == null || Radii.Length < LODLevels)
-            Radii = new float[LODLevels];
-
-        for (int x = 0; x < LODLevels; x++)
+        for (int i = 0; i < LODCount; i++)
         {
-            int i = LODLevels - 1 - x;
-
             switch (rangeType)
             {
-                case RangeType.Linear: /// Linear
-                    Radii[i] = a * factor * x + minDistance;
+                case RangeType.Linear:
+                    Radii[i] = baseRange + (baseRange * i * factor);
                     break;
-                case RangeType.Parabolic: /// Parabolic
-                    Radii[i] = Mathf.Pow(x / c, 1f / t) + minDistance;
+                case RangeType.Exponential:
+                    Radii[i] = baseRange * Mathf.Pow(factor, i);
                     break;
             }
         }
@@ -80,10 +76,13 @@ public class LODDistances : MonoBehaviour
     {
         if (Radii == null) return;
 
-        for (int i = 0; i < LODLevels; i++)
+        for (int i = (LODCount - 1); i >= 0; i--)
         {
-            Gizmos.color = TerrainUtils.ColorCycle(i);
+            Color color = TerrainUtils.ColorCycle(i);
+            color.a = 0.25f;
+            Gizmos.color = color;
             Gizmos.DrawWireSphere(center, Radii[i]);
+            //Gizmos.DrawWireMesh(circleMesh, 0, center, Quaternion.identity, Vector3.one * Radii[i]);
         }
     }
 

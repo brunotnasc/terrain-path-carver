@@ -9,7 +9,7 @@ public class MeshGenerator
     public static Mesh GenGridMesh(int resolution)
     {
         Debug.Assert(resolution >= 2, string.Format("Mesh Resolution too low ({0}). Increasing to 2.", resolution));
-        resolution = Mathf.Max(resolution, 2);
+        resolution = Mathf.Max(resolution, 2) + 2;
 
         Mesh grid = new Mesh();
 
@@ -21,23 +21,25 @@ public class MeshGenerator
         Vector4 tangent = new Vector4(1f, 0f, 0f, -1f);
         Vector3 normal = new Vector3(0f, 1f, 0f);
 
-        for (int i = 0, y = 0; y < resolution; y++)
+        for (int i = 0, y = -1; y < (resolution - 1); y++)
         {
-            for (int x = 0; x < resolution; x++, i++)
+            for (int x = -1; x < (resolution - 1); x++, i++)
             {
                 normals[i] = normal;
                 tangents[i] = tangent;
 
                 // vertex x y z
-                float vX = x / (float)(resolution - 1);
-                float vY = 0f;
-                float vZ = y / (float)(resolution - 1);
+                float vX = x / (float)(resolution - 3);
+                //float vY = 0f;
+                float vZ = y / (float)(resolution - 3);
+
+                bool isSkirt = vX < 0 || vZ < 0 || vX > 1 || vZ > 1;
 
                 vX = Mathf.Clamp01(vX);
                 vZ = Mathf.Clamp01(vZ);
 
                 uvs[i] = new Vector2(vX, vZ);
-                vertices[i] = new Vector3(vX, vY, vZ);
+                vertices[i] = new Vector3(vX - 0.5f, isSkirt ? -0.5f : 0f, vZ - 0.5f); /// Origin at the center
             }
         }
 
@@ -61,11 +63,11 @@ public class MeshGenerator
         grid.name = "Grid_" + resolution;
         grid.vertices = vertices;
         grid.uv = uvs;
-        grid.triangles = triangles;
         grid.normals = normals;
         grid.tangents = tangents;
+        grid.triangles = triangles;
         grid.UploadMeshData(false);
-        grid.RecalculateBounds();
+        //grid.RecalculateBounds();
 
         return grid;
     }

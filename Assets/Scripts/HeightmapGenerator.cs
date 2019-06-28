@@ -25,6 +25,9 @@ public class HeightmapGenerator : MonoBehaviour
     [Range(-5, 5)]
     public float contrast;
 
+    [Space]
+    public bool debugTexture;
+
     public UnityEngine.Events.UnityAction OnTextureUpdated { get; set; }
 
     private void Awake()
@@ -155,6 +158,12 @@ public class HeightmapGenerator : MonoBehaviour
     private void OnApplicationQuit()
     {
         HeightmapTexture?.Release();
+    }
+
+    private void OnGUI()
+    {
+        if (debugTexture)
+            GUI.DrawTexture(new Rect(10, 10, 400, 400), HeightmapTexture);
     }
 
     private void OnValidate()

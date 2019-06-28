@@ -17,6 +17,8 @@ public class LODDistances : MonoBehaviour
     [Range(0.01f, 10f)] public float factor = 0f;
     [Range(1f, 1000f)] public float baseRange;
 
+    public bool IsInitialized { get; private set; }
+
     private Mesh circleMesh;
 
     private void Awake()
@@ -24,45 +26,46 @@ public class LODDistances : MonoBehaviour
         circleMesh = MeshGenerator.CircleMesh(128);
     }
 
-    public float[] Radii { get; private set; }
+    public float[] Distances { get; private set; }
 
     /// <summary>
     /// 
     /// </summary>
-    /// <param name="minDistance"></param>
-    /// <param name="maxDistance"></param>
-    /// <param name="LODCount">Same as the quadtree</param>
-    /// <param name="factor"> -10 to 10</param>
+    /// <param name="LODCount"></param>
+    /// <param name="baseRange"></param>
+    /// <param name="factor"></param>
     /// <param name="rangeType"></param>
-    public void Recalculate(int LODCount, float baseRange, float factor, RangeType rangeType)
+    public void Initialize(int LODCount, float baseRange, float factor, RangeType rangeType)
     {
         Debug.Assert(LODCount > 0, "LODCount must be grater than zero.");
+        Debug.Assert(baseRange > 0, "LODCount must be grater than zero.");
+        Debug.Assert(factor > 0, "LODCount must be grater than zero.");
 
-        this.LODCount = LODCount;
+        this.LODCount = LODCount - 1;
         this.baseRange = baseRange;
         this.factor = factor;
         this.rangeType = rangeType;
 
-        Recalculate();
+        CalculateDistances();
     }
 
     /// <summary>
     /// 
     /// </summary>
-    public void Recalculate()
+    public void CalculateDistances()
     {
-        if (Radii == null || Radii.Length < LODCount)
-            Radii = new float[LODCount];
+        if (Distances == null || Distances.Length < LODCount)
+            Distances = new float[LODCount];
 
         for (int i = 0; i < LODCount; i++)
         {
             switch (rangeType)
             {
                 case RangeType.Linear:
-                    Radii[i] = baseRange + (baseRange * i * factor);
+                    Distances[i] = baseRange + (baseRange * i * factor);
                     break;
                 case RangeType.Exponential:
-                    Radii[i] = baseRange * Mathf.Pow(factor, i);
+                    Distances[i] = baseRange * Mathf.Pow(factor, i);
                     break;
             }
         }
@@ -74,20 +77,20 @@ public class LODDistances : MonoBehaviour
     /// <param name="center"></param>
     public void DebugWithGizmos(Vector3 center)
     {
-        if (Radii == null) return;
+        if (Distances == null) return;
 
         for (int i = (LODCount - 1); i >= 0; i--)
         {
             Color color = TerrainUtils.ColorCycle(i);
             color.a = 0.25f;
             Gizmos.color = color;
-            Gizmos.DrawWireSphere(center, Radii[i]);
+            Gizmos.DrawWireSphere(center, Distances[i]);
             //Gizmos.DrawWireMesh(circleMesh, 0, center, Quaternion.identity, Vector3.one * Radii[i]);
         }
     }
 
     private void OnValidate()
     {
-        if (Application.isPlaying) Recalculate();
+        if (Application.isPlaying) CalculateDistances();
     }
 }

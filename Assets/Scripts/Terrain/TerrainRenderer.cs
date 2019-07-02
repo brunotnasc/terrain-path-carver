@@ -15,8 +15,8 @@ public class TerrainRenderer : MonoBehaviour
     public int InstanceCount { get; private set; }
     //public LightTerrain Terrain { get; private set; }
     public bool IsInitialized { get; private set; }
-    public bool DebugRenderBounds { get; set; }
-    public bool DebugNodes { get; set; }
+    public bool debugRenderBounds;
+    public bool debugNodesMesh;
 
     //private Mesh instanceMesh;
     public Material NodeMaterial { get; private set; }
@@ -72,7 +72,7 @@ public class TerrainRenderer : MonoBehaviour
 
         // Render
         if (InstanceCount > 0)
-            Graphics.DrawMeshInstancedIndirect(Terrain.NodeMesh, 0, NodeMaterial, combinedBounds, argsBuffer);//, 0, properties);
+            Graphics.DrawMeshInstancedIndirect(Terrain.NodeMesh, 0, NodeMaterial, combinedBounds, argsBuffer, 0, null, UnityEngine.Rendering.ShadowCastingMode.On, true);//, 0, properties);
     }
 
     //void BakeMesh()
@@ -81,16 +81,16 @@ public class TerrainRenderer : MonoBehaviour
     //    meshCollider.sharedMesh = mesh;
     //}
 
-    private void OnDrawGizmos()
+    public void DebugWithGizmos()
     {
-        if (DebugRenderBounds)
+        if (debugRenderBounds)
         {
             Gizmos.color = Color.red;
             Gizmos.DrawWireCube(combinedBounds.center, combinedBounds.size);
 
         }
 
-        if (DebugNodes)
+        if (debugNodesMesh)
         {
             for (int i = 0; i < InstanceCount; i++)
             {
@@ -142,7 +142,16 @@ public class TerrainRenderer : MonoBehaviour
         argsBuffer.SetData(args);
     }
 
-    void OnApplicationQuit()
+    public void Reset()
+    {
+        Debug.Assert(IsInitialized, "A quadtree must be initialized before it can be reset.");
+        Debug.Assert(Terrain != null, "ProceduralTerrain reference is null.");
+
+        Release();
+        Initialize();
+    }
+
+    public void Release()
     {
         //positionBuffer?.Release();
         //positionBuffer = null;
@@ -152,5 +161,10 @@ public class TerrainRenderer : MonoBehaviour
 
         argsBuffer?.Release();
         argsBuffer = null;
+    }
+
+    void OnApplicationQuit()
+    {
+        Release();
     }
 }

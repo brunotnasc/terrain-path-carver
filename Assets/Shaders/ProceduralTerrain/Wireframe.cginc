@@ -23,10 +23,14 @@
 
         #define WIREFRAME_ON
 
+        #if defined(_WIREFRAME_FLAT) && !defined(_FLAT_SHADING)
+            #define _FLAT_SHADING
+        #endif
+
         #define CUSTOM_GEOMETRY_INTERPOLATORS \
         float2 barycentricCoordinates : TEXCOORD9;
 
-        #include "TerrainInput.cginc"
+        #include "TerrainLightingInput.cginc"
 
         ///////////////////////// VARIABLES //////////
 

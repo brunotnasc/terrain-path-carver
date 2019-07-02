@@ -98,7 +98,7 @@
         return direction;
     }
 
-    UnityIndirect CreateIndirectLight (Interpolators i, float3 viewDir)
+    UnityIndirect CreateIndirectLight (Interpolators i, float3 viewDir, FragmentData frag)
     {
         UnityIndirect indirectLight;
         indirectLight.diffuse = 0;
@@ -152,7 +152,7 @@
 
             float3 reflectionDir = reflect(-viewDir, i.normal);
             Unity_GlossyEnvironmentData envData;
-            envData.roughness = 1 - GetSmoothness();
+            envData.roughness = 1 - frag.smoothness;
             envData.reflUVW = BoxProjection(reflectionDir, i.worldPos.xyz, 
             unity_SpecCube0_ProbePosition, unity_SpecCube0_BoxMin, unity_SpecCube0_BoxMax);        
             float3 probe0 = Unity_GlossyEnvironment(UNITY_PASS_TEXCUBE(unity_SpecCube0), unity_SpecCube0_HDR, envData);
@@ -174,7 +174,7 @@
             #else
                 indirectLight.specular = probe0;
             #endif
-            float occlusion = GetOcclusion();
+            float occlusion = frag.occlusion;
             indirectLight.diffuse *= occlusion;
             indirectLight.specular *= occlusion;
 
@@ -183,44 +183,6 @@
             #endif
         #endif
         return indirectLight;
-    }
-
-    void InitializeFragmentNormal (inout Interpolators i, float3 tangentSpaceNormal) //float secText, float2 roadUV, float roadContribution)
-    {
-        #if defined(_NORMAL_PER_FRAGMENT)
-            UpdateFragmentNormal(i);
-        #elif defined(_FLAT_SHADING)
-            float3 dpdx = ddx(i.normal); // screen-space derivative X
-            float3 dpdy = ddy(i.normal); // screen-space derivative Y
-            i.normal = cross(dpdy, dpdx); // flat shading
-            i.normal.y /= _NormalStrength;
-            i.normal = normalize(i.normal);
-            i.tangent.xyz = normalize(cross(i.normal.xyz, float3(0, 0, 1)));
-        #endif
-        
-        #if defined(BINORMAL_PER_FRAGMENT)
-            float3 binormal = CreateBinormal(i.normal, i.tangent.xyz, i.tangent.w);
-        #else
-            float3 binormal = i.binormal;
-        #endif
-
-        // ////////// SECONDARY TEXTURE NORMAL
-        // float3 normal2 = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_NormalMap2, i.uv.zw), _BumpScale2);
-        // normal2 = lerp(float3(0, 0, 1), normal2, secText);
-        // ////////// ROAD NORMAL
-        // float3 roadNormal = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_RoadNormal, roadUV), _BumpScaleRoad);
-        // roadNormal = lerp(float3(0, 0, 1), roadNormal, roadContribution);
-        // ////////// MAIN TEXTURE NORMAL
-        // float3 tangentSpaceNormal = GetTangentSpaceNormal(i);
-        // tangentSpaceNormal = lerp(float3(0, 0, 1), tangentSpaceNormal, saturate(1 - secText - roadContribution));
-
-        // tangentSpaceNormal = BlendNormals(tangentSpaceNormal, BlendNormals(normal2, roadNormal));
-
-        i.normal = normalize(
-        tangentSpaceNormal.x * i.tangent +
-        tangentSpaceNormal.y * binormal + 
-        tangentSpaceNormal.z * i.normal
-        );
     }
 
     float4 ApplyFog(float4 color, Interpolators i)
@@ -263,19 +225,64 @@
         return normalize(cross(dy, dx)); // dy CROSS dx because Unity is left handed
     }
 
-    void CreateNormalAndTanget(inout VertexData v, float2 heightmapUV)
+    void UpdateVertexNormal(inout VertexData v, float2 heightmapUV)
     {
-        //#if defined(VERTEX_DISPLACEMENT)
-            const float3 offset = float3(-1, 0, 1);
+        // UNITY_BRANCH
+        // if(v.vertex.y < 0.0)
+        // {
+        //     v.normal.xyz = float3(0, 0, 0);
+        //     v.tangent.xyz = float3(0, 0, 0);
+        //     return;
+        // }
 
-            float l = GetDisplacement(v.vertex, heightmapUV, _HeightMap_TexelSize.xy * offset.xy);
-            float r = GetDisplacement(v.vertex, heightmapUV, _HeightMap_TexelSize.xy * offset.zy);
-            float t = GetDisplacement(v.vertex, heightmapUV, _HeightMap_TexelSize.xy * offset.yz);
-            float b = GetDisplacement(v.vertex, heightmapUV, _HeightMap_TexelSize.xy * offset.yx);
+        float3 offset = float3(-1, 0, 1) * _NormalSampleDistance;
 
-            v.normal.xyz = CalculateNormal(l, r, t, b, 0.8, _HeightMap_TexelSize.xy * float2(2, 2));
-            v.tangent.xyz = normalize(cross(v.normal.xyz, float3(0, 0, 1))); // Recalculate the tangent
-        //#endif
+        float l = GetHeight(heightmapUV, offset.xy / _TerrainSize.xz);
+        float r = GetHeight(heightmapUV, offset.zy / _TerrainSize.xz);
+        float t = GetHeight(heightmapUV, offset.yz / _TerrainSize.xz);
+        float b = GetHeight(heightmapUV, offset.yx / _TerrainSize.xz);
+
+        v.normal.xyz = CalculateNormal(l, r, t, b, _NormalStrength * _TerrainSize.y * 0.5, 2 * offset.zz);
+        v.tangent.xyz = normalize(cross(v.normal.xyz, float3(0, 0, 1))); // Recalculate the tangent
+    }
+
+    void UpdateFragmentNormal(inout Interpolators i)
+    {
+        float3 offset = float3(-1, 0, 1)  * _NormalSampleDistance;
+
+        float l = GetHeight(i.uv.xy, offset.xy * _HeightMap_TexelSize.xy);
+        float r = GetHeight(i.uv.xy, offset.zy * _HeightMap_TexelSize.xy);
+        float t = GetHeight(i.uv.xy, offset.yz * _HeightMap_TexelSize.xy);
+        float b = GetHeight(i.uv.xy, offset.yx * _HeightMap_TexelSize.xy);
+
+        i.normal.xyz = CalculateNormal(l, r, t, b, _NormalStrength * _TerrainSize.y * 0.5, 2 * offset.zz * _HeightMap_TexelSize.xy * _TerrainSize.xz);
+        i.tangent.xyz = normalize(cross(i.normal.xyz, float3(0, 0, 1))); // Recalculate the tangent
+    }
+
+    void InitializeFragmentNormal (inout Interpolators i, float3 tangentSpaceNormal) //float secText, float2 roadUV, float roadContribution)
+    {
+        #if defined(_NORMAL_PER_FRAGMENT)
+            UpdateFragmentNormal(i);
+        #elif defined(_FLAT_SHADING)
+            float3 dpdx = ddx(i.normal); // screen-space derivative X
+            float3 dpdy = ddy(i.normal); // screen-space derivative Y
+            i.normal = cross(dpdy, dpdx); // flat shading
+            i.normal.y /= _NormalStrength;
+            i.normal = normalize(i.normal);
+            i.tangent.xyz = normalize(cross(i.normal.xyz, float3(0, 0, 1)));
+        #endif
+        
+        #if defined(BINORMAL_PER_FRAGMENT)
+            float3 binormal = CreateBinormal(i.normal, i.tangent.xyz, i.tangent.w);
+        #else
+            float3 binormal = i.binormal;
+        #endif
+
+        i.normal = normalize(
+        tangentSpaceNormal.x * i.tangent +
+        tangentSpaceNormal.y * binormal + 
+        tangentSpaceNormal.z * i.normal
+        );
     }
 
     /////////////////////////////////////////////////////////////
@@ -284,31 +291,22 @@
     InterpolatorsVertex terrainVert (VertexData v)
     {
         InterpolatorsVertex i;
-        UNITY_INITIALIZE_OUTPUT(InterpolatorsVertex, i); // used to hide a possible bug in the UNITY_TRANSFER_SHADOW macro
+        UNITY_INITIALIZE_OUTPUT(InterpolatorsVertex, i);
         UNITY_SETUP_INSTANCE_ID(v);
         UNITY_TRANSFER_INSTANCE_ID(v, i);
 
-        i.uv.zw = (mul(unity_ObjectToWorld, v.vertex).xz / _TerrainSize.xz) + (0.5 / _HeightMap_TexelSize.zw); // Heightmap UV
-        i.uv.xy = v.uv.xy;
-        FIX_UV(i.uv);
+        float2 heightmapUV = (mul(unity_ObjectToWorld, v.vertex).xz / _TerrainSize.xz) + (0.5 / _HeightMap_TexelSize.zw);
+        v.vertex.y += GetDisplacement(v.vertex, heightmapUV, float2(0, 0));
+        UpdateVertexNormal(v, heightmapUV);
 
-        //#if defined(VERTEX_DISPLACEMENT)
-            v.vertex.y += GetDisplacement(v.vertex, i.uv.zw, float2(0, 0));
-            CreateNormalAndTanget(v, i.uv.zw);
-        //#endif
-        /*
-        i.uv.xy = TRANSFORM_TEX(v.uv, _MainTex);
-        i.uv.zw = TRANSFORM_TEX(v.uv, _DetailTex);
-        */
+        FIX_UV(v.uv);
+        i.uv.xy = heightmapUV;
+        i.uv.zw = v.uv; //  node UV
+
         i.pos = UnityObjectToClipPos(v.vertex);
         i.worldPos.xyz = mul(unity_ObjectToWorld, v.vertex);
         i.normal = v.normal;//UnityObjectToWorldNormal(v.normal);
-        /*
-        #if FOG_DEPTH
-            i.worldPos.w = i.pos.z;
-        #endif
-
-        */
+        
         #if defined(BINORMAL_PER_FRAGMENT)
             i.tangent = float4(UnityObjectToWorldDir(v.tangent.xyz), v.tangent.w);
         #else
@@ -325,25 +323,67 @@
         #endif
 
         UNITY_TRANSFER_SHADOW(i, v.uv1);
-
-        //ComputeVertexLightColor(i);
-
-        /*
-        #if defined(_PARALLAX_MAP)
-            #if defined(PARALLAX_SUPPORT_SCALED_DYNAMIC_BATCHING)
-                v.tangent.xyz = normalize(v.tangent.xyz);
-                v.normal = normalize(v.normal);
-            #endif
-
-            float3x3 objectToTangent = float3x3(
-            v.tangent.xyz,
-            cross(v.normal, v.tangent.xyz) * v.tangent.w,
-            v.normal);
-            i.tangentViewDir = mul(objectToTangent, ObjSpaceViewDir(v.vertex)); // not normalized yet
-        #endif
-        */
-        
         return i;
+    }
+    /////////////////////////////////////////////////////////////
+    /////////////////////////////////////////////////////////////
+    /////////////////////////////////////////////////////////////
+
+    TexContrib GetTextureContribution(Interpolators i)
+    {
+        TexContrib contrib;
+        UNITY_INITIALIZE_OUTPUT(TexContrib, contrib);
+
+        float acc = 0;
+
+        /// Road
+        contrib.road = 0;
+        acc += contrib.road;
+
+        /// Slope
+        contrib.slope = min(
+            1 - acc, 
+            Smootherstep(
+                    _SlopeTransition.x, 
+                    _SlopeTransition.x + _SlopeTransition.y * _SlopeTransition.z, 
+                    1 - pow(i.normal.y, _SlopeTransition.w)
+        ));        
+        acc += contrib.slope;
+
+        /// Highland
+        float value = saturate((i.worldPos.y / _TerrainSize.y - 0.5) * 2);
+        contrib.highland = min(
+            1 - acc, 
+            Smootherstep(
+                    _HighlandTransition.x, 
+                    _HighlandTransition.x + _HighlandTransition.y * _HighlandTransition.z, 
+                    pow(value, _HighlandTransition.w)
+        ));
+        acc += contrib.highland;
+
+        /// Ground
+        contrib.ground = 1 - saturate(contrib.road + contrib.slope + contrib.highland);
+
+        return contrib;
+    }
+
+    FragmentData GetFragmentData(Interpolators i)
+    {
+        FragmentData frag;
+        UNITY_INITIALIZE_OUTPUT(FragmentData, frag);
+
+        TexContrib contrib = GetTextureContribution(i);
+        frag.albedo = GetAlbedo(i.uv.xy, contrib);
+        frag.tangentSpaceNormal = GetTangentSpaceNormal(i.uv.xy, contrib);
+        frag.occlusion  = GetOcclusion(i.uv.xy, contrib);
+        frag.smoothness = GetSmoothness(i.uv.xy, contrib);
+        frag.specular = GetMetallic(i.uv.xy, contrib);        
+
+        #if defined(WIREFRAME_ON)
+            ApplyWireframe(i, frag.albedo);
+        #endif
+
+        return frag;
     }
 
     /////////////////////////////////////////////////////////////
@@ -352,8 +392,24 @@
     FragmentOutput terrainFrag (Interpolators i)
     {
         SETUP_INSTANCE_ID_NO_FUNC_CALL(i);
+
+        //////////////// Fragment Data ============================================ ////////////////
+        FragmentData frag = GetFragmentData(i);
+        float3 tangentSpaceNormal = frag.tangentSpaceNormal;
+        InitializeFragmentNormal(i, tangentSpaceNormal);
+        //////////////// ========================================================== ////////////////
+
+        //////////////// Lighting Calculations ==================================== ////////////////
+        float3 viewDir = normalize(_WorldSpaceCameraPos - i.worldPos.xyz);
+        float3 specularTint;
+        float oneMinusReflectivity;
+        float3 albedo = DiffuseAndSpecularFromMetallic(frag.albedo, frag.specular, specularTint, oneMinusReflectivity);
+        float4 color = UNITY_BRDF_PBS(albedo, specularTint, oneMinusReflectivity, frag.smoothness, i.normal, viewDir,
+        CreateLight(i), CreateIndirectLight(i, viewDir, frag));
+        color.rgb += GetEmission();
+        //////////////// ========================================================== ////////////////
+
         /*
-        ApplyParallax(i);
 
         /////////////// ROAD
         float3 roadInfo, curvePoint;
@@ -368,41 +424,16 @@
 
         */
 
-        i.uv.xy = frac(i.uv.zw / 4);
-        
-        InitializeFragmentNormal(i, float3(0, 0, 1));// secText, roadUV, roadContribution);
-        float3 viewDir = normalize(_WorldSpaceCameraPos - i.worldPos.xyz);
-        float3 specularTint;
-        float oneMinusReflectivity;
-        float3 albedo = GetAlbedo(i.uv.xy);//UNITY_SAMPLE_TEX2D(_HeightMap, i.uv.zw);
-
-        #if defined(WIREFRAME_ON)
-            ApplyWireframe(i, albedo);
+        //////////////// Contour Lines ============================================ ////////////////
+        #if defined(CONTOUR_LINE_ON)
+            // #if defined(DEBUG_ON)
+            //     ApplyCountourLines(i, debugColor.xyz);
+            // #else
+            ApplyCountourLines(i.worldPos.xyz, albedo);
+            ApplyCountourLines(i.worldPos.xyz, color.rgb);
+            //#endif
         #endif
-        /*
-        //////////////// SECONDARY TEXTURE
-        albedo = lerp(albedo, UNITY_SAMPLE_TEX2D(_SecondaryTex, i.uv.zw).rgb, secText);
-        //////////////// ROAD ALBEDO
-        albedo = lerp(albedo, UNITY_SAMPLE_TEX2D(_RoadTex, roadUV).rgb, roadContribution);
-
-        // float bezierHeight = (EvalCubicBezier(roadInfo.x, roadInfo.y))s.y / _TerrainSize.y;
-        // albedo = float3(1, 1, 1) * roadContribution * bezierHeight;
-        ////////////////////////
-        */
-
-        
-        albedo = DiffuseAndSpecularFromMetallic(albedo, GetMetallic(), specularTint, oneMinusReflectivity);
-
-        float4 color = UNITY_BRDF_PBS(albedo, specularTint, oneMinusReflectivity, GetSmoothness(), i.normal, viewDir,
-        CreateLight(i), CreateIndirectLight(i, viewDir));
-        color.rgb += GetEmission();
-        
-        //float4 debug = float4(i.uv.zw, 0, 1);
-        //float4 color = UNITY_SAMPLE_TEX2D(_HeightMap, i.uv.zw);
-        //float4 color = float4( 0.1, 0.1, 0.2, 1);
-        // #if defined(WIREFRAME_ON)
-        //     ApplyWireframe(i, debug.xyz);
-        // #endif
+        /// ============ ========================================================== ////////////////
 
         FragmentOutput output;
         #if defined(DEFERRED_PASS)
@@ -410,9 +441,9 @@
                 color.rgb = exp2(-color.rgb);
             #endif
             output.gBuffer0.rgb = albedo;
-            output.gBuffer0.a = GetOcclusion();
+            output.gBuffer0.a = frag.occlusion;
             output.gBuffer1.rgb = specularTint;
-            output.gBuffer1.a = GetSmoothness();
+            output.gBuffer1.a = frag.smoothness;
             output.gBuffer2 = float4(i.normal * 0.5 + 0.5, 1);
             output.gBuffer3 = color;
 

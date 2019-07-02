@@ -6,8 +6,6 @@
 #if !defined(TERRAIN_LIGHTING_INPUT_INCLUDED)
     #define TERRAIN_LIGHTING_INPUT_INCLUDED
 
-    #include "UnityPBSLighting.cginc"
-    #include "AutoLight.cginc"
     #include "TerrainInput.cginc"
 
     #if !defined(LIGHTMAP_ON) && defined(SHADOWS_SCREEN)
@@ -29,7 +27,7 @@
         #define SETUP_INSTANCE_ID_IF_NEEDED uint unity_InstanceID = 0;
     #endif
     
-    #if defined(_NORMAL_PER_FRAGMENT)
+    #if defined(_NORMAL_PER_FRAGMENT) && !defined(BINORMAL_PER_FRAGMENT)
         #define BINORMAL_PER_FRAGMENT
     #endif
 

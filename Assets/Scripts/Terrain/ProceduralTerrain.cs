@@ -21,19 +21,21 @@ public class ProceduralTerrain : MonoBehaviour
 
     [Header("Quadtree Config")]
     public int nodeResolution = 128;
-    public bool nodeSkirts = false;
+    //public bool nodeSkirts = false;
 
     [Header("Renderer Config")]
     public int maxNodesToRender = 100;
+    //public int shadowLod = 3;
 
     public LODDistances LODDistances { get; private set; }
     public TerrainQuadtree Quadtree { get; private set; }
     public TerrainRenderer Renderer { get; private set; }
     public HeightmapGenerator HeightmapGenerator { get; private set; }
     public Mesh NodeMesh { get; private set; }
+    public PathCreator PathCreator { get; private set; }
 
-    private Bounds boundsWorld;
-    private Texture2D heightmap;
+    //private Bounds boundsWorld;
+    //private Texture2D heightmap;
 
     private void Awake()
     {
@@ -41,22 +43,15 @@ public class ProceduralTerrain : MonoBehaviour
         Quadtree = GetComponent<TerrainQuadtree>();
         Renderer = GetComponent<TerrainRenderer>();
         HeightmapGenerator = GetComponent<HeightmapGenerator>();
+        PathCreator = FindObjectOfType<PathCreator>();
 
         HeightmapGenerator.textureResolution = heightmapResolution;
-        NodeMesh = MeshGenerator.GenGridMesh(nodeResolution);
+        NodeMesh = MeshGenerator.GenGridMeshWithSkirt(nodeResolution);
         LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential); /// Initialize this before the Quadtree
         Quadtree.Initialize(this);
         Renderer.Initialize(this);
 
         HeightmapGenerator.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_HeightMap", HeightmapGenerator.HeightmapTexture);
-
-        Quadtree.DebugFrustum = false;
-        Quadtree.DebugNodes = true;
-        Quadtree.DebugSelected = false;
-        Quadtree.DebugLODDistances = false;
-
-        Renderer.DebugRenderBounds = true;
-        Renderer.DebugNodes = false;
     }
 
     private void Start()
@@ -70,6 +65,8 @@ public class ProceduralTerrain : MonoBehaviour
         {
             LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential);
             Quadtree.Reset();
+            Renderer.Reset();
+            HeightmapGenerator.UpdateHeightmapTexture(heightmapResolution);
         }
     }
 
@@ -77,8 +74,8 @@ public class ProceduralTerrain : MonoBehaviour
     {
         if (Application.isPlaying)
         {
-            //LODDistances.DebugWithGizmos(transform.position);
             Quadtree.DebugWithGizmos();
+            Renderer.DebugWithGizmos();
         }
     }
 
@@ -88,6 +85,7 @@ public class ProceduralTerrain : MonoBehaviour
         lodCount = Mathf.Max(lodCount, 1);
         heightmapResolution = Mathf.Max(heightmapResolution, 8);
         nodeResolution = Mathf.Max(nodeResolution, 8);
+        //shadowLod = Mathf.Clamp(shadowLod, 0, lodCount - 1);
 
         if (Application.isPlaying)
         {
@@ -101,6 +99,33 @@ public class ProceduralTerrain : MonoBehaviour
 
     private void OnGUI()
     {
-        GUI.DrawTexture(new Rect(10, 10, 400, 400), HeightmapTexture);
+        GUILayout.BeginArea(new Rect(10, 10, 400, 800));
+
+        GUILayout.Label("Selection Count: " + Quadtree.SelectionCount);
+        GUILayout.Label("Nodes In Use: " + Quadtree.NodePool.NodesInUse);
+
+        GUILayout.Space(10);
+
+        DoToggleButton("Toggle Freeze Selection", ref Quadtree.freezeSelection);
+        DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
+        DoToggleButton("Toggle Debug Selected", ref Quadtree.debugSelected);
+        DoToggleButton("Toggle Debug Frustum", ref Quadtree.debugFrustum);
+        DoToggleButton("Toggle Debug LOD Distances", ref Quadtree.debugLODDistances);
+        DoToggleButton("Toggle Debug Render Bounds", ref Renderer.debugRenderBounds);
+        DoToggleButton("Toggle Debug Nodes Mesh", ref Renderer.debugNodesMesh);
+        DoToggleButton("Toggle Heightmap Texture", ref HeightmapGenerator.debugTexture);
+
+        if (HeightmapGenerator.debugTexture)
+            GUILayout.Box(HeightmapGenerator.HeightmapTexture, GUILayout.Height(400));
+
+        GUILayout.EndArea();
+    }
+
+    private void DoToggleButton(string text, ref bool variable)
+    {
+        GUIStyle style = new GUIStyle(GUI.skin.button);
+        style.normal.textColor = variable ? Color.red : style.normal.textColor;
+        style.hover.textColor = style.normal.textColor;
+        if (GUILayout.Button(text, style)) variable = !variable;
     }
 }

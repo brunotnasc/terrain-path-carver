@@ -32,14 +32,17 @@ public class TerrainQuadtree : MonoBehaviour
     public int LastLevel { get { return LODCount - 1; } }
     public int NodeResolution { get; private set; }
     public bool IsInitialized { get; private set; } = false;
-    public bool UseFrustumCulling { get; private set; } = true;
     public bool HasSelectionChanged { get; private set; } = true;
 
+    public bool useFrustumCulling = true;
+
     #region Debug
-    public bool DebugFrustum { get; set; }
-    public bool DebugLODDistances { get; set; }
-    public bool DebugNodes { get; set; }
-    public bool DebugSelected { get; set; }
+    public bool freezeSelection;
+    public bool debugNodes;
+    public bool debugSelected;
+    public bool debugFrustum;
+    public bool debugLODDistances;
+    [Range(0, 1)] public float debugSelectedAlpha = 0.25f;
     #endregion
 
     public QuadtreeNode[] NodesToRender { get; private set; }
@@ -79,10 +82,12 @@ public class TerrainQuadtree : MonoBehaviour
     /// <summary>
     /// 
     /// </summary>
-    public void Update()
+    public void LateUpdate()
     {
+        if (freezeSelection) return;
+
         //return;
-        //if (!ReferenceCamera.transform.hasChanged) return;
+        if (!ReferenceCamera.transform.hasChanged) return;
 
         GeometryUtility.CalculateFrustumPlanes(ReferenceCamera, m_frustumPlanes);
 
@@ -154,17 +159,17 @@ public class TerrainQuadtree : MonoBehaviour
 
     public void DebugWithGizmos()
     {
-        if (DebugNodes)
+        if (debugNodes)
         {
             Traverse(Root, DebugNode, TraverseExecutionOrder.BottomUp);
         }
 
-        if (DebugLODDistances)
+        if (debugLODDistances)
         {
             LODDistances.DebugWithGizmos(ReferenceCamera.transform.position);
         }
 
-        if (DebugFrustum)
+        if (debugFrustum)
         {
             Gizmos.color = Color.white;
             Gizmos.matrix = ReferenceCamera.transform.localToWorldMatrix;
@@ -218,7 +223,7 @@ public class TerrainQuadtree : MonoBehaviour
     /// <param name="node"></param>
     void SelectLOD(QuadtreeNode node)
     {
-        bool cull = UseFrustumCulling && !node.IsInFrustum(m_frustumPlanes);
+        bool cull = useFrustumCulling && !node.IsInFrustum(m_frustumPlanes);
         bool wasSelected = node.IsSelected;
         node.IsSelected = false;
 
@@ -435,9 +440,9 @@ public class QuadtreeNode
     {
         Color c = TerrainUtils.ColorCycle(LOD);
 
-        if (IsSelected && quadtree.DebugSelected)
+        if (IsSelected && quadtree.debugSelected)
         {
-            Gizmos.color = new Color(c.r, c.g, c.b, 0.5f);
+            Gizmos.color = new Color(c.r, c.g, c.b, quadtree.debugSelectedAlpha);
             Gizmos.DrawCube(Bounds.center, Bounds.size);
         }
 

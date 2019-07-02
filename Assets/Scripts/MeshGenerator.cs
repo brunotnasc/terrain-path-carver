@@ -6,7 +6,7 @@ public class MeshGenerator
     /// <summary>
     /// Generates a regular grid.
     /// </summary>
-    public static Mesh GenGridMesh(int resolution)
+    public static Mesh GenGridMeshWithSkirt(int resolution)
     {
         Debug.Assert(resolution >= 2, string.Format("Mesh Resolution too low ({0}). Increasing to 2.", resolution));
         resolution = Mathf.Max(resolution, 2) + 2;

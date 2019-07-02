@@ -3,23 +3,9 @@ using System.Linq;
 using UnityEngine;
 using UnityEditor;
 
-[RequireComponent(typeof(Camera))]
-public class RoadCreator : MonoBehaviour
+[RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
+public class PathCreator : MonoBehaviour
 {
-    //[System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
-    //public struct BezierPatch
-    //{
-    //    public Vector2 a, b, c, d;
-
-    //    public BezierPatch(Vector2 a, Vector2 b, Vector2 c, Vector2 d)
-    //    {
-    //        this.a = a;
-    //        this.b = b;
-    //        this.c = c;
-    //        this.d = d;
-    //    }
-    //}
-
     [Header("Points")]
     public Color pointColor = Color.gray;
     [Range(0.05f, 20f)] public float pointSize = 1f;
@@ -30,6 +16,7 @@ public class RoadCreator : MonoBehaviour
     public bool closeLoop = true;
     public bool showBoundingBox = true;
     public Color polyLineColor = Color.blue;
+    public Color bezierPathColor = Color.green;
     public Color boundsColor = Color.white;
 
     [Header("Keys")]
@@ -140,6 +127,7 @@ public class RoadCreator : MonoBehaviour
     private Dictionary<Vector3, GameObject> pointsObjects;
     private Material pointMaterial;
     private Material polyLineMaterial;
+    private Material bezierPathMaterial;
     private Material boundsMaterial;
     private GameObject pointsParent;
     private GameObject pointPrefab;
@@ -164,6 +152,7 @@ public class RoadCreator : MonoBehaviour
     void Start()
     {
         CreateLineMaterial(out polyLineMaterial, polyLineColor);
+        CreateLineMaterial(out bezierPathMaterial, bezierPathColor);
         CreateLineMaterial(out boundsMaterial, boundsColor);
         CreatePointMaterial(out pointMaterial, pointColor);
 
@@ -172,7 +161,7 @@ public class RoadCreator : MonoBehaviour
         BezierCurvePoints = new List<Vector3>();
         pointsObjects = new Dictionary<Vector3, GameObject>();
         pointsParent = new GameObject("Points");
-        posSampler = FindObjectOfType<WorldSpacePositionSampler>();
+        posSampler = GetComponent<WorldSpacePositionSampler>();
 
         pointPrefab = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         pointPrefab.transform.localScale = new Vector3(pointSize, pointSize, pointSize);
@@ -180,7 +169,7 @@ public class RoadCreator : MonoBehaviour
         pointPrefab.GetComponent<MeshRenderer>().material = pointMaterial;
         pointPrefab.SetActive(false);
 
-        GetComponent<NURBS>().ControlPoints = BezierCurvePoints;
+        //GetComponent<NURBS>().ControlPoints = BezierCurvePoints;
         OnPointsListChanged += UpdateBezierCurvePoints;
 
         isInitialized = true;
@@ -231,7 +220,7 @@ public class RoadCreator : MonoBehaviour
     private void OnGUI()
     {
         UpdateGUIText();
-        GUI.Box(new Rect(10, 10, 250, 30), guiText);
+        GUI.Box(new Rect(410, 10, 250, 30), guiText);
     }
 
     private void OnRenderObject()

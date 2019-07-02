@@ -78,6 +78,17 @@ public class HeightmapGenerator : MonoBehaviour
         Debug.Log("Heightmap texture created: " + textureResolution);
     }
 
+    public void UpdateHeightmapTexture(int resolution)
+    {
+        if (HeightmapTexture.width != resolution)
+        {
+            textureResolution = resolution;
+            CreateTexture();
+        }
+
+        UpdateHeightmapTexture();
+    }
+
     public void UpdateHeightmapTexture()
     {
         SetNoiseParameters(fBmGenerator, terrainNoise);
@@ -160,23 +171,13 @@ public class HeightmapGenerator : MonoBehaviour
         HeightmapTexture?.Release();
     }
 
-    private void OnGUI()
-    {
-        if (debugTexture)
-            GUI.DrawTexture(new Rect(10, 10, 400, 400), HeightmapTexture);
-    }
-
     private void OnValidate()
     {
         textureResolution = Mathf.Clamp(textureResolution, 1, 4096);
 
         if (Application.isPlaying && HeightmapTexture != null)
         {
-            if (HeightmapTexture.width != textureResolution)
-            {
-                CreateTexture();
-                UpdateHeightmapTexture();
-            }
+            UpdateHeightmapTexture(textureResolution);
         }
     }
 }

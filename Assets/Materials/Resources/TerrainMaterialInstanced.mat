@@ -9,8 +9,8 @@ Material:
   m_PrefabAsset: {fileID: 0}
   m_Name: TerrainMaterialInstanced
   m_Shader: {fileID: 4800000, guid: 219e559202868f94aa0492b3a4c14c04, type: 3}
-  m_ShaderKeywords: _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP _NORMAL_MAP _OCCLUSION_MAP
-    _PARALLAX_MAP
+  m_ShaderKeywords: _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP _NORMAL_MAP _NORMAL_PER_FRAGMENT
+    _OCCLUSION_MAP _PARALLAX_MAP
   m_LightmapFlags: 1
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
@@ -40,8 +40,64 @@ Material:
         m_Texture: {fileID: 2800000, guid: 3058ca563f98ab240bf33f62116bdaa4, type: 3}
         m_Scale: {x: 50, y: 50}
         m_Offset: {x: 0, y: 0}
+    - _DisplacementMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _EmissionMap:
         m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundAlbedo:
+        m_Texture: {fileID: 2800000, guid: e01d327ef53994e4583775847e61e2d1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundMetallic:
+        m_Texture: {fileID: 2800000, guid: bbdf2d84301c960478d3266810434d47, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundNormals:
+        m_Texture: {fileID: 2800000, guid: 13cfa92a695f8e94089ffa345a70c69e, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundOcclusion:
+        m_Texture: {fileID: 2800000, guid: c4fa9bd342819df429300892dd0db7b7, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _GroundSmoothness:
+        m_Texture: {fileID: 2800000, guid: 010fb1d6a35b0ba4bb21d43264fa1da0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HeightMap:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HighlandAlbedo:
+        m_Texture: {fileID: 2800000, guid: 3058ca563f98ab240bf33f62116bdaa4, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HighlandMetallic:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HighlandNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HighlandNormals:
+        m_Texture: {fileID: 2800000, guid: 99cb773c18fc18043b182c1f05f944f0, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HighlandOcclusion:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _HighlandSmoothness:
+        m_Texture: {fileID: 2800000, guid: e559a47df5276ef49807d844acdac9e6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
@@ -57,7 +113,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalMap:
-        m_Texture: {fileID: 2800000, guid: 13cfa92a695f8e94089ffa345a70c69e, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _NormalMap2:
@@ -72,8 +128,28 @@ Material:
         m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _RoadAlbedo:
+        m_Texture: {fileID: 2800000, guid: 5fd01187af96f894aac0390a0f4dc91b, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadMetallic:
+        m_Texture: {fileID: 2800000, guid: 774ad7c813f83554496df161983f09f9, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     - _RoadNormal:
         m_Texture: {fileID: 2800000, guid: 9ae927150eb2a0741b9ddcd6e9c7dca1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadNormals:
+        m_Texture: {fileID: 2800000, guid: 9ae927150eb2a0741b9ddcd6e9c7dca1, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadOcclusion:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _RoadSmoothness:
+        m_Texture: {fileID: 2800000, guid: 73d5611622487b241b309b88dc0ff95d, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _RoadTex:
@@ -84,27 +160,78 @@ Material:
         m_Texture: {fileID: 2800000, guid: 5c9c5b06f2e7c764da48541f265315a0, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
+    - _SlopeAlbedo:
+        m_Texture: {fileID: 2800000, guid: 5c9c5b06f2e7c764da48541f265315a0, type: 3}
+        m_Scale: {x: 0.01, y: 0.01}
+        m_Offset: {x: 0, y: 0}
+    - _SlopeMetallic:
+        m_Texture: {fileID: 2800000, guid: ac7f766c7c5d7f54b8eaa5d4015cf368, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SlopeNormal:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SlopeNormals:
+        m_Texture: {fileID: 2800000, guid: d1c99158faf8bb140a23bb0dc3028e30, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SlopeOcclusion:
+        m_Texture: {fileID: 0}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    - _SlopeSmoothness:
+        m_Texture: {fileID: 2800000, guid: 4b58d0e0f747a3945a334e11e72e05b2, type: 3}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
     m_Floats:
     - _BumpScale: 0.8
     - _BumpScale2: 0.8
     - _BumpScaleRoad: 1
     - _Carving: 1
+    - _ContourFade: 1
+    - _ContourFadeDistance: 1000
+    - _ContourThickness: 4
     - _Cutoff: 0.5
+    - _DebugSlider1: 0.5
+    - _DebugSlider2: 0.5
+    - _DebugSlider3: 0.5
+    - _DebugSwitch: 0
     - _DetailBumpScale: 0.5
     - _DetailNormalMapScale: 1
+    - _DisplacementStrength: 1
     - _DstBlend: 0
     - _GlossMapScale: 1
     - _Glossiness: 0.15
     - _GlossyReflections: 1
+    - _GroundBumpScale: 0.8
+    - _GroundMetalStr: 0
+    - _GroundOcclusStr: 0.8
+    - _GroundSmoothStr: 0.2
+    - _HeightStrength: 1
+    - _HighlandBumpScale: 0.8
+    - _HighlandMetalStr: 1
+    - _HighlandOcclusStr: 1
+    - _HighlandSmoothStr: 0.9
     - _LateralSmoothing: 0.734
     - _Metallic: 0.11
     - _Mode: 0
+    - _NormalSampleDistance: 3
+    - _NormalStrength: 0.8
     - _OcclusionStrength: 0.2
     - _Parallax: 0.02
     - _ParallaxStrength: 1
+    - _RoadBumpScale: 1
+    - _RoadMetalStr: 1
+    - _RoadOcclusStr: 1.67
+    - _RoadSmoothStr: 1
     - _Slider1: 0.11
     - _Slider2: 0.953
     - _Slider3: 0.59
+    - _SlopeBumpScale: 0.9
+    - _SlopeMetalStr: 0.5
+    - _SlopeOcclusStr: 1
+    - _SlopeSmoothStr: 0.8
     - _Smoothness: 0.15
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
@@ -113,13 +240,25 @@ Material:
     - _TessellationEdgeLength: 50
     - _TessellationUniform: 1
     - _UVSec: 0
-    - _WireframeSmoothing: 1
-    - _WireframeThickness: 1
+    - _WireframeSmoothing: 1.15
+    - _WireframeThickness: 0.11
     - _ZWrite: 1
     m_Colors:
     - _Color: {r: 1, g: 1, b: 1, a: 1}
+    - _ContourColor1000m: {r: 1, g: 0, b: 0.019486427, a: 1}
+    - _ContourColor100m: {r: 1, g: 0.5313264, b: 0, a: 0.54901963}
+    - _ContourColor10m: {r: 1, g: 1, b: 1, a: 0.54901963}
+    - _ContourColor1m: {r: 0.24056605, g: 0.4811321, b: 0.2806604, a: 0.19607843}
     - _Emission: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _RoadTransition: {r: 2, g: 1, b: 0, a: 5}
+    - _GroundTint: {r: 1, g: 1, b: 1, a: 1}
+    - _GroundTransition: {r: 0, g: 0, b: 1, a: 1}
+    - _HighlandTint: {r: 1, g: 1, b: 1, a: 1}
+    - _HighlandTransition: {r: 0.46, g: 0.37, b: 1, a: 1}
+    - _RoadTint: {r: 1, g: 0, b: 0, a: 1}
+    - _RoadTransition: {r: 0, g: 1, b: 1, a: 1}
+    - _SlopeTint: {r: 1, g: 1, b: 1, a: 1}
+    - _SlopeTransition: {r: 0, g: 0.5, b: 1, a: 2}
+    - _TerrainSize: {r: 2048, g: 300, b: 2048, a: 0}
     - _Transition2: {r: 0.2, g: 0.9, b: 2, a: 0}
     - _WireframeColor: {r: 0, g: 0, b: 0, a: 1}

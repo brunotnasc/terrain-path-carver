@@ -20,14 +20,14 @@ public class Tester : MonoBehaviour
     [System.NonSerialized]
     private WorldSpacePositionSampler posSampler;
     [System.NonSerialized]
-    private RoadCreator roadCreator;
+    private PathCreator roadCreator;
 
     public Material TerrainMaterial { get; private set; }
 
     private void Awake()
     {
         meshFilter = gameObject.AddComponent<MeshFilter>();
-        meshFilter.mesh = MeshGenerator.GenGridMesh(meshResolution);
+        meshFilter.mesh = MeshGenerator.GenGridMeshWithSkirt(meshResolution);
 
         meshRenderer = gameObject.AddComponent<MeshRenderer>();
         meshRenderer.sharedMaterial = Resources.Load<Material>("TerrainMaterial");
@@ -41,7 +41,7 @@ public class Tester : MonoBehaviour
 
         posSampler = FindObjectOfType<WorldSpacePositionSampler>();
 
-        roadCreator = FindObjectOfType<RoadCreator>();
+        roadCreator = FindObjectOfType<PathCreator>();
         //roadCreator.OnPointsListChanged += SendPointsToGPU;
         roadCreator.OnBezierPointsChanged += SendBezierToGPU;
     }
@@ -154,7 +154,7 @@ public class Tester : MonoBehaviour
         {
             if (meshFilter.mesh.vertexCount != (meshResolution * meshResolution))
             {
-                meshFilter.mesh = MeshGenerator.GenGridMesh(meshResolution);
+                meshFilter.mesh = MeshGenerator.GenGridMeshWithSkirt(meshResolution);
                 Debug.Log("Mesh updated: " + meshResolution);
             }
 

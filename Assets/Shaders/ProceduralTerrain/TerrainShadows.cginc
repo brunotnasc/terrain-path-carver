@@ -40,6 +40,7 @@
         float4 vertex : POSITION;
         float3 normal : NORMAL;
         float2 uv : TEXCOORD0;
+        float2 uv1 : TEXCOORD0;
     };
 
     struct InterpolatorsVertex
@@ -83,6 +84,14 @@
 
     ///////////////////////// FUNCTIONS //////////
 
+    void UpdateShadowVertex(inout VertexData v)
+    {
+        float3 worldPos = mul(unity_ObjectToWorld, v.vertex);
+        float2 tex = _HeightMap_TexelSize.xy;
+        float2 heightmapUV = (worldPos.xz / _TerrainSize.xz) * (1 - tex) + (0.5 * tex);
+        v.vertex.y += GetDisplacedHeight(worldPos, float3(0, 0, 0), heightmapUV, float2(0, 0)) * 0.5;
+    }
+
     /////////////////////////////////////////////////////////////
     // Vertex Program
     /////////////////////////////////////////////////////////////
@@ -93,8 +102,7 @@
         UNITY_SETUP_INSTANCE_ID(v);
         UNITY_TRANSFER_INSTANCE_ID(v, i);
 
-        float2 heightmapUV = (mul(unity_ObjectToWorld, v.vertex).xz / _TerrainSize.xz) + (0.5 / _HeightMap_TexelSize.zw); // Heightmap UV
-        v.vertex.y += GetDisplacement(v.vertex, heightmapUV, float2(0, 0));
+        UpdateShadowVertex(v);
 
         #if SHADOWS_NEED_UV
             i.uv = TRANSFORM_TEX(v.uv, _MainTex);

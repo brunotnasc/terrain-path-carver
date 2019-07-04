@@ -4,60 +4,61 @@ public class HeightmapGenerator : MonoBehaviour
 {
     public int textureResolution = 128;
     public NoiseSettings terrainNoise;
-    public NoiseSettings detailTexNoise;
+    //public NoiseSettings detailTexNoise;
 
     public RenderTexture HeightmapTexture { get; private set; }
 
     private ComputeShader fBmGenerator;
-    private ComputeShader imageFilters;
-    private ComputeShader eroder;
+    //private ComputeShader imageFilters;
+    //private ComputeShader eroder;
     private int fillTextureKernel;
 
-    private int unsharpMaskingKernel;
-    private int sharpenKernel;
-    private int contrastKernel;
-    private int erodeTerrainKernel;
+    //private int unsharpMaskingKernel;
+    //private int sharpenKernel;
+    //private int contrastKernel;
+    //private int erodeTerrainKernel;
 
-    public int erosionIterations = 10000;
-    public int erosionDropSteps = 30;
+    //public int erosionIterations = 10000;
+    //public int erosionDropSteps = 30;
 
     [Space]
-    [Range(-5, 5)]
-    public float contrast;
+    //[Range(-5, 5)]
+    //public float contrast;
 
     [Space]
     public bool debugTexture;
 
     public UnityEngine.Events.UnityAction OnTextureUpdated { get; set; }
 
-    private void Awake()
+    public void Initialize(int resolution)
     {
         terrainNoise.OnValuesUpdated += UpdateHeightmapTexture;
 
         fBmGenerator = Resources.Load<ComputeShader>("fBmGenerator");
         fillTextureKernel = fBmGenerator.FindKernel("FillTexture");
 
-        imageFilters = Resources.Load<ComputeShader>("ImageFilters");
-        unsharpMaskingKernel = imageFilters.FindKernel("UnsharpMasking");
-        sharpenKernel = imageFilters.FindKernel("Sharpen");
-        contrastKernel = imageFilters.FindKernel("Contrast");
+        //imageFilters = Resources.Load<ComputeShader>("ImageFilters");
+        //unsharpMaskingKernel = imageFilters.FindKernel("UnsharpMasking");
+        //sharpenKernel = imageFilters.FindKernel("Sharpen");
+        //contrastKernel = imageFilters.FindKernel("Contrast");
 
-        eroder = Resources.Load<ComputeShader>("TerrainErosion");
-        erodeTerrainKernel = eroder.FindKernel("ErodeTerrain");
+        //eroder = Resources.Load<ComputeShader>("TerrainErosion");
+        //erodeTerrainKernel = eroder.FindKernel("ErodeTerrain");
 
+        textureResolution = resolution;
         CreateTexture();
     }
 
     private void Start()
     {
-        UpdateHeightmapTexture();
+        //UpdateHeightmapTexture();
     }
 
     private void CreateTexture()
     {
         HeightmapTexture?.Release();
 
-        HeightmapTexture = new RenderTexture(textureResolution, textureResolution, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+        HeightmapTexture = new RenderTexture(textureResolution, textureResolution, 0, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear);
         HeightmapTexture.enableRandomWrite = true;
         HeightmapTexture.filterMode = FilterMode.Bilinear;
         HeightmapTexture.anisoLevel = 1;
@@ -67,13 +68,13 @@ public class HeightmapGenerator : MonoBehaviour
         fBmGenerator.SetTexture(fillTextureKernel, "_TargetTex", HeightmapTexture);
         fBmGenerator.SetInt("_TexResolution", textureResolution);
 
-        imageFilters.SetTexture(unsharpMaskingKernel, "_TargetTex", HeightmapTexture);
-        imageFilters.SetTexture(sharpenKernel, "_TargetTex", HeightmapTexture);
-        imageFilters.SetTexture(contrastKernel, "_TargetTex", HeightmapTexture);
-        imageFilters.SetInt("_TexResolution", textureResolution);
+        //imageFilters.SetTexture(unsharpMaskingKernel, "_TargetTex", HeightmapTexture);
+        //imageFilters.SetTexture(sharpenKernel, "_TargetTex", HeightmapTexture);
+        //imageFilters.SetTexture(contrastKernel, "_TargetTex", HeightmapTexture);
+        //imageFilters.SetInt("_TexResolution", textureResolution);
 
-        eroder.SetTexture(erodeTerrainKernel, "_TargetTex", HeightmapTexture);
-        eroder.SetInt("_TexResolution", textureResolution);
+        //eroder.SetTexture(erodeTerrainKernel, "_TargetTex", HeightmapTexture);
+        //eroder.SetInt("_TexResolution", textureResolution);
 
         Debug.Log("Heightmap texture created: " + textureResolution);
     }
@@ -101,50 +102,50 @@ public class HeightmapGenerator : MonoBehaviour
         OnTextureUpdated?.Invoke();
     }
 
-    public void UnsharpMaskingFilter()
-    {
-        int gsz = Mathf.CeilToInt(textureResolution / 8f);
-        imageFilters.Dispatch(unsharpMaskingKernel, gsz, gsz, 1);
+    //public void UnsharpMaskingFilter()
+    //{
+    //    int gsz = Mathf.CeilToInt(textureResolution / 8f);
+    //    imageFilters.Dispatch(unsharpMaskingKernel, gsz, gsz, 1);
 
-        Debug.Log("Unsharp Masking filter applied.");
+    //    Debug.Log("Unsharp Masking filter applied.");
 
-        OnTextureUpdated?.Invoke();
-    }
+    //    OnTextureUpdated?.Invoke();
+    //}
 
-    public void SharpenFilter()
-    {
-        int gsz = Mathf.CeilToInt(textureResolution / 8f);
-        imageFilters.Dispatch(sharpenKernel, gsz, gsz, 1);
+    //public void SharpenFilter()
+    //{
+    //    int gsz = Mathf.CeilToInt(textureResolution / 8f);
+    //    imageFilters.Dispatch(sharpenKernel, gsz, gsz, 1);
 
-        Debug.Log("Sharpen filter applied.");
+    //    Debug.Log("Sharpen filter applied.");
 
-        OnTextureUpdated?.Invoke();
-    }
+    //    OnTextureUpdated?.Invoke();
+    //}
 
-    public void ContrastFilter()
-    {
-        imageFilters.SetFloat("_ContrastValue", contrast);
+    //public void ContrastFilter()
+    //{
+    //    imageFilters.SetFloat("_ContrastValue", contrast);
 
-        int gsz = Mathf.CeilToInt(textureResolution / 8f);
-        imageFilters.Dispatch(contrastKernel, gsz, gsz, 1);
+    //    int gsz = Mathf.CeilToInt(textureResolution / 8f);
+    //    imageFilters.Dispatch(contrastKernel, gsz, gsz, 1);
 
-        Debug.Log("Sharpen filter applied.");
+    //    Debug.Log("Sharpen filter applied.");
 
-        OnTextureUpdated?.Invoke();
-    }
+    //    OnTextureUpdated?.Invoke();
+    //}
 
-    public void ErodeHeightmap()
-    {
-        eroder.SetInt("_Iterations", erosionIterations);
-        eroder.SetInt("_DropSteps", erosionDropSteps);
+    //public void ErodeHeightmap()
+    //{
+    //    eroder.SetInt("_Iterations", erosionIterations);
+    //    eroder.SetInt("_DropSteps", erosionDropSteps);
 
-        int gsz = Mathf.CeilToInt(textureResolution / 8f);
-        eroder.Dispatch(erodeTerrainKernel, gsz, gsz, 1);
+    //    int gsz = Mathf.CeilToInt(textureResolution / 8f);
+    //    eroder.Dispatch(erodeTerrainKernel, gsz, gsz, 1);
 
-        //Debug.Log("Heightmap texture sharpened.");
+    //    //Debug.Log("Heightmap texture sharpened.");
 
-        OnTextureUpdated?.Invoke();
-    }
+    //    OnTextureUpdated?.Invoke();
+    //}
 
     public static void SetNoiseParameters(ComputeShader compute, NoiseSettings parameters)
     {
@@ -199,22 +200,22 @@ public class HeightmapGeneratorEditor : UnityEditor.Editor
             (target as HeightmapGenerator).UpdateHeightmapTexture();
         }
 
-        GUILayout.Space(5f);
+        //GUILayout.Space(5f);
 
-        if (GUILayout.Button("Unsharp Masking"))
-        {
-            (target as HeightmapGenerator).SharpenFilter();
-        }
+        //if (GUILayout.Button("Unsharp Masking"))
+        //{
+        //    (target as HeightmapGenerator).SharpenFilter();
+        //}
 
-        if (GUILayout.Button("Sharpen"))
-        {
-            (target as HeightmapGenerator).UnsharpMaskingFilter();
-        }
+        //if (GUILayout.Button("Sharpen"))
+        //{
+        //    (target as HeightmapGenerator).UnsharpMaskingFilter();
+        //}
 
-        if (GUILayout.Button("Contrast"))
-        {
-            (target as HeightmapGenerator).ContrastFilter();
-        }
+        //if (GUILayout.Button("Contrast"))
+        //{
+        //    (target as HeightmapGenerator).ContrastFilter();
+        //}
 
         GUILayout.Space(5f);
 

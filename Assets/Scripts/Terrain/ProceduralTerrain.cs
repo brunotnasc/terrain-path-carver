@@ -1,5 +1,6 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -27,15 +28,21 @@ public class ProceduralTerrain : MonoBehaviour
     public int maxNodesToRender = 100;
     //public int shadowLod = 3;
 
+    [Header("GUI Config")]
+    public bool showGUI;
+    public KeyCode toggleGUIKey = KeyCode.F1;
+
     public LODDistances LODDistances { get; private set; }
     public TerrainQuadtree Quadtree { get; private set; }
     public TerrainRenderer Renderer { get; private set; }
     public HeightmapGenerator HeightmapGenerator { get; private set; }
     public Mesh NodeMesh { get; private set; }
     public PathCreator PathCreator { get; private set; }
+    public PathBaker PathBaker { get; private set; }
 
-    //private Bounds boundsWorld;
-    //private Texture2D heightmap;
+    public RenderTexture Heightmap { get => HeightmapGenerator.HeightmapTexture; }
+    public RenderTexture DisplacementMap { get => PathBaker.DisplacementTexture; }
+    public Material TerrainMaterial { get => Renderer.NodeMaterial; }
 
     private void Awake()
     {
@@ -44,14 +51,23 @@ public class ProceduralTerrain : MonoBehaviour
         Renderer = GetComponent<TerrainRenderer>();
         HeightmapGenerator = GetComponent<HeightmapGenerator>();
         PathCreator = FindObjectOfType<PathCreator>();
+        PathBaker = FindObjectOfType<PathBaker>();
 
-        HeightmapGenerator.textureResolution = heightmapResolution;
+        PathCreator.Initialize(new Vector2(sizeWorld.x, sizeWorld.z));
+        PathCreator.OnBezierUpdated += () => SendBezierToGPU(TerrainMaterial);
+        PathCreator.OnBezierUpdated += PathBaker.BakePath;
+
         NodeMesh = MeshGenerator.GenGridMeshWithSkirt(nodeResolution);
         LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential); /// Initialize this before the Quadtree
         Quadtree.Initialize(this);
         Renderer.Initialize(this);
 
-        HeightmapGenerator.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_HeightMap", HeightmapGenerator.HeightmapTexture);
+        HeightmapGenerator.Initialize(heightmapResolution);
+        HeightmapGenerator.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
+        HeightmapGenerator.OnTextureUpdated += PathBaker.BakePath;
+
+        PathBaker.Initialize(this);
+        PathBaker.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
     }
 
     private void Start()
@@ -61,7 +77,18 @@ public class ProceduralTerrain : MonoBehaviour
 
     private void Update()
     {
+        if (Input.GetKeyUp(toggleGUIKey))
+        {
+            showGUI = !showGUI;
+        }
+
         if (Input.GetKeyUp(KeyCode.Space))
+        {
+            bool carve = !(TerrainMaterial.GetFloat("_CarvingEnabled") > 0);
+            TerrainMaterial.SetFloat("_CarvingEnabled", carve ? 1 : 0);
+        }
+
+        if (Input.GetKeyUp(KeyCode.F8))
         {
             LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential);
             Quadtree.Reset();
@@ -92,19 +119,26 @@ public class ProceduralTerrain : MonoBehaviour
             if (Quadtree != null && Quadtree.IsInitialized)
             {
                 Quadtree.Root.RecalculateNodeBounds();
-                Renderer.NodeMaterial.SetVector("_TerrainSize", sizeWorld);
+                TerrainMaterial.SetVector("_TerrainSize", sizeWorld);
+                PathCreator.hashSize = new Vector2(sizeWorld.x, sizeWorld.z);
             }
         }
     }
 
     private void OnGUI()
     {
+        if (!showGUI) return;
+
         GUILayout.BeginArea(new Rect(10, 10, 400, 800));
 
-        GUILayout.Label("Selection Count: " + Quadtree.SelectionCount);
-        GUILayout.Label("Nodes In Use: " + Quadtree.NodePool.NodesInUse);
+        DoToggleButton("Toggle Heightmap Texture", ref HeightmapGenerator.debugTexture);
+        DoToggleButton("Toggle Displacement Texture", ref PathBaker.debugTexture);
 
-        GUILayout.Space(10);
+        if (HeightmapGenerator.debugTexture)
+            GUILayout.Box(Heightmap, GUILayout.Height(400));
+
+        if (PathBaker.debugTexture)
+            GUILayout.Box(DisplacementMap, GUILayout.Height(400));
 
         DoToggleButton("Toggle Freeze Selection", ref Quadtree.freezeSelection);
         DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
@@ -113,10 +147,13 @@ public class ProceduralTerrain : MonoBehaviour
         DoToggleButton("Toggle Debug LOD Distances", ref Quadtree.debugLODDistances);
         DoToggleButton("Toggle Debug Render Bounds", ref Renderer.debugRenderBounds);
         DoToggleButton("Toggle Debug Nodes Mesh", ref Renderer.debugNodesMesh);
-        DoToggleButton("Toggle Heightmap Texture", ref HeightmapGenerator.debugTexture);
 
-        if (HeightmapGenerator.debugTexture)
-            GUILayout.Box(HeightmapGenerator.HeightmapTexture, GUILayout.Height(400));
+        GUILayout.Space(10);
+        GUILayout.Label("Selection Count: " + Quadtree.SelectionCount);
+        GUILayout.Label("Nodes In Use: " + Quadtree.NodePool.NodesInUse);
+        GUILayout.Space(5);
+        GUILayout.Label("Bezier Points: " + PathCreator.BezierCurvePoints.Count);
+        GUILayout.Label("Bezier LUT Size: " + PathCreator.BezierLUTPoints.Count);
 
         GUILayout.EndArea();
     }
@@ -127,5 +164,58 @@ public class ProceduralTerrain : MonoBehaviour
         style.normal.textColor = variable ? Color.red : style.normal.textColor;
         style.hover.textColor = style.normal.textColor;
         if (GUILayout.Button(text, style)) variable = !variable;
+    }
+
+    public void SendBezierToGPU(Material material)
+    {
+        material.SetInt("_BezierPointsCount", PathCreator.BezierCurvePoints.Count);
+
+        if (PathCreator.BezierCurvePoints.Count < 4) return; /// Not one patch
+
+        material.SetBuffer("_BezierPoints", PathCreator.BezierPointsBuffer);
+        //material.SetInt("_BezierPointsCount", PathCreator.BezierPointsBuffer.count);
+
+        material.SetBuffer("_BezierLUTPoints", PathCreator.BezierLUTBuffer);
+        material.SetInt("_BezierLUTPointsCount", PathCreator.BezierLUTBuffer.count);
+
+        material.SetBuffer("_BezierLUTHash", PathCreator.LUTHashBuffer);
+        material.SetInt("_BezierLUTHashDim", PathCreator.hashDim);
+
+        material.SetBuffer("_BezierLUTIndices", PathCreator.LUTIndicesBuffer);
+        material.SetInt("_BezierLUTIndicesCount", PathCreator.LUTIndicesBuffer.count);
+
+        material.SetInt("_PatchLUTSize", PathCreator.bezierPatchLUTSize);
+        material.SetInt("_RefinementSteps", PathCreator.refinementSteps);
+
+        //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
+        //material.SetVector("_MinMaxPointsHeight", minmax);
+
+        //Debug.Log("Bezier points updated.");
+    }
+
+    public void SendBezierToGPU(ComputeShader compute, int kernel)
+    {
+        compute.SetInt("_BezierPointsCount", PathCreator.BezierCurvePoints.Count);
+        if (PathCreator.BezierCurvePoints.Count < 4) return; /// Not one patch
+
+        compute.SetBuffer(kernel, "_BezierPoints", PathCreator.BezierPointsBuffer);
+        //compute.SetInt("_BezierPointsCount", PathCreator.BezierPointsBuffer.count);
+
+        compute.SetBuffer(kernel, "_BezierLUTPoints", PathCreator.BezierLUTBuffer);
+        compute.SetInt("_BezierLUTPointsCount", PathCreator.BezierLUTBuffer.count);
+
+        compute.SetBuffer(kernel, "_BezierLUTHash", PathCreator.LUTHashBuffer);
+        compute.SetInt("_BezierLUTHashDim", PathCreator.hashDim);
+
+        compute.SetBuffer(kernel, "_BezierLUTIndices", PathCreator.LUTIndicesBuffer);
+        compute.SetInt("_BezierLUTIndicesCount", PathCreator.LUTIndicesBuffer.count);
+
+        compute.SetInt("_PatchLUTSize", PathCreator.bezierPatchLUTSize);
+        compute.SetInt("_RefinementSteps", PathCreator.refinementSteps);
+
+        //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
+        //compute.SetVector("_MinMaxPointsHeight", minmax);
+
+        //Debug.Log("Bezier points updated.");
     }
 }

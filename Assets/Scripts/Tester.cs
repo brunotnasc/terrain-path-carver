@@ -36,14 +36,14 @@ public class Tester : MonoBehaviour
         TerrainMaterial.SetFloat("_CarvingEnabled", 1);
 
         heightmapGenerator = FindObjectOfType<HeightmapGenerator>();
-        heightmapGenerator.OnTextureUpdated += UpdateMaterialTexture;
+        //heightmapGenerator.OnTextureUpdated += UpdateMaterialTexture;
         //heightmapGenerator.detailTexNoise.OnValuesUpdated += UpdateDetailParameters;
 
         posSampler = FindObjectOfType<WorldSpacePositionSampler>();
 
         roadCreator = FindObjectOfType<PathCreator>();
         //roadCreator.OnPointsListChanged += SendPointsToGPU;
-        roadCreator.OnBezierPointsChanged += SendBezierToGPU;
+        roadCreator.OnBezierUpdated += SendBezierToGPU;
     }
 
     private void Start()
@@ -96,7 +96,7 @@ public class Tester : MonoBehaviour
 
         if (Input.GetKeyUp(KeyCode.U))
         {
-            UpdateMaterialTexture();
+            //UpdateMaterialTexture();
             //UpdateDetailParameters();
             //SendPointsToGPU();
             SendBezierToGPU();
@@ -112,20 +112,20 @@ public class Tester : MonoBehaviour
         }
     }
 
-    private void UpdateMaterialTexture()
-    {
-        TerrainMaterial.SetTexture("_ParallaxMap", heightmapGenerator.HeightmapTexture);
-        TerrainMaterial.EnableKeyword("_PARALLAX_MAP");
-        TerrainMaterial.SetVector("_TerrainSize", transform.lossyScale);
+    //private void UpdateMaterialTexture()
+    //{
+    //    TerrainMaterial.SetTexture("_ParallaxMap", heightmapGenerator.HeightmapTexture);
+    //    TerrainMaterial.EnableKeyword("_PARALLAX_MAP");
+    //    TerrainMaterial.SetVector("_TerrainSize", transform.lossyScale);
 
-        Debug.Log("Terrain Heightmap updated. _TerrainSize: " + transform.lossyScale);
-    }
+    //    Debug.Log("Terrain Heightmap updated. _TerrainSize: " + transform.lossyScale);
+    //}
 
-    private void UpdateDetailParameters()
-    {
-        HeightmapGenerator.SetNoiseParameters(TerrainMaterial, heightmapGenerator.detailTexNoise);
-        Debug.Log("Detail Noise parameters updated.");
-    }
+    //private void UpdateDetailParameters()
+    //{
+    //    HeightmapGenerator.SetNoiseParameters(TerrainMaterial, heightmapGenerator.detailTexNoise);
+    //    Debug.Log("Detail Noise parameters updated.");
+    //}
 
     //private void SendPointsToGPU()
     //{
@@ -158,7 +158,7 @@ public class Tester : MonoBehaviour
                 Debug.Log("Mesh updated: " + meshResolution);
             }
 
-            UpdateMaterialTexture();
+            //UpdateMaterialTexture();
             //UpdateDetailParameters();
             //SendPointsToGPU();
             SendBezierToGPU();

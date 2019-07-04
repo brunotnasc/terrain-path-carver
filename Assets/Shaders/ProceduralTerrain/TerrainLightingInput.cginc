@@ -19,13 +19,6 @@
             #define SUBTRACTIVE_LIGHTING 1
         #endif
     #endif
-
-
-    #if defined(UNITY_PROCEDURAL_INSTANCING_ENABLED)
-        #define SETUP_INSTANCE_ID_IF_NEEDED
-    #else
-        #define SETUP_INSTANCE_ID_IF_NEEDED uint unity_InstanceID = 0;
-    #endif
     
     #if defined(_NORMAL_PER_FRAGMENT) && !defined(BINORMAL_PER_FRAGMENT)
         #define BINORMAL_PER_FRAGMENT

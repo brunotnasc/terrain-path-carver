@@ -135,6 +135,7 @@ GameObject:
   - component: {fileID: 101878703}
   - component: {fileID: 101878702}
   - component: {fileID: 101878704}
+  - component: {fileID: 101878705}
   m_Layer: 0
   m_Name: Terrain Manager
   m_TagString: Untagged
@@ -171,10 +172,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sizeWorld: {x: 2048, y: 300, z: 2048}
-  lodCount: 4
+  lodCount: 3
   heightmapResolution: 2048
   nodeResolution: 128
   maxNodesToRender: 150
+  showGUI: 0
+  toggleGUIKey: 282
 --- !u!4 &101878701
 Transform:
   m_ObjectHideFlags: 0
@@ -236,10 +239,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   textureResolution: 1024
   terrainNoise: {fileID: 11400000, guid: d25c74fe2848a2d4ebfb564ad762572b, type: 2}
-  detailTexNoise: {fileID: 0}
-  erosionIterations: 10000
-  erosionDropSteps: 30
-  contrast: 0
+  debugTexture: 0
+--- !u!114 &101878705
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 101878698}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  carvingTransition: {x: 0, y: 0, z: 0, w: 0}
   debugTexture: 0
 --- !u!1 &583488189
 GameObject:
@@ -449,10 +462,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f64c94568c9b6249b340b29de51dbd1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  hashDim: 30
+  hashSize: {x: 0, y: 0}
+  pointHashRadius: 70
   pointColor: {r: 1, g: 0, b: 0, a: 1}
   pointSize: 2
-  showPolygonLine: 1
-  lineDepthTest: 1
+  bezierPatchLUTSize: 20
+  refinementSteps: 10
+  differentColorPerPatch: 1
+  showPolygonLine: 0
+  showBezierCurve: 1
+  lineDepthTest: 0
   closeLoop: 0
   showBoundingBox: 0
   polyLineColor: {r: 0, g: 0, b: 1, a: 1}
@@ -464,7 +484,7 @@ MonoBehaviour:
   clearAllKey: 286
   polyLineToggleKey: 112
   boundsToggleKey: 98
-  verticalSmoothness: 0.2
+  curveSmoothness: 0.9
 --- !u!114 &583488196
 MonoBehaviour:
   m_ObjectHideFlags: 0

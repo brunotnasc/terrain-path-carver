@@ -6,12 +6,20 @@ using UnityEditor;
 [RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
 public class PathCreator : MonoBehaviour
 {
+    [Range(1, 40)] public int hashDim;
+    public Vector2 hashSize;
+    [Range(0f, 100f)] public float pointHashRadius = 10f;
+
     [Header("Points")]
     public Color pointColor = Color.gray;
     [Range(0.05f, 20f)] public float pointSize = 1f;
 
     [Header("Lines")]
+    [Range(2, 100)] public int bezierPatchLUTSize = 20;
+    [Range(1, 40)] public int refinementSteps = 10;
+    public bool differentColorPerPatch = true;
     public bool showPolygonLine = true;
+    public bool showBezierCurve = true;
     public bool lineDepthTest = true;
     public bool closeLoop = true;
     public bool showBoundingBox = true;
@@ -30,99 +38,115 @@ public class PathCreator : MonoBehaviour
     public KeyCode boundsToggleKey = KeyCode.B;
 
     [Range(0f, 1f)]
-    public float verticalSmoothness = 0.2f;
+    public float curveSmoothness = 0.2f;
 
     public List<Vector3> PointsList { get; private set; }
 
     public List<Vector3> BezierCurvePoints { get; private set; }
-    //public int PatchCount { get { return Mathf.Max((BezierCurvePoints.Count - 1) / 3, 0); } }
 
-    public ComputeBuffer Points2DBuffer
-    {
-        get
-        {
-            if (PointsList.Count == 0)
-                return m_Points2DBuffer;
+    public List<Vector4> BezierLUTPoints { get; private set; }
 
-            if (m_Points2DBuffer == null || m_Points2DBuffer.count != PointsList.Count)
-            {
-                m_Points2DBuffer?.Release();
-                m_Points2DBuffer = new ComputeBuffer(PointsList.Count, 2 * sizeof(float));
-            }
+    public List<Vector2Int> BezierLUTHash { get; private set; }
 
-            List<Vector2> pointsList2D = PointsList.ConvertAll(p => new Vector2(p.x, p.z));
-            m_Points2DBuffer.SetData(pointsList2D);
+    public List<int> BezierLUTIndices { get; private set; }
 
-            return m_Points2DBuffer;
-        }
-    }
+    //public ComputeBuffer Points2DBuffer
+    //{
+    //    get
+    //    {
+    //        if (PointsList.Count == 0)
+    //            return m_Points2DBuffer;
+
+    //        if (m_Points2DBuffer == null || m_Points2DBuffer.count != PointsList.Count)
+    //        {
+    //            m_Points2DBuffer?.Release();
+    //            m_Points2DBuffer = new ComputeBuffer(PointsList.Count, 2 * sizeof(float));
+    //        }
+
+    //        List<Vector2> pointsList2D = PointsList.ConvertAll(p => new Vector2(p.x, p.z));
+    //        m_Points2DBuffer.SetData(pointsList2D);
+
+    //        return m_Points2DBuffer;
+    //    }
+    //}
 
     public ComputeBuffer BezierPointsBuffer
     {
         get
         {
-            /// Not one complete patch
-            if (BezierCurvePoints.Count < 4)
-            {
-                Debug.Log("Less than 4. " + BezierCurvePoints.Count);
-                return m_Bezier2DBuffer;
-            }
-
-            /// Check the lists sizes
-            //Debug.Assert(BezierCurvePoints.Count == ((PointsList.Count - 1) * 3 + 1));
-            //Debug.Assert(PatchCount == (PointsList.Count - 1));
-
+            if (BezierCurvePoints.Count < 4) return null;
 
             /// Allocate/resize the Compute Buffer
-            if (m_Bezier2DBuffer == null || m_Bezier2DBuffer.count != BezierCurvePoints.Count)
+            if (m_BezierPointsBuffer == null || m_BezierPointsBuffer.count != BezierCurvePoints.Count)
             {
-                m_Bezier2DBuffer?.Release();
-                m_Bezier2DBuffer = new ComputeBuffer(BezierCurvePoints.Count, 3 * sizeof(float));
+                m_BezierPointsBuffer?.Release();
+                m_BezierPointsBuffer = new ComputeBuffer(BezierCurvePoints.Count, 3 * sizeof(float));
             }
 
-            m_Bezier2DBuffer.SetData(BezierCurvePoints);
-            //Debug.Log("Bezier data set (" + BezierCurvePoints.Count + ")");
-
-            /// Convert 3D points to 2D space; normalizes the distance (x axis) and keeps the height (y axis)
-            //List<Vector2> bezierPoints2D = new List<Vector2>(BezierCurvePoints.Count);
-            //bezierPoints2D.Add(new Vector2(0, BezierCurvePoints[0].y));
-            //Vector2 minMaxHeight = new Vector2(BezierCurvePoints[0].y, BezierCurvePoints[0].y);
-
-            //for (int i = 1; i < BezierCurvePoints.Count; i++)
-            //{
-            //    Vector2 a = new Vector2(BezierCurvePoints[i - 1].x, BezierCurvePoints[i - 1].z);
-            //    Vector2 b = new Vector2(BezierCurvePoints[i].x, BezierCurvePoints[i].z);
-            //    float distance2D = Vector2.Distance(a, b);
-            //    float height = BezierCurvePoints[i].y;
-            //    bezierPoints2D.Add(new Vector2(bezierPoints2D[i - 1].x + distance2D, height));
-
-            //    minMaxHeight.x = Mathf.Min(minMaxHeight.x, height);
-            //    minMaxHeight.y = Mathf.Max(minMaxHeight.y, height);
-            //}
-
-            ///// Prepare curve patches
-            //List<BezierPatch> bezierPatchList = new List<BezierPatch>(PatchCount);
-            //for (int i = 0; i < PatchCount; i++)
-            //{
-            //    bezierPatchList[i] = new BezierPatch(
-            //        bezierPoints2D[(i * 3)],
-            //        bezierPoints2D[(i * 3) + 1],
-            //        bezierPoints2D[(i * 3) + 2],
-            //        bezierPoints2D[(i * 3) + 3]);
-            //}
-
-            /// Send curve patches
-            //m_Bezier2DBuffer.SetData(bezierPoints2D);
-
-            //Debug.Assert(bezierPoints2D.Count == BezierCurvePoints.Count);
-            //Debug.Log("Bezier data set (" + bezierPoints2D.Count + ")");
-
-            return m_Bezier2DBuffer;
+            m_BezierPointsBuffer.SetData(BezierCurvePoints);
+            return m_BezierPointsBuffer;
         }
     }
 
-    private ComputeBuffer m_Points2DBuffer;
-    private ComputeBuffer m_Bezier2DBuffer;
+    public ComputeBuffer BezierLUTBuffer
+    {
+        get
+        {
+            if (BezierCurvePoints.Count < 4) return null;
+
+            /// Allocate/resize the Compute Buffer
+            if (m_BezierLUTBuffer == null || m_BezierLUTBuffer.count != BezierLUTPoints.Count)
+            {
+                m_BezierLUTBuffer?.Release();
+                m_BezierLUTBuffer = new ComputeBuffer(BezierLUTPoints.Count, 4 * sizeof(float));
+            }
+
+            m_BezierLUTBuffer.SetData(BezierLUTPoints);
+            return m_BezierLUTBuffer;
+        }
+    }
+
+    public ComputeBuffer LUTHashBuffer
+    {
+        get
+        {
+            if (BezierCurvePoints.Count < 4) return null;
+
+            /// Allocate/resize the Compute Buffer
+            if (m_LUTHashBuffer == null || m_LUTHashBuffer.count != BezierLUTHash.Count)
+            {
+                m_LUTHashBuffer?.Release();
+                m_LUTHashBuffer = new ComputeBuffer(BezierLUTHash.Count, 2 * sizeof(int));
+            }
+
+            m_LUTHashBuffer.SetData(BezierLUTHash);
+            return m_LUTHashBuffer;
+        }
+    }
+
+    public ComputeBuffer LUTIndicesBuffer
+    {
+        get
+        {
+            if (BezierCurvePoints.Count < 4) return null;
+
+            /// Allocate/resize the Compute Buffer
+            if (m_LUTIndicesBuffer == null || m_LUTIndicesBuffer.count != BezierLUTIndices.Count)
+            {
+                m_LUTIndicesBuffer?.Release();
+                m_LUTIndicesBuffer = new ComputeBuffer(BezierLUTIndices.Count, sizeof(int));
+            }
+
+            m_LUTIndicesBuffer.SetData(BezierLUTIndices);
+            return m_LUTIndicesBuffer;
+        }
+    }
+
+    //private ComputeBuffer m_Points2DBuffer;
+    private ComputeBuffer m_BezierPointsBuffer;
+    private ComputeBuffer m_BezierLUTBuffer;
+    private ComputeBuffer m_LUTHashBuffer;
+    private ComputeBuffer m_LUTIndicesBuffer;
 
     private Dictionary<Vector3, GameObject> pointsObjects;
     private Material pointMaterial;
@@ -133,10 +157,7 @@ public class PathCreator : MonoBehaviour
     private GameObject pointPrefab;
     private Bounds boundingBox;
 
-    [System.NonSerialized]
     private WorldSpacePositionSampler posSampler;
-
-    private new string guiText = "";
 
     private bool modifier;
     private bool addToEnd;
@@ -147,10 +168,12 @@ public class PathCreator : MonoBehaviour
     private bool isInitialized = false;
 
     public UnityEngine.Events.UnityAction OnPointsListChanged { get; set; }
-    public UnityEngine.Events.UnityAction OnBezierPointsChanged { get; set; }
+    public UnityEngine.Events.UnityAction OnBezierUpdated { get; set; }
 
-    void Start()
+    public void Initialize(Vector2 hashSize)
     {
+        this.hashSize = hashSize;
+
         CreateLineMaterial(out polyLineMaterial, polyLineColor);
         CreateLineMaterial(out bezierPathMaterial, bezierPathColor);
         CreateLineMaterial(out boundsMaterial, boundsColor);
@@ -159,6 +182,9 @@ public class PathCreator : MonoBehaviour
         boundingBox = new Bounds(Vector3.zero, Vector3.zero);
         PointsList = new List<Vector3>();
         BezierCurvePoints = new List<Vector3>();
+        BezierLUTPoints = new List<Vector4>();
+        BezierLUTHash = new List<Vector2Int>();
+        BezierLUTIndices = new List<int>();
         pointsObjects = new Dictionary<Vector3, GameObject>();
         pointsParent = new GameObject("Points");
         posSampler = GetComponent<WorldSpacePositionSampler>();
@@ -169,7 +195,6 @@ public class PathCreator : MonoBehaviour
         pointPrefab.GetComponent<MeshRenderer>().material = pointMaterial;
         pointPrefab.SetActive(false);
 
-        //GetComponent<NURBS>().ControlPoints = BezierCurvePoints;
         OnPointsListChanged += UpdateBezierCurvePoints;
 
         isInitialized = true;
@@ -217,10 +242,32 @@ public class PathCreator : MonoBehaviour
         }
     }
 
-    private void OnGUI()
+    private void OnValidate()
     {
-        UpdateGUIText();
-        GUI.Box(new Rect(410, 10, 250, 30), guiText);
+        if (Application.isPlaying && isInitialized)
+        {
+            pointMaterial.color = pointColor;
+            polyLineMaterial.color = polyLineColor;
+            bezierPathMaterial.color = bezierPathColor;
+            boundsMaterial.color = boundsColor;
+            polyLineMaterial.SetInt("_ZTest",
+                lineDepthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
+            bezierPathMaterial.SetInt("_ZTest",
+                lineDepthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
+
+            pointPrefab.transform.localScale = new Vector3(pointSize, pointSize, pointSize);
+            foreach (GameObject g in pointsObjects.Values)
+            {
+                g.transform.localScale = new Vector3(pointSize, pointSize, pointSize);
+            }
+
+            UpdateBezierCurvePoints();
+        }
+    }
+
+    private void OnApplicationQuit()
+    {
+        ReleaseBezierData();
     }
 
     private void OnRenderObject()
@@ -245,7 +292,55 @@ public class PathCreator : MonoBehaviour
             DrawPolygon(PointsList, closeLoop);
         }
 
+        if (showBezierCurve)
+        {
+            DrawBezier(BezierCurvePoints, 25);
+        }
+
         GL.PopMatrix();
+    }
+
+    #region GUI
+    private new string guiText = "";
+
+    private void OnGUI()
+    {
+        UpdateGUIText();
+        GUI.Box(new Rect(410, 10, 250, 25), guiText);
+    }
+
+    private void UpdateGUIText()
+    {
+        guiText = "";
+
+        bool any = addToEnd || addToMiddle || removeLast || removeClosest;
+
+        if (any)
+        {
+            guiText = "Click to ";
+            guiText += addToMiddle ? "INSERT a point" : addToEnd ? "APPEND a point" : "";
+            guiText += removeClosest ? "REMOVE the CLOSEST point" : removeLast ? "REMOVE the LAST point" : "";
+        }
+    }
+    #endregion
+
+    #region Utils
+    void ReleaseBezierData()
+    {
+        BezierCurvePoints.Clear();
+        BezierLUTPoints.Clear();
+        BezierLUTHash.Clear();
+        BezierLUTIndices.Clear();
+
+        m_BezierPointsBuffer?.Release();
+        m_BezierLUTBuffer?.Release();
+        m_LUTHashBuffer?.Release();
+        m_LUTIndicesBuffer?.Release();
+
+        m_BezierPointsBuffer = null;
+        m_BezierLUTBuffer = null;
+        m_LUTHashBuffer = null;
+        m_LUTIndicesBuffer = null;
     }
 
     private void UpdateKeyboardInput()
@@ -257,22 +352,6 @@ public class PathCreator : MonoBehaviour
         removeClosest = removeLast && modifier;
     }
 
-    private void UpdateGUIText()
-    {
-        bool any = addToEnd || addToMiddle || removeLast || removeClosest;
-
-        if (any)
-        {
-            guiText = "Click to ";
-            guiText += addToMiddle ? "INSERT a point" : addToEnd ? "APPEND a point" : "";
-            guiText += removeClosest ? "REMOVE the CLOSEST point" : removeLast ? "REMOVE the LAST point" : "";
-        }
-        else
-        {
-            guiText = "";
-        }
-    }
-
     private void CreateLineMaterial(out Material mat, Color color)
     {
         mat = new Material(Shader.Find("Hidden/Internal-Colored"));
@@ -282,6 +361,8 @@ public class PathCreator : MonoBehaviour
         mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
         mat.SetInt("_ZWrite", 0);
+        mat.SetInt("_ZTest",
+                lineDepthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
     }
 
     private void CreatePointMaterial(out Material mat, Color color)
@@ -310,6 +391,32 @@ public class PathCreator : MonoBehaviour
         boundingBox.SetMinMax(min, max);
     }
 
+    private int GetClosestPoint(Vector3 point)
+    {
+        if (PointsList.Count == 0)
+        {
+            return -1;
+        }
+
+        int pointIndex = 0;
+        float closestDistance = Vector3.Distance(PointsList[pointIndex], point);
+
+        for (int i = 1; i < PointsList.Count; i++)
+        {
+            float currentDistance = Vector3.Distance(PointsList[i], point);
+
+            if (currentDistance < closestDistance)
+            {
+                closestDistance = currentDistance;
+                pointIndex = i;
+            }
+        }
+
+        return pointIndex;
+    }
+    #endregion
+
+    #region Add/Remove
     private void AppendPointToTheEnd()
     {
         Vector3 point = posSampler.SampleCursorPosition();
@@ -409,54 +516,33 @@ public class PathCreator : MonoBehaviour
 
         OnPointsListChanged?.Invoke();
     }
-
-    private int GetClosestPoint(Vector3 point)
-    {
-        if (PointsList.Count == 0)
-        {
-            return -1;
-        }
-
-        int pointIndex = 0;
-        float closestDistance = Vector3.Distance(PointsList[pointIndex], point);
-
-        for (int i = 1; i < PointsList.Count; i++)
-        {
-            float currentDistance = Vector3.Distance(PointsList[i], point);
-
-            if (currentDistance < closestDistance)
-            {
-                closestDistance = currentDistance;
-                pointIndex = i;
-            }
-        }
-
-        return pointIndex;
-    }
+    #endregion
 
     private void UpdateBezierCurvePoints()
     {
+        ReleaseBezierData();
+
         if (PointsList == null || PointsList.Count < 2)
         {
             Debug.LogWarning("Points list too small (" + PointsList?.Count + ")");
-            BezierCurvePoints.Clear();
-            m_Bezier2DBuffer?.Release();
-            m_Bezier2DBuffer = null;
-            OnBezierPointsChanged?.Invoke();
+            OnBezierUpdated?.Invoke();
             return;
         }
 
         int pointsCount = (PointsList.Count - 1) * 3 + 1; /// Anchors and handles (all control points)
+        int patchesCount = (PointsList.Count - 1);
+        int lutCount = patchesCount * bezierPatchLUTSize + 1;
+
+        /// Bezier Points
         BezierCurvePoints.Clear();
         BezierCurvePoints.Capacity = pointsCount;
-
         for (int i = 0; i < PointsList.Count; i++)
         {
             GetPrevAndNext(i, out Vector3 prevDir, out float prevDistance, out Vector3 nextDir, out float nextDistance);
 
             Vector3 handlesDir = (prevDir * prevDistance + nextDir * nextDistance).normalized;
-            Vector3 prevHandle = PointsList[i] - handlesDir * prevDistance * verticalSmoothness * 0.5f;
-            Vector3 nextHandle = PointsList[i] + handlesDir * nextDistance * verticalSmoothness * 0.5f;
+            Vector3 prevHandle = PointsList[i] - handlesDir * prevDistance * curveSmoothness * 0.5f;
+            Vector3 nextHandle = PointsList[i] + handlesDir * nextDistance * curveSmoothness * 0.5f;
 
             if (i > 0) BezierCurvePoints.Add(prevHandle);
 
@@ -465,9 +551,81 @@ public class PathCreator : MonoBehaviour
             if (i < (PointsList.Count - 1)) BezierCurvePoints.Add(nextHandle);
         }
 
-        Debug.Log("Bezier curve updated (" + BezierCurvePoints.Count + ")");
+        /// LUT
+        BezierLUTPoints.Clear();
+        BezierLUTPoints.Capacity = lutCount;
+        for (int i = 0; i < patchesCount; i++)
+        {
+            Vector3 p0 = BezierCurvePoints[i * 3];
+            Vector3 p1 = BezierCurvePoints[i * 3 + 1];
+            Vector3 p2 = BezierCurvePoints[i * 3 + 2];
+            Vector3 p3 = BezierCurvePoints[i * 3 + 3];
 
-        OnBezierPointsChanged?.Invoke();
+            System.Action<Vector3, float> AddToLUT = (Vector3 p, float t) => BezierLUTPoints.Add(new Vector4(p.x, p.y, p.z, t));
+
+            AddToLUT(p0, 0);
+
+            for (int j = 1; j < bezierPatchLUTSize; j++)
+            {
+                float t = (float)j / bezierPatchLUTSize;
+                Vector3 lutPoint = GetBezierPoint(p0, p1, p2, p3, t);
+                AddToLUT(lutPoint, t);
+            }
+
+            if (i == (patchesCount - 1)) /// Last patch
+            {
+                AddToLUT(p3, 1);
+            }
+        }
+
+        /// LUT Hash
+        List<int>[,] auxHash = new List<int>[hashDim, hashDim];
+        Vector2 hashCellSize = hashSize / hashDim;
+        Rect box = new Rect(0, 0, hashCellSize.x, hashCellSize.y);
+
+        for (int i = 0; i < hashDim; i++) /// Rows
+        {
+            for (int j = 0; j < hashDim; j++) /// Cols
+            {
+                auxHash[i, j] = new List<int>();
+                box.position = new Vector2(j * hashCellSize.x, i * hashCellSize.y);
+
+                for (int k = 0; k < BezierLUTPoints.Count; k++)
+                {
+                    Vector2 p = new Vector2(BezierLUTPoints[k].x, BezierLUTPoints[k].z);
+                    if (BoxIntersectsCircle(box, p, pointHashRadius))
+                    {
+                        auxHash[i, j].Add(k);
+                    }
+                }
+            }
+        }
+
+        int index = 0;
+        for (int i = 0; i < hashDim; i++) /// Rows
+        {
+            for (int j = 0; j < hashDim; j++) /// Cols
+            {
+                int count = auxHash[i, j].Count;
+                BezierLUTHash.Add(new Vector2Int(index, count));
+                BezierLUTIndices.AddRange(auxHash[i, j]);
+                index += count;
+            }
+        }
+
+        Debug.Assert(index == BezierLUTIndices.Count, "Error on LUT indices!");
+        Debug.Assert(BezierLUTPoints.Count == lutCount, "Error on LUT count! " + BezierLUTPoints.Count + " | " + lutCount);
+
+        //Debug.Log("Bezier curve updated (" + BezierCurvePoints.Count + " | " + BezierLUTPoints.Count + ")");
+
+        OnBezierUpdated?.Invoke();
+    }
+
+    private bool BoxIntersectsCircle(Rect box, Vector2 circleCenter, float circleRadius)
+    {
+        float dx = circleCenter.x - Mathf.Clamp(circleCenter.x, box.xMin, box.xMax);
+        float dy = circleCenter.y - Mathf.Clamp(circleCenter.y, box.yMin, box.yMax);
+        return (dx * dx + dy * dy) <= (circleRadius * circleRadius);
     }
 
     private void GetPrevAndNext(int index, out Vector3 prevDir, out float prevDistance, out Vector3 nextDir, out float nextDistance)
@@ -517,26 +675,56 @@ public class PathCreator : MonoBehaviour
         }
         pointsObjects.Clear();
         PointsList.Clear();
-        BezierCurvePoints.Clear();
-        m_Points2DBuffer?.Release();
-        m_Points2DBuffer = null;
-        m_Bezier2DBuffer?.Release();
-        m_Bezier2DBuffer = null;
-
         OnPointsListChanged?.Invoke();
     }
 
     private void DrawPolygon(List<Vector3> polygon, bool closeLoop = true)
     {
         polyLineMaterial.SetPass(0);
-        GL.Begin(GL.LINES);
+        GL.Begin(GL.LINE_STRIP);
         int count = polygon.Count;
-        for (int i = 0; i < (closeLoop ? count : (count - 1)); i++)
+        for (int i = 0; i < count; i++)
         {
             GL.Vertex(polygon[i]);
-            GL.Vertex(polygon[(i + 1) % count]);
+        }
+        if (closeLoop) GL.Vertex(polygon.First());
+        GL.End();
+    }
+
+    private void DrawBezier(List<Vector3> points, int steps = 20)
+    {
+        if (points.Count < 4) return;
+
+        /// Draw patches
+        for (int i = 0; i < (points.Count - 3); i += 3)
+        {
+            Color patchColor = differentColorPerPatch ? TerrainUtils.ColorCycle(i) : bezierPathColor;
+            DrawBezierPatch(points[i], points[i + 1], points[i + 2], points[i + 3], steps, patchColor);
+        }
+    }
+
+    private void DrawBezierPatch(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, int steps, Color color)
+    {
+        bezierPathMaterial.color = color;
+        bezierPathMaterial.SetPass(0);
+
+        GL.Begin(GL.LINE_STRIP);
+        for (int j = 0; j <= steps; j++)
+        {
+            float t = (float)j / steps;
+            GL.Vertex(GetBezierPoint(p0, p1, p2, p3, t));
         }
         GL.End();
+    }
+
+    private Vector3 GetBezierPoint(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, float t)
+    {
+        float c = (1f - t);
+        return
+            c * c * c * p0 + /// (1 - t)^3
+            3 * t * c * c * p1 + /// 3t * (1 - t)^2
+            3 * t * t * c * p2 + /// 3t^2 * (1 - t)
+            t * t * t * p3;  /// t^3
     }
 
     private void DrawBounds(Bounds bounds)
@@ -573,32 +761,6 @@ public class PathCreator : MonoBehaviour
         GL.Vertex(p3);
         GL.Vertex(p0);
         GL.End();
-    }
-
-    private void OnValidate()
-    {
-        if (Application.isPlaying && isInitialized)
-        {
-            pointMaterial.color = pointColor;
-            polyLineMaterial.color = polyLineColor;
-            boundsMaterial.color = boundsColor;
-            polyLineMaterial.SetInt("_ZTest",
-                lineDepthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
-
-            pointPrefab.transform.localScale = new Vector3(pointSize, pointSize, pointSize);
-            foreach (GameObject g in pointsObjects.Values)
-            {
-                g.transform.localScale = new Vector3(pointSize, pointSize, pointSize);
-            }
-
-            UpdateBezierCurvePoints();
-        }
-    }
-
-    private void OnApplicationQuit()
-    {
-        m_Points2DBuffer?.Release();
-        m_Bezier2DBuffer?.Release();
     }
 
     //private float Determinant(Vector3 a, Vector3 b, Vector3 c)

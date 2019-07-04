@@ -226,7 +226,7 @@ public static class TerrainUtils
 
         //return Color.Lerp(Color.red, Color.Lerp(Color.green, Color.blue, j), i/2f);
 
-        return new Color(i % 2f, i % 4f / 3f, i % 9f / 8f);
+        return new Color((i + 1) % 2f, (i + 1) % 4f / 3f, (i + 1) % 9f / 8f);
     }
 
     public static int NextMultiple(int value, int factor)

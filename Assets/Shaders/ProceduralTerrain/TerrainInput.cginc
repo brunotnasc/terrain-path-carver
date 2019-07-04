@@ -1,6 +1,6 @@
 // *************************************** //
 // Author: Bruno Torres do Nascimento
-// Date: 18 Jan 19
+// Last modified: Jun 30 2019
 // *************************************** //
 
 #if !defined(TERRAIN_INPUT_INCLUDED)
@@ -17,10 +17,14 @@
     #endif
 
     #define SAMPLE_TEX2D_LOD(tex,coord) tex.SampleLevel (sampler##tex, (coord).xyz, (coord).w)
+    #define SAMPLE_TEX2D_SAMPLER_LOD(tex,texSampler,coord) tex.SampleLevel (sampler##texSampler, (coord).xyz, (coord).w)
     #define SAMPLE_TEX2DARRAY_LOD(tex,coord) tex.SampleLevel (sampler##tex, (coord).xyz, (coord).w)
     #define TRANSFORM_TEX_TERRAIN(uv, texname) ((uv).xy * _TerrainSize.xz * _##texname##Albedo_ST.xy + _##texname##Albedo_ST.zw)
     #define GET_TEXTURE_VALUE(texUV, texName, texType, texSuffix, contribName) \
         (UNITY_SAMPLE_TEX2D_SAMPLER(_##texName##texType, _##texName##Albedo, TRANSFORM_TEX_TERRAIN(texUV, texName)) * _##texName##texSuffix * contrib.contribName)
+
+    #define GET_ROAD_TEXTURE_VALUE(texUV, texName, texType, texSuffix, contribName) \
+        (UNITY_SAMPLE_TEX2D_SAMPLER(_##texName##texType, _##texName##Albedo, texUV) * _##texName##texSuffix * contrib.contribName)
 
     #if UNITY_UV_STARTS_AT_TOP
         #define FIX_UV(uv) { (uv).y = 1 - (uv).y; }
@@ -30,8 +34,7 @@
 
     #include "UnityPBSLighting.cginc"
     #include "AutoLight.cginc"
-    #include "UnityCG.cginc"
-    #include "VectorFeatures.cginc"
+    #include "UnityCG.cginc"    
     #include "../Noise.cginc"
 
     ///////////////////////// STRUCTS //////////
@@ -46,6 +49,7 @@
 
     struct TexContrib
     {
+        float2 roadUV;
         float road;
         float ground;
         float slope;
@@ -57,12 +61,12 @@
     StructuredBuffer<RenderDescriptor> _NodeBuffer;
 
     UNITY_DECLARE_TEX2D(_HeightMap);
-    Texture2D _NormalMap;
-    Texture2D _DisplacementMap;
+    UNITY_DECLARE_TEX2D_NOSAMPLER(_NormalMap);
+    UNITY_DECLARE_TEX2D_NOSAMPLER(_DisplacementMap);
     
     float4 _HeightMap_ST, _HeightMap_TexelSize;
-    float4 _NormalMap_ST, _NormalMap_TexelSize;
-    float4 _DisplacementMap_ST, _DisplacementMap_TexelSize;
+    //float4 _NormalMap_ST, _NormalMap_TexelSize;
+    //float4 _DisplacementMap_ST, _DisplacementMap_TexelSize;
 
     float _HeightStrength;
     float _NormalStrength;
@@ -76,9 +80,9 @@
     #define DECLARE_TEXTURE_VARIABLES(texName) \
     UNITY_DECLARE_TEX2D(_##texName##Albedo); \
     UNITY_DECLARE_TEX2D(_##texName##Normals); \
-    Texture2D _##texName##Smoothness; \
-    Texture2D _##texName##Metallic; \
-    Texture2D  _##texName##Occlusion; \
+    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Smoothness); \
+    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Metallic); \
+    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Occlusion); \
     float4 _##texName##Albedo_ST; \
     float4 _##texName##Albedo_TexelSize; \
     float3 _##texName##Tint; \
@@ -119,6 +123,22 @@
     float4 _ContourColor10m    = float4(1, 1, 1, 1);
     float4 _ContourColor100m   = float4(1, 1, 1, 1);
     float4 _ContourColor1000m  = float4(1, 1, 1, 1);
+
+    /// Variation of the smoothstep function with order 5
+    /// https://en.wikipedia.org/wiki/Smoothstep#5th-order_equation
+    float Smootherstep(float a, float b, float x)
+    {
+        x = clamp((x - a) / (b - a), 0.0, 1.0);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+    }
+
+    float SmootherstepUnclamped(float a, float b, float x)
+    {
+        x = (x - a) / (b - a);
+        return x * x * x * (x * (x * 6 - 15) + 10);
+    }
+
+    #include "VectorFeatures.cginc"
 
     ///////////////////////// FUNCTIONS //////////
 
@@ -167,7 +187,7 @@
     float GetMetallic (float2 uv, TexContrib contrib)
     {
         float metallic = 0;
-        metallic += GET_TEXTURE_VALUE(uv, Road, Metallic, MetalStr, road);
+        metallic += GET_ROAD_TEXTURE_VALUE(contrib.roadUV, Road, Metallic, MetalStr, road);
         metallic += GET_TEXTURE_VALUE(uv, Slope, Metallic, MetalStr, slope);
         metallic += GET_TEXTURE_VALUE(uv, Highland, Metallic, MetalStr, highland);
         metallic += GET_TEXTURE_VALUE(uv, Ground, Metallic, MetalStr, ground);
@@ -177,7 +197,7 @@
     float GetSmoothness (float2 uv, TexContrib contrib)
     {
         float smoothness = 0;
-        smoothness += GET_TEXTURE_VALUE(uv, Road, Smoothness, SmoothStr, road);
+        smoothness += GET_ROAD_TEXTURE_VALUE(contrib.roadUV, Road, Smoothness, SmoothStr, road);
         smoothness += GET_TEXTURE_VALUE(uv, Slope, Smoothness, SmoothStr, slope);
         smoothness += GET_TEXTURE_VALUE(uv, Highland, Smoothness, SmoothStr, highland);
         smoothness += GET_TEXTURE_VALUE(uv, Ground, Smoothness, SmoothStr, ground);
@@ -187,7 +207,7 @@
     float GetOcclusion (float2 uv, TexContrib contrib)
     {
         float occlusion = 1;
-        occlusion -= GET_TEXTURE_VALUE(uv, Road, Occlusion, OcclusStr, road);
+        occlusion -= GET_ROAD_TEXTURE_VALUE(contrib.roadUV, Road, Occlusion, OcclusStr, road);
         occlusion -= GET_TEXTURE_VALUE(uv, Slope, Occlusion, OcclusStr, slope);
         occlusion -= GET_TEXTURE_VALUE(uv, Highland, Occlusion, OcclusStr, highland);
         occlusion -= GET_TEXTURE_VALUE(uv, Ground, Occlusion, OcclusStr, ground);
@@ -197,7 +217,7 @@
     float3 GetAlbedo (float2 uv, TexContrib contrib)
     {
         float3 albedo = float3(0, 0, 0);
-        albedo += GET_TEXTURE_VALUE(uv, Road, Albedo, Tint, road);
+        albedo += GET_ROAD_TEXTURE_VALUE(contrib.roadUV, Road, Albedo, Tint, road);
         albedo += GET_TEXTURE_VALUE(uv, Slope, Albedo, Tint, slope);
         albedo += GET_TEXTURE_VALUE(uv, Highland, Albedo, Tint, highland);
         albedo += GET_TEXTURE_VALUE(uv, Ground, Albedo, Tint, ground);
@@ -206,56 +226,26 @@
 
     float3 GetTangentSpaceNormal (float2 uv, TexContrib contrib)
     {        
-        float3 road = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_RoadNormals, TRANSFORM_TEX_TERRAIN(uv, Road)), _RoadBumpScale * contrib.road);
+        float3 road = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_RoadNormals, contrib.roadUV), _RoadBumpScale * contrib.road);
         float3 slope = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_SlopeNormals, TRANSFORM_TEX_TERRAIN(uv, Slope)), _SlopeBumpScale * contrib.slope);
         float3 highland = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_HighlandNormals, TRANSFORM_TEX_TERRAIN(uv, Highland)), _HighlandBumpScale * contrib.highland);
         float3 ground = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_GroundNormals, TRANSFORM_TEX_TERRAIN(uv, Ground)), _GroundBumpScale * contrib.ground);
         return BlendNormals(road, BlendNormals(slope, BlendNormals(highland, ground)));
     }
 
-    // float GetRoadDisplacement(float3 roadInfo, float terrainHeight)
-    // {
-        //     UNITY_BRANCH
-        //     if(!_CarvingEnabled)
-        //     {
-            //         return 0;
-        //     }
-
-        //     /// Road Track Height
-        //     float3 a = _BezierPoints[roadInfo.x];
-        //     float3 b = _BezierPoints[roadInfo.x + 3];
-        //     float3 pointOnLine = a + (roadInfo.y * (b - a));
-        //     float2 roadTrackUV = pointOnLine.xz / _TerrainSize.xz;
-        //     float roadTrackHeight = SAMPLE_TEX2D_LOD(_HeightMap, float4(roadTrackUV.xy, 0, 0)).r;
-
-        //     /// Bezier Curve Height
-        //     float bezierHeight = EvalCubicBezier(roadInfo.x, roadInfo.y).y / _TerrainSize.y;
-
-        //     /// Road Track Height Difference
-        //     float roadTrackDiffToBezier = (bezierHeight - roadTrackHeight);
-        //     float bezierInfluence = pow(pow(_Carving, 10), abs(roadTrackDiffToBezier));
-
-        //     float multiplier = pow(abs(roadTrackDiffToBezier) + 1, max(1, 10 * _LateralSmoothing));
-        //     float contribution = GetRoadLevelingContribution(roadInfo.z, multiplier);
-
-        //     /// Road Displacement
-        //     float roadDisplacement = (roadTrackHeight - terrainHeight + roadTrackDiffToBezier * bezierInfluence) * contribution;
-        //     return roadDisplacement;
-    // }
-
-    float GetHeight(float2 uv, float2 offset)
+    float GetTerrainHeight(float2 uv, float2 offset)
     {
-        float4 heightmapUV = float4(uv + offset, 0, 0);
-
-        // if(heightmapUV.x < 0 || heightmapUV.x > 1 || heightmapUV.y < 0 || heightmapUV.y > 1)
-        //     return 0;
-        // else
-            return SAMPLE_TEX2D_LOD(_HeightMap, float4(uv + offset, 0, 0)).r * _HeightStrength;
+        return SAMPLE_TEX2D_LOD(_HeightMap, float4(uv + offset, 0, 0)).r;
     }
 
-    float GetDisplacement(float3 vertex, float2 heightmapUV, float2 offset)
+    float GetDisplacementValue(float2 uv, float2 offset)
     {
-        float isSkirt = vertex.y < 0.0;
+        return SAMPLE_TEX2D_SAMPLER_LOD(_DisplacementMap, _HeightMap, float4(uv + offset, 0, 0)).r * 2 - 1;
+    }
+
+    float GetDisplacedHeight(float3 worldPos, float2 posXZOffset, float2 heightmapUV, float2 uvOffset)
+    {
+        float isSkirt = worldPos.y == 0.0;
 
         UNITY_BRANCH
         if(isSkirt)
@@ -264,16 +254,13 @@
         }
 
         /////////////// HEIGHT
-        float height = GetHeight(heightmapUV, offset);
+        float height = GetTerrainHeight(heightmapUV, uvOffset);
 
         /////////////// ROAD
-        // float3 roadInfo, pointOnLine;
-        // float roadDistance = GetRoadDistance(v.uv.xy + offset, roadInfo, pointOnLine);
-        // float roadDisplacement = GetRoadDisplacement(roadInfo, height);
+        //float roadDisplacement = GetRoadDisplacement(worldPos.xz + posXZOffset, height);
+        float roadDisplacement = GetDisplacementValue(heightmapUV, uvOffset) * _CarvingEnabled;
 
-        // return (height + roadDisplacement) * _DisplacementStrength * 0.5;
-
-        return height * 0.5;
+        return height * _HeightStrength + roadDisplacement * _DisplacementStrength;
     }
 
 #endif

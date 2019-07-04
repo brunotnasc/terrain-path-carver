@@ -1,0 +1,41 @@
+﻿// *************************************** //
+// Author: Bruno Torres do Nascimento
+// Last modified: Jun 30 2019
+// *************************************** //
+
+#pragma kernel BakePath
+#pragma kernel ResetTexture
+
+#include "Assets/Shaders/ProceduralTerrain/TerrainInput.cginc"
+
+///////////////////////// VARIABLES //////////
+
+RWTexture2D<float> _TargetTex;
+uint _TexResolution;
+float2 _TexelSize;
+RWStructuredBuffer<float> _CheckEndBuffer;
+
+///////////////////////// FUNCTIONS //////////
+
+[numthreads(8, 8, 1)]
+void BakePath(uint3 id : SV_DispatchThreadID)
+{
+	if (id.x >= _TexResolution || id.y >= _TexResolution)
+	{
+		return;
+	}
+    
+    float2 heightmapUV = ((float2)id.xy + 0.5) * _TexelSize;
+    float2 worldXZPos = ((float2)id.xy / (_TexResolution - 1)) * _TerrainSize.xz;
+
+    float terrainHeight = GetTerrainHeight(heightmapUV, float2(0, 0));
+    float displacement = (GetRoadDisplacement(worldXZPos, terrainHeight) + 1) * 0.5;
+
+    _TargetTex[id.xy] = displacement;
+}
+
+[numthreads(8, 8, 1)]
+void ResetTexture(uint3 id : SV_DispatchThreadID)
+{
+    _TargetTex[id.xy] = 0.5;
+}

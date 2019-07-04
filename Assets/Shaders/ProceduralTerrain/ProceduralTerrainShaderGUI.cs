@@ -47,6 +47,7 @@ public class ProceduralTerrainShaderGUI : ShaderGUI
         }
         DoMaps();
         DoTerrainNormalsMode();
+        DoCarving();
         DoTextureGroups();
         DoContourLines();
         DoDebug();
@@ -133,6 +134,20 @@ public class ProceduralTerrainShaderGUI : ShaderGUI
     bool unfoldGround = true;
     bool unfoldSlope = true;
     bool unfoldHighland = true;
+
+    void DoCarving()
+    {
+        GUILayout.Label("Carving Configuration", EditorStyles.boldLabel);
+        MaterialProperty transition = FindProperty("_CarvingTransition");
+        MaterialProperty carving = FindProperty("_Carving");
+        MaterialProperty smoothing = FindProperty("_LateralSmoothing");
+        MaterialProperty enabled = FindProperty("_CarvingEnabled");
+
+        enabled.floatValue = GUILayout.Toggle(enabled.floatValue > 0 ? true : false, MakeLabel(enabled)) ? 1 : 0;
+        editor.ShaderProperty(transition, MakeLabel(transition));
+        editor.ShaderProperty(carving, MakeLabel(carving));
+        editor.ShaderProperty(smoothing, MakeLabel(smoothing));
+    }
 
     void DoTextureGroups()
     {

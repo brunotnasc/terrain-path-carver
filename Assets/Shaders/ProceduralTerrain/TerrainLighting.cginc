@@ -202,20 +202,6 @@
         return color;
     }
 
-    /// Variation of the smoothstep function with order 5
-    /// https://en.wikipedia.org/wiki/Smoothstep#5th-order_equation
-    float Smootherstep(float a, float b, float x)
-    {
-        x = clamp((x - a) / (b - a), 0.0, 1.0);
-        return x * x * x * (x * (x * 6 - 15) + 10);
-    }
-
-    float SmootherstepUnclamped(float a, float b, float x)
-    {
-        x = (x - a) / (b - a);
-        return x * x * x * (x * (x * 6 - 15) + 10);
-    }
-
     /// sampleDistance x: delta X | y: delta Y
     float3 CalculateNormal (float l, float r, float t, float b, float normalStrength, float2 sampleDistance)
     {
@@ -225,22 +211,14 @@
         return normalize(cross(dy, dx)); // dy CROSS dx because Unity is left handed
     }
 
-    void UpdateVertexNormal(inout VertexData v, float2 heightmapUV)
+    void UpdateVertexNormal(inout VertexData v, float3 worldPos, float2 heightmapUV)
     {
-        // UNITY_BRANCH
-        // if(v.vertex.y < 0.0)
-        // {
-        //     v.normal.xyz = float3(0, 0, 0);
-        //     v.tangent.xyz = float3(0, 0, 0);
-        //     return;
-        // }
-
         float3 offset = float3(-1, 0, 1) * _NormalSampleDistance;
 
-        float l = GetHeight(heightmapUV, offset.xy / _TerrainSize.xz);
-        float r = GetHeight(heightmapUV, offset.zy / _TerrainSize.xz);
-        float t = GetHeight(heightmapUV, offset.yz / _TerrainSize.xz);
-        float b = GetHeight(heightmapUV, offset.yx / _TerrainSize.xz);
+        float l = GetDisplacedHeight(worldPos, offset.xy, heightmapUV, offset.xy / _TerrainSize.xz);
+        float r = GetDisplacedHeight(worldPos, offset.zy, heightmapUV, offset.zy / _TerrainSize.xz);
+        float t = GetDisplacedHeight(worldPos, offset.yz, heightmapUV, offset.yz / _TerrainSize.xz);
+        float b = GetDisplacedHeight(worldPos, offset.yx, heightmapUV, offset.yx / _TerrainSize.xz);
 
         v.normal.xyz = CalculateNormal(l, r, t, b, _NormalStrength * _TerrainSize.y * 0.5, 2 * offset.zz);
         v.tangent.xyz = normalize(cross(v.normal.xyz, float3(0, 0, 1))); // Recalculate the tangent
@@ -250,10 +228,10 @@
     {
         float3 offset = float3(-1, 0, 1)  * _NormalSampleDistance;
 
-        float l = GetHeight(i.uv.xy, offset.xy * _HeightMap_TexelSize.xy);
-        float r = GetHeight(i.uv.xy, offset.zy * _HeightMap_TexelSize.xy);
-        float t = GetHeight(i.uv.xy, offset.yz * _HeightMap_TexelSize.xy);
-        float b = GetHeight(i.uv.xy, offset.yx * _HeightMap_TexelSize.xy);
+        float l = GetDisplacedHeight(i.worldPos, offset.xy, i.uv.xy, offset.xy * _HeightMap_TexelSize.xy);
+        float r = GetDisplacedHeight(i.worldPos, offset.zy, i.uv.xy, offset.zy * _HeightMap_TexelSize.xy);
+        float t = GetDisplacedHeight(i.worldPos, offset.yz, i.uv.xy, offset.yz * _HeightMap_TexelSize.xy);
+        float b = GetDisplacedHeight(i.worldPos, offset.yx, i.uv.xy, offset.yx * _HeightMap_TexelSize.xy);
 
         i.normal.xyz = CalculateNormal(l, r, t, b, _NormalStrength * _TerrainSize.y * 0.5, 2 * offset.zz * _HeightMap_TexelSize.xy * _TerrainSize.xz);
         i.tangent.xyz = normalize(cross(i.normal.xyz, float3(0, 0, 1))); // Recalculate the tangent
@@ -285,6 +263,16 @@
         );
     }
 
+    void UpdateVertex(inout VertexData v)
+    {
+        float3 worldPos = mul(unity_ObjectToWorld, v.vertex);
+        float2 tex = _HeightMap_TexelSize.xy;
+        float2 heightmapUV = (worldPos.xz / _TerrainSize.xz) * (1 - tex) + (0.5 * tex);
+        v.vertex.y += GetDisplacedHeight(worldPos, float2(0, 0), heightmapUV, float2(0, 0)) * 0.5;
+        v.uv1 = heightmapUV;
+        UpdateVertexNormal(v, worldPos, heightmapUV);
+    }
+
     /////////////////////////////////////////////////////////////
     // Vertex Program
     /////////////////////////////////////////////////////////////
@@ -295,13 +283,11 @@
         UNITY_SETUP_INSTANCE_ID(v);
         UNITY_TRANSFER_INSTANCE_ID(v, i);
 
-        float2 heightmapUV = (mul(unity_ObjectToWorld, v.vertex).xz / _TerrainSize.xz) + (0.5 / _HeightMap_TexelSize.zw);
-        v.vertex.y += GetDisplacement(v.vertex, heightmapUV, float2(0, 0));
-        UpdateVertexNormal(v, heightmapUV);
+        UpdateVertex(v);
 
         FIX_UV(v.uv);
-        i.uv.xy = heightmapUV;
-        i.uv.zw = v.uv; //  node UV
+        i.uv.xy = v.uv1; // heightmap UV
+        i.uv.zw = v.uv; // node UV
 
         i.pos = UnityObjectToClipPos(v.vertex);
         i.worldPos.xyz = mul(unity_ObjectToWorld, v.vertex);
@@ -337,7 +323,14 @@
         float acc = 0;
 
         /// Road
-        contrib.road = 0;
+        float4 roadInfo = GetInfo(i.worldPos.xz).x;
+        contrib.road = 
+            Smootherstep(
+                    _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
+                    _RoadTransition.x, 
+                    pow(roadInfo.x, _RoadTransition.w)
+        );
+        contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
         acc += contrib.road;
 
         /// Slope
@@ -345,9 +338,9 @@
             1 - acc, 
             Smootherstep(
                     _SlopeTransition.x, 
-                    _SlopeTransition.x + _SlopeTransition.y * _SlopeTransition.z, 
+                    _SlopeTransition.x + _SlopeTransition.y,// * _SlopeTransition.z, 
                     1 - pow(i.normal.y, _SlopeTransition.w)
-        ));        
+        ));
         acc += contrib.slope;
 
         /// Highland
@@ -356,7 +349,7 @@
             1 - acc, 
             Smootherstep(
                     _HighlandTransition.x, 
-                    _HighlandTransition.x + _HighlandTransition.y * _HighlandTransition.z, 
+                    _HighlandTransition.x + _HighlandTransition.y,// * _HighlandTransition.z, 
                     pow(value, _HighlandTransition.w)
         ));
         acc += contrib.highland;
@@ -372,8 +365,11 @@
         FragmentData frag;
         UNITY_INITIALIZE_OUTPUT(FragmentData, frag);
 
+        //float2 aa = (uint2)(i.worldPos.xz / (_TerrainSize.xz / (float)_BezierLUTHashDim));
+
         TexContrib contrib = GetTextureContribution(i);
         frag.albedo = GetAlbedo(i.uv.xy, contrib);
+        //frag.albedo =  (0.00001*frag.albedo) + aa.xyx / (float)_BezierLUTHashDim;
         frag.tangentSpaceNormal = GetTangentSpaceNormal(i.uv.xy, contrib);
         frag.occlusion  = GetOcclusion(i.uv.xy, contrib);
         frag.smoothness = GetSmoothness(i.uv.xy, contrib);

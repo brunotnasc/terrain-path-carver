@@ -131,7 +131,7 @@ Material:
     - _RoadAlbedo:
         m_Texture: {fileID: 2800000, guid: 5fd01187af96f894aac0390a0f4dc91b, type: 3}
         m_Scale: {x: 1, y: 1}
-        m_Offset: {x: 0, y: 0}
+        m_Offset: {x: 1, y: 0}
     - _RoadMetallic:
         m_Texture: {fileID: 2800000, guid: 774ad7c813f83554496df161983f09f9, type: 3}
         m_Scale: {x: 1, y: 1}
@@ -189,6 +189,7 @@ Material:
     - _BumpScale2: 0.8
     - _BumpScaleRoad: 1
     - _Carving: 1
+    - _CarvingEnabled: 1
     - _ContourFade: 1
     - _ContourFadeDistance: 1000
     - _ContourThickness: 4
@@ -213,7 +214,7 @@ Material:
     - _HighlandMetalStr: 1
     - _HighlandOcclusStr: 1
     - _HighlandSmoothStr: 0.9
-    - _LateralSmoothing: 0.734
+    - _LateralSmoothing: 1
     - _Metallic: 0.11
     - _Mode: 0
     - _NormalSampleDistance: 3
@@ -240,10 +241,11 @@ Material:
     - _TessellationEdgeLength: 50
     - _TessellationUniform: 1
     - _UVSec: 0
-    - _WireframeSmoothing: 1.15
-    - _WireframeThickness: 0.11
+    - _WireframeSmoothing: 0
+    - _WireframeThickness: 0
     - _ZWrite: 1
     m_Colors:
+    - _CarvingTransition: {r: 6, g: 40, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _ContourColor1000m: {r: 1, g: 0, b: 0.019486427, a: 1}
     - _ContourColor100m: {r: 1, g: 0.5313264, b: 0, a: 0.54901963}
@@ -255,8 +257,8 @@ Material:
     - _GroundTransition: {r: 0, g: 0, b: 1, a: 1}
     - _HighlandTint: {r: 1, g: 1, b: 1, a: 1}
     - _HighlandTransition: {r: 0.46, g: 0.37, b: 1, a: 1}
-    - _RoadTint: {r: 1, g: 0, b: 0, a: 1}
-    - _RoadTransition: {r: 0, g: 1, b: 1, a: 1}
+    - _RoadTint: {r: 1, g: 1, b: 1, a: 1}
+    - _RoadTransition: {r: 2, g: 0.05, b: 1, a: 1}
     - _SlopeTint: {r: 1, g: 1, b: 1, a: 1}
     - _SlopeTransition: {r: 0, g: 0.5, b: 1, a: 2}
     - _TerrainSize: {r: 2048, g: 300, b: 2048, a: 0}

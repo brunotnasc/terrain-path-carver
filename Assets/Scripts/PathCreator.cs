@@ -6,6 +6,8 @@ using UnityEditor;
 [RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
 public class PathCreator : MonoBehaviour
 {
+    public Vector3 offset;
+    [Space]
     [Range(1, 40)] public int hashDim;
     public Vector2 hashSize;
     [Range(0f, 100f)] public float pointHashRadius = 10f;
@@ -544,11 +546,11 @@ public class PathCreator : MonoBehaviour
             Vector3 prevHandle = PointsList[i] - handlesDir * prevDistance * curveSmoothness * 0.5f;
             Vector3 nextHandle = PointsList[i] + handlesDir * nextDistance * curveSmoothness * 0.5f;
 
-            if (i > 0) BezierCurvePoints.Add(prevHandle);
+            if (i > 0) BezierCurvePoints.Add(prevHandle + offset);
 
-            BezierCurvePoints.Add(PointsList[i]);
+            BezierCurvePoints.Add(PointsList[i] + offset);
 
-            if (i < (PointsList.Count - 1)) BezierCurvePoints.Add(nextHandle);
+            if (i < (PointsList.Count - 1)) BezierCurvePoints.Add(nextHandle + offset);
         }
 
         /// LUT

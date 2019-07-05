@@ -32,6 +32,8 @@
         #define FIX_UV(uv) { }
     #endif
 
+    #define MAX_DISTANCE 100.0
+
     #include "UnityPBSLighting.cginc"
     #include "AutoLight.cginc"
     #include "UnityCG.cginc"    
@@ -62,11 +64,11 @@
 
     UNITY_DECLARE_TEX2D(_HeightMap);
     UNITY_DECLARE_TEX2D_NOSAMPLER(_NormalMap);
-    UNITY_DECLARE_TEX2D_NOSAMPLER(_DisplacementMap);
+    UNITY_DECLARE_TEX2D(_DisplacementMap);
     
     float4 _HeightMap_ST, _HeightMap_TexelSize;
     //float4 _NormalMap_ST, _NormalMap_TexelSize;
-    //float4 _DisplacementMap_ST, _DisplacementMap_TexelSize;
+    float4 _DisplacementMap_ST, _DisplacementMap_TexelSize;
 
     float _HeightStrength;
     float _NormalStrength;
@@ -137,6 +139,27 @@
         x = (x - a) / (b - a);
         return x * x * x * (x * (x * 6 - 15) + 10);
     }
+
+    float GetTerrainHeight(float2 uv, float2 offset)
+    {
+        return SAMPLE_TEX2D_LOD(_HeightMap, float4(uv + offset, 0, 0)).r;
+    }
+
+    float GetDisplacementValue(float2 uv, float2 offset)
+    {
+        return SAMPLE_TEX2D_LOD(_DisplacementMap, float4(uv + offset, 0, 0)).r * 2 - 1;
+    }
+
+    float GetDistanceValue(float2 uv, float2 offset)
+    {
+        float2 dist = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(uv + offset, 0, 0)).gb;
+        return dist.x * MAX_DISTANCE * (dist.y < 0 ? -1 : 1);
+    }
+
+    /// Overloads without offset
+    float GetTerrainHeight(float2 uv)     { return GetTerrainHeight(uv, float2(0, 0)); }
+    float GetDisplacementValue(float2 uv) { return GetDisplacementValue(uv, float2(0, 0)); }
+    float GetDistanceValue(float2 uv)     { return GetDistanceValue(uv, float2(0, 0)); }
 
     #include "VectorFeatures.cginc"
 
@@ -233,16 +256,6 @@
         return BlendNormals(road, BlendNormals(slope, BlendNormals(highland, ground)));
     }
 
-    float GetTerrainHeight(float2 uv, float2 offset)
-    {
-        return SAMPLE_TEX2D_LOD(_HeightMap, float4(uv + offset, 0, 0)).r;
-    }
-
-    float GetDisplacementValue(float2 uv, float2 offset)
-    {
-        return SAMPLE_TEX2D_SAMPLER_LOD(_DisplacementMap, _HeightMap, float4(uv + offset, 0, 0)).r * 2 - 1;
-    }
-
     float GetDisplacedHeight(float3 worldPos, float2 posXZOffset, float2 heightmapUV, float2 uvOffset)
     {
         float isSkirt = worldPos.y == 0.0;
@@ -257,7 +270,6 @@
         float height = GetTerrainHeight(heightmapUV, uvOffset);
 
         /////////////// ROAD
-        //float roadDisplacement = GetRoadDisplacement(worldPos.xz + posXZOffset, height);
         float roadDisplacement = GetDisplacementValue(heightmapUV, uvOffset) * _CarvingEnabled;
 
         return height * _HeightStrength + roadDisplacement * _DisplacementStrength;

@@ -55,7 +55,7 @@ public class PathBaker : MonoBehaviour
     {
         DisplacementTexture?.Release();
 
-        DisplacementTexture = new RenderTexture(Terrain.heightmapResolution, Terrain.heightmapResolution, 0, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear);
+        DisplacementTexture = new RenderTexture(Terrain.heightmapResolution, Terrain.heightmapResolution, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
         DisplacementTexture.enableRandomWrite = true;
         DisplacementTexture.filterMode = FilterMode.Bilinear;
         DisplacementTexture.anisoLevel = 1;

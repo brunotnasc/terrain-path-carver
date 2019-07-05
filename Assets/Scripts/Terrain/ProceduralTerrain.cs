@@ -32,6 +32,10 @@ public class ProceduralTerrain : MonoBehaviour
     public bool showGUI;
     public KeyCode toggleGUIKey = KeyCode.F1;
 
+    [Header("Camera Animation")]
+    public Vector3 cameraOffset;
+    public float secondsPerPatch = 2f;
+
     public LODDistances LODDistances { get; private set; }
     public TerrainQuadtree Quadtree { get; private set; }
     public TerrainRenderer Renderer { get; private set; }
@@ -155,6 +159,9 @@ public class ProceduralTerrain : MonoBehaviour
         GUILayout.Label("Bezier Points: " + PathCreator.BezierCurvePoints.Count);
         GUILayout.Label("Bezier LUT Size: " + PathCreator.BezierLUTPoints.Count);
 
+        GUILayout.Space(10);
+        if (GUILayout.Button((cameraFollow == null ? "Start" : "Stop") + " Camera Animation")) MakeCameraFollowPath();
+
         GUILayout.EndArea();
     }
 
@@ -164,6 +171,34 @@ public class ProceduralTerrain : MonoBehaviour
         style.normal.textColor = variable ? Color.red : style.normal.textColor;
         style.hover.textColor = style.normal.textColor;
         if (GUILayout.Button(text, style)) variable = !variable;
+    }
+
+    Coroutine cameraFollow;
+    void MakeCameraFollowPath()
+    {
+        cameraFollow = StartCoroutine(FollowPathRoutine());
+    }
+
+    IEnumerator FollowPathRoutine()
+    {
+        Transform cam = Camera.main.transform;
+        List<Vector3> pts = PathCreator.BezierCurvePoints;
+        for (int i = 0; i < (pts.Count - 1); i += 3)
+        {
+            float t = 0;
+            while (t < 1)
+            {
+                Vector3 p1 = PathCreator.EvaluateBezierPoint(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], t);
+                Vector3 p2 = PathCreator.EvaluateBezierPoint(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], t + 0.05f);
+
+                cam.SetPositionAndRotation(p1 + cameraOffset, Quaternion.LookRotation(p2 - p1, Vector3.up));
+
+                t += Time.deltaTime / secondsPerPatch;
+                yield return null;
+            }
+        }
+
+        cameraFollow = null;
     }
 
     public void SendBezierToGPU(Material material)
@@ -190,7 +225,7 @@ public class ProceduralTerrain : MonoBehaviour
         //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
         //material.SetVector("_MinMaxPointsHeight", minmax);
 
-        //Debug.Log("Bezier points updated.");
+        //Debug.Log("Material updated. " + PathCreator.refinementSteps);
     }
 
     public void SendBezierToGPU(ComputeShader compute, int kernel)
@@ -216,6 +251,6 @@ public class ProceduralTerrain : MonoBehaviour
         //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
         //compute.SetVector("_MinMaxPointsHeight", minmax);
 
-        //Debug.Log("Bezier points updated.");
+        //Debug.Log("Compute updated. " + PathCreator.refinementSteps);
     }
 }

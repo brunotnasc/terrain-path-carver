@@ -30,10 +30,12 @@
 
     ////////////////////////////////////////////////////////////////////////
 
-    float DistancePointToLineSegment(float2 a, float2 b, float2 p, out float t)
+    float DistancePointToLineSegment(float2 a, float2 b, float2 p, out float t, out float side)
     {
         float2 pa = p - a;
         float2 ba = b - a;
+        side = pa.x * ba.y - pa.y * ba.x;
+        side = side < 0 ? -1 : 1;
         t = saturate( dot(pa, ba) / dot(ba, ba) );
         return length( pa - ba * t );
     }
@@ -72,7 +74,7 @@
 
     float4 GetInfo(float2 worldXZPos)
     {
-        float4 info = float4(99999, -1, -1, -1);
+        float4 info = float4(MAX_DISTANCE, -1, -1, -1);
 
         /// Find LUT Point
         uint2 hashInfo = GetHashIndexRange(worldXZPos);
@@ -106,13 +108,12 @@
             patch -= 1;
         }
         
-        info.x = 99999;
-        info.z = patch;
+        info = float4(MAX_DISTANCE, -1, -1, -1);
         
         for(uint k = 0; k < _RefinementSteps; k++)
         {
-            float ta = lerp(t1, t2, k / (float)_RefinementSteps);
-            float tb = lerp(t1, t2, (k+1) / (float)_RefinementSteps);
+            float ta = lerp(t1, t2, saturate( k    / (float)_RefinementSteps));
+            float tb = lerp(t1, t2, saturate((k+1) / (float)_RefinementSteps));
             int patchIndexA = patch;
             int patchIndexB = patch;
 
@@ -134,12 +135,11 @@
             float3 p2 = EvalCubicBezier(patchIndexB * 3, tb);
                         
             float t;
-            float dist = DistancePointToLineSegment(p1.xz, p2.xz, worldXZPos, t);
+            float side;
+            float dist = DistancePointToLineSegment(p1.xz, p2.xz, worldXZPos, t, side);
             if(dist < info.x)
             {
-                info.x = dist;
-                info.z = patchIndexA;
-                info.w = ta + (tb - ta) * t;
+                info = float4(dist, side, patchIndexA, ta + (tb - ta) * t);
             }
         }
 
@@ -148,7 +148,8 @@
 
     float2 GetRoadUV(float4 roadInfo, float roadContrib, float3 worldPos)
     {
-        float2 roadUV = float2(0, 0);
+        return float2(0, 0);
+        // //float2 roadUV = float2(0, 0);
         // float uvY = (roadInfo.x / _RoadTransition.x) * 0.5 + 0.5;
 
         // float3 p1 = EvalCubicBezier(roadInfo.z, 0);
@@ -160,18 +161,18 @@
 
         // float2 roadUV = float2(uvX, uvY);
         // roadUV = TRANSFORM_TEX(roadUV, _RoadAlbedo);
-        return roadUV;
     }
 
-    float GetRoadDisplacement(float2 worldXZPos, float terrainHeight)
+    float GetRoadDisplacement(float2 worldXZPos, float terrainHeight, out float4 roadInfo)
     {
             UNITY_BRANCH
             if(!_CarvingEnabled || _BezierPointsCount < 4)
             {
+                roadInfo = float4(MAX_DISTANCE, -1, -1, -1);
                 return 0;
             }
 
-            float4 roadInfo = GetInfo(worldXZPos);
+            roadInfo = GetInfo(worldXZPos);
             float3 bezierPoint = EvalCubicBezier(roadInfo.z * 3, roadInfo.w);
             float bezierHeight = (bezierPoint.y / _TerrainSize.y - 0.5) * 2;
             

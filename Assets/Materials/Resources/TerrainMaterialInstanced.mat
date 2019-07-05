@@ -194,9 +194,9 @@ Material:
     - _ContourFadeDistance: 1000
     - _ContourThickness: 4
     - _Cutoff: 0.5
-    - _DebugSlider1: 0.5
-    - _DebugSlider2: 0.5
-    - _DebugSlider3: 0.5
+    - _DebugSlider1: 1
+    - _DebugSlider2: 1
+    - _DebugSlider3: 1
     - _DebugSwitch: 0
     - _DetailBumpScale: 0.5
     - _DetailNormalMapScale: 1
@@ -224,7 +224,7 @@ Material:
     - _ParallaxStrength: 1
     - _RoadBumpScale: 1
     - _RoadMetalStr: 1
-    - _RoadOcclusStr: 1.67
+    - _RoadOcclusStr: 1
     - _RoadSmoothStr: 1
     - _Slider1: 0.11
     - _Slider2: 0.953
@@ -241,16 +241,16 @@ Material:
     - _TessellationEdgeLength: 50
     - _TessellationUniform: 1
     - _UVSec: 0
-    - _WireframeSmoothing: 0
-    - _WireframeThickness: 0
+    - _WireframeSmoothing: 0.53
+    - _WireframeThickness: 0.27
     - _ZWrite: 1
     m_Colors:
-    - _CarvingTransition: {r: 6, g: 40, b: 1, a: 1}
+    - _CarvingTransition: {r: 6, g: 10, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _ContourColor1000m: {r: 1, g: 0, b: 0.019486427, a: 1}
-    - _ContourColor100m: {r: 1, g: 0.5313264, b: 0, a: 0.54901963}
-    - _ContourColor10m: {r: 1, g: 1, b: 1, a: 0.54901963}
-    - _ContourColor1m: {r: 0.24056605, g: 0.4811321, b: 0.2806604, a: 0.19607843}
+    - _ContourColor100m: {r: 1, g: 1, b: 1, a: 0.5882353}
+    - _ContourColor10m: {r: 1, g: 1, b: 1, a: 0.39215687}
+    - _ContourColor1m: {r: 0.24056602, g: 0.4811321, b: 0.28066033, a: 0.23529412}
     - _Emission: {r: 0, g: 0, b: 0, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _GroundTint: {r: 1, g: 1, b: 1, a: 1}
@@ -258,7 +258,7 @@ Material:
     - _HighlandTint: {r: 1, g: 1, b: 1, a: 1}
     - _HighlandTransition: {r: 0.46, g: 0.37, b: 1, a: 1}
     - _RoadTint: {r: 1, g: 1, b: 1, a: 1}
-    - _RoadTransition: {r: 2, g: 0.05, b: 1, a: 1}
+    - _RoadTransition: {r: 2, g: 0.5, b: 1, a: 1}
     - _SlopeTint: {r: 1, g: 1, b: 1, a: 1}
     - _SlopeTransition: {r: 0, g: 0.5, b: 1, a: 2}
     - _TerrainSize: {r: 2048, g: 300, b: 2048, a: 0}

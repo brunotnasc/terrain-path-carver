@@ -323,15 +323,32 @@
         float acc = 0;
 
         /// Road
-        float4 roadInfo = GetInfo(i.worldPos.xz).x;
-        contrib.road = 
-            Smootherstep(
-                    _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
-                    _RoadTransition.x, 
-                    pow(roadInfo.x, _RoadTransition.w)
-        );
-        contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
-        acc += contrib.road;
+        // UNITY_BRANCH
+        // if(_DebugSwitch)
+        {
+            float precomputedDistance = GetDistanceValue(i.uv.xy);
+            //float4 roadInfo = GetInfo(i.worldPos.xz).x;
+            contrib.road = 
+                Smootherstep(
+                        _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
+                        _RoadTransition.x, 
+                        pow(abs(precomputedDistance), _RoadTransition.w)
+            );
+            //contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
+            acc += contrib.road;
+        }
+        // else
+        // {
+        //     float4 roadInfo = GetInfo(i.worldPos.xz).x;
+        //     contrib.road = 
+        //         Smootherstep(
+        //                 _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
+        //                 _RoadTransition.x, 
+        //                 pow(roadInfo.x, _RoadTransition.w)
+        //     );
+        //     //contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
+        //     acc += contrib.road;
+        // }
 
         /// Slope
         contrib.slope = min(
@@ -365,11 +382,8 @@
         FragmentData frag;
         UNITY_INITIALIZE_OUTPUT(FragmentData, frag);
 
-        //float2 aa = (uint2)(i.worldPos.xz / (_TerrainSize.xz / (float)_BezierLUTHashDim));
-
         TexContrib contrib = GetTextureContribution(i);
         frag.albedo = GetAlbedo(i.uv.xy, contrib);
-        //frag.albedo =  (0.00001*frag.albedo) + aa.xyx / (float)_BezierLUTHashDim;
         frag.tangentSpaceNormal = GetTangentSpaceNormal(i.uv.xy, contrib);
         frag.occlusion  = GetOcclusion(i.uv.xy, contrib);
         frag.smoothness = GetSmoothness(i.uv.xy, contrib);
@@ -404,21 +418,6 @@
         CreateLight(i), CreateIndirectLight(i, viewDir, frag));
         color.rgb += GetEmission();
         //////////////// ========================================================== ////////////////
-
-        /*
-
-        /////////////// ROAD
-        float3 roadInfo, curvePoint;
-        float roadDistance = GetRoadDistance(i.worldPos.xz, roadInfo, curvePoint);
-        float roadContribution = GetRoadTextureContribution(roadDistance);
-
-        float2 roadUV = GetRoadUV(i, roadInfo);
-        /////////////// Secondary Texture
-        float y = smoothstep(_Transition2.x, _Transition2.y, normalize(i.normal).y);
-        float secText = saturate((1 - y) * _Transition2.z);
-        //////////////////////
-
-        */
 
         //////////////// Contour Lines ============================================ ////////////////
         #if defined(CONTOUR_LINE_ON)

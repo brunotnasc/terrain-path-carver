@@ -172,12 +172,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sizeWorld: {x: 2048, y: 300, z: 2048}
-  lodCount: 3
+  lodCount: 6
   heightmapResolution: 2048
-  nodeResolution: 128
+  nodeResolution: 64
   maxNodesToRender: 150
   showGUI: 0
   toggleGUIKey: 282
+  cameraOffset: {x: 0, y: 2, z: 0}
+  secondsPerPatch: 2
 --- !u!4 &101878701
 Transform:
   m_ObjectHideFlags: 0
@@ -462,13 +464,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f64c94568c9b6249b340b29de51dbd1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  offset: {x: 0, y: 0, z: 0}
   hashDim: 30
   hashSize: {x: 0, y: 0}
   pointHashRadius: 70
   pointColor: {r: 1, g: 0, b: 0, a: 1}
   pointSize: 2
-  bezierPatchLUTSize: 20
-  refinementSteps: 10
+  bezierPatchLUTSize: 10
+  refinementSteps: 2
   differentColorPerPatch: 1
   showPolygonLine: 0
   showBezierCurve: 1

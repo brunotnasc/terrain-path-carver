@@ -34,7 +34,7 @@ public class ProceduralTerrain : MonoBehaviour
 
     [Header("Camera Animation")]
     public Vector3 cameraOffset;
-    public float secondsPerPatch = 2f;
+    public float unitsPerSec = 2f;
 
     public LODDistances LODDistances { get; private set; }
     public TerrainQuadtree Quadtree { get; private set; }
@@ -176,24 +176,48 @@ public class ProceduralTerrain : MonoBehaviour
     Coroutine cameraFollow;
     void MakeCameraFollowPath()
     {
-        cameraFollow = StartCoroutine(FollowPathRoutine());
+        if (cameraFollow != null)
+        {
+            StopCoroutine(cameraFollow);
+            cameraFollow = null;
+        }
+        else
+        {
+            cameraFollow = StartCoroutine(FollowPathRoutine());
+        }
     }
 
     IEnumerator FollowPathRoutine()
     {
         Transform cam = Camera.main.transform;
         List<Vector3> pts = PathCreator.BezierCurvePoints;
+        //Vector3 prev = pts[0];
         for (int i = 0; i < (pts.Count - 1); i += 3)
         {
             float t = 0;
             while (t < 1)
             {
                 Vector3 p1 = PathCreator.EvaluateBezierPoint(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], t);
-                Vector3 p2 = PathCreator.EvaluateBezierPoint(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], t + 0.05f);
 
-                cam.SetPositionAndRotation(p1 + cameraOffset, Quaternion.LookRotation(p2 - p1, Vector3.up));
+                int j = i;
+                float t2 = t + 0.05f;
+                Vector3 p2;
+                if (t2 > 1 && (j + 3) < (pts.Count - 1))
+                {
+                    t2 -= 1;
+                    j += 3;
+                }
 
-                t += Time.deltaTime / secondsPerPatch;
+                p2 = PathCreator.EvaluateBezierPoint(pts[j], pts[j + 1], pts[j + 2], pts[j + 3], t2);
+
+                Vector3 dir = p2 - p1;
+                cam.SetPositionAndRotation(p1 + cameraOffset, Quaternion.LookRotation(dir, Vector3.up));
+
+                //float distance = Vector3.Distance(prev, p1);
+                //prev = p1;
+                //float modifier = Mathf.Clamp((unitsPerSec * Time.deltaTime) / (distance + Mathf.Epsilon), 0.01f, 2f);
+
+                t += (Time.deltaTime / unitsPerSec);// * modifier;
                 yield return null;
             }
         }

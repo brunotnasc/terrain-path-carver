@@ -172,14 +172,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sizeWorld: {x: 2048, y: 300, z: 2048}
-  lodCount: 6
+  lodCount: 4
   heightmapResolution: 2048
-  nodeResolution: 64
+  nodeResolution: 256
   maxNodesToRender: 150
-  showGUI: 0
+  showGUI: 1
   toggleGUIKey: 282
-  cameraOffset: {x: 0, y: 2, z: 0}
-  secondsPerPatch: 2
+  cameraOffset: {x: 0, y: 4, z: 0}
+  unitsPerSec: 2
 --- !u!4 &101878701
 Transform:
   m_ObjectHideFlags: 0
@@ -470,12 +470,13 @@ MonoBehaviour:
   pointHashRadius: 70
   pointColor: {r: 1, g: 0, b: 0, a: 1}
   pointSize: 2
+  lineOffset: {x: 0, y: 0.05, z: 0}
   bezierPatchLUTSize: 10
   refinementSteps: 2
   differentColorPerPatch: 1
   showPolygonLine: 0
   showBezierCurve: 1
-  lineDepthTest: 0
+  lineDepthTest: 1
   closeLoop: 0
   showBoundingBox: 0
   polyLineColor: {r: 0, g: 0, b: 1, a: 1}
@@ -487,7 +488,7 @@ MonoBehaviour:
   clearAllKey: 286
   polyLineToggleKey: 112
   boundsToggleKey: 98
-  curveSmoothness: 0.9
+  curveSmoothness: 0.66667
 --- !u!114 &583488196
 MonoBehaviour:
   m_ObjectHideFlags: 0

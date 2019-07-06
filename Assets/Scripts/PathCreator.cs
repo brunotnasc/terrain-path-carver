@@ -17,6 +17,7 @@ public class PathCreator : MonoBehaviour
     [Range(0.05f, 20f)] public float pointSize = 1f;
 
     [Header("Lines")]
+    public Vector3 lineOffset;
     [Range(2, 100)] public int bezierPatchLUTSize = 20;
     [Range(2, 40)] public int refinementSteps = 10;
     public bool differentColorPerPatch = true;
@@ -717,7 +718,7 @@ public class PathCreator : MonoBehaviour
         for (int j = 0; j <= steps; j++)
         {
             float t = (float)j / steps;
-            GL.Vertex(EvaluateBezierPoint(p0, p1, p2, p3, t));
+            GL.Vertex(EvaluateBezierPoint(p0, p1, p2, p3, t) + lineOffset);
         }
         GL.End();
     }

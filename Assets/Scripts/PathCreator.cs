@@ -2,13 +2,15 @@
 using System.Linq;
 using UnityEngine;
 using UnityEditor;
+using Newtonsoft.Json;
+
 
 [RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
 public class PathCreator : MonoBehaviour
 {
     public Vector3 offset;
     [Space]
-    [Range(1, 40)] public int hashDim;
+    [Range(1, 256)] public int hashDim;
     public Vector2 hashSize;
     [Range(0f, 100f)] public float pointHashRadius = 10f;
 
@@ -18,8 +20,8 @@ public class PathCreator : MonoBehaviour
 
     [Header("Lines")]
     public Vector3 lineOffset;
-    [Range(2, 100)] public int bezierPatchLUTSize = 20;
-    [Range(2, 40)] public int refinementSteps = 10;
+    [Range(2, 512)] public int bezierPatchLUTSize = 20;
+    [Range(2, 512)] public int refinementSteps = 10;
     public bool differentColorPerPatch = true;
     public bool showPolygonLine = true;
     public bool showBezierCurve = true;
@@ -767,6 +769,45 @@ public class PathCreator : MonoBehaviour
         GL.Vertex(p3);
         GL.Vertex(p0);
         GL.End();
+    }
+
+    public void SavePath()
+    {
+        if (PointsList == null || PointsList.Count == 0) return;
+
+        string path = @"D:\SavedPath.json";
+
+        JsonSerializerSettings settings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All, Formatting = Formatting.Indented };
+        string jsonFile = JsonConvert.SerializeObject(PointsList, settings);
+
+        try
+        {
+            System.IO.File.WriteAllText(path, jsonFile);
+            Debug.Log("Path saved to " + path + " | points count: " + PointsList.Count);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError("Error while saving path to " + path + " | " + e.Message);
+        }
+    }
+
+    public void LoadPath()
+    {
+        string path = @"D:\SavedPath.json";
+
+        try
+        {
+            string jsonFile = System.IO.File.ReadAllText(path);
+            JsonSerializerSettings settings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All, Formatting = Formatting.Indented };
+            ClearAll();
+            PointsList.AddRange(JsonConvert.DeserializeObject<List<Vector3>>(jsonFile, settings));
+            OnPointsListChanged?.Invoke();
+            Debug.Log("Path loaded from " + path + " | points count: " + PointsList.Count);
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogError("Error while loading path from " + path + " | " + e.Message);
+        }
     }
 
     //private float Determinant(Vector3 a, Vector3 b, Vector3 c)

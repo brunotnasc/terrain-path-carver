@@ -162,7 +162,34 @@ public class ProceduralTerrain : MonoBehaviour
         GUILayout.Space(10);
         if (GUILayout.Button((cameraFollow == null ? "Start" : "Stop") + " Camera Animation")) MakeCameraFollowPath();
 
+        GUILayout.Space(10);
+        if (GUILayout.Button("Save Path")) PathCreator.SavePath();
+        if (GUILayout.Button("Load Path")) PathCreator.LoadPath();
+        GUILayout.Space(10);
+        if (GUILayout.Button("Export Maps")) ExportMaps();
+
         GUILayout.EndArea();
+    }
+
+    private void ExportMaps()
+    {
+        ExportRenderTexture(Heightmap, "HeightmapClip.png", TextureFormat.RGBAFloat);
+        ExportRenderTexture(PathBaker.DisplacementTexture, "DisplacementClip.png", TextureFormat.RGBAFloat);
+    }
+
+    private void ExportRenderTexture(RenderTexture renderTex, string filename, TextureFormat format)
+    {
+        RenderTexture tmp = RenderTexture.active;
+
+        RenderTexture.active = renderTex;
+
+        Texture2D outTex = new Texture2D(renderTex.width, renderTex.height, format, false, true);
+        outTex.ReadPixels(new Rect(0, 0, renderTex.width, renderTex.height), 0, 0);
+        outTex.Apply();
+        byte[] data = outTex.EncodeToPNG();
+        System.IO.File.WriteAllBytes(@"D:\" + filename, data);
+
+        RenderTexture.active = tmp;
     }
 
     private void DoToggleButton(string text, ref bool variable)

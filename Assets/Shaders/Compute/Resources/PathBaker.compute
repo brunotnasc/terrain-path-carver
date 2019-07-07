@@ -35,6 +35,7 @@ void BakePath(uint3 id : SV_DispatchThreadID)
     float dist = saturate(roadInfo.x / MAX_DISTANCE);
 
     _TargetTex[id.xy] = float3(displacement, dist, roadInfo.y);
+    //_TargetTex[id.xy] = float3(displacement, displacement, displacement);
 }
 
 [numthreads(8, 8, 1)]

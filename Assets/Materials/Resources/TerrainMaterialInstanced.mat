@@ -50,7 +50,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _GroundAlbedo:
         m_Texture: {fileID: 2800000, guid: e01d327ef53994e4583775847e61e2d1, type: 3}
-        m_Scale: {x: 1, y: 1}
+        m_Scale: {x: 0.3, y: 0.3}
         m_Offset: {x: 0, y: 0}
     - _GroundMetallic:
         m_Texture: {fileID: 2800000, guid: bbdf2d84301c960478d3266810434d47, type: 3}
@@ -145,7 +145,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _RoadOcclusion:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 0d025bf209a31364782b0196509c844b, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _RoadSmoothness:
@@ -161,7 +161,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SlopeAlbedo:
-        m_Texture: {fileID: 2800000, guid: 5c9c5b06f2e7c764da48541f265315a0, type: 3}
+        m_Texture: {fileID: 2800000, guid: 1d7cb2440b2ee0e4586e6cf517985148, type: 3}
         m_Scale: {x: 0.01, y: 0.01}
         m_Offset: {x: 0, y: 0}
     - _SlopeMetallic:
@@ -177,7 +177,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SlopeOcclusion:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: c555be20959144442a2928a2fc8beb66, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _SlopeSmoothness:
@@ -205,10 +205,10 @@ Material:
     - _GlossMapScale: 1
     - _Glossiness: 0.15
     - _GlossyReflections: 1
-    - _GroundBumpScale: 0.8
+    - _GroundBumpScale: 0.768
     - _GroundMetalStr: 0
-    - _GroundOcclusStr: 0.8
-    - _GroundSmoothStr: 0.2
+    - _GroundOcclusStr: 0.433
+    - _GroundSmoothStr: 0.312
     - _HeightStrength: 1
     - _HighlandBumpScale: 0.8
     - _HighlandMetalStr: 1
@@ -217,22 +217,22 @@ Material:
     - _LateralSmoothing: 1
     - _Metallic: 0.11
     - _Mode: 0
-    - _NormalSampleDistance: 3
+    - _NormalSampleDistance: 3.75
     - _NormalStrength: 0.8
     - _OcclusionStrength: 0.2
     - _Parallax: 0.02
     - _ParallaxStrength: 1
-    - _RoadBumpScale: 1
-    - _RoadMetalStr: 1
-    - _RoadOcclusStr: 1
-    - _RoadSmoothStr: 1
+    - _RoadBumpScale: 1.263
+    - _RoadMetalStr: 0.443
+    - _RoadOcclusStr: 0.409
+    - _RoadSmoothStr: 1.255
     - _Slider1: 0.11
     - _Slider2: 0.953
     - _Slider3: 0.59
-    - _SlopeBumpScale: 0.9
-    - _SlopeMetalStr: 0.5
-    - _SlopeOcclusStr: 1
-    - _SlopeSmoothStr: 0.8
+    - _SlopeBumpScale: 0.748
+    - _SlopeMetalStr: 0.621
+    - _SlopeOcclusStr: 0.436
+    - _SlopeSmoothStr: 0.879
     - _Smoothness: 0.15
     - _SmoothnessTextureChannel: 0
     - _SpecularHighlights: 1
@@ -256,11 +256,11 @@ Material:
     - _GroundTint: {r: 1, g: 1, b: 1, a: 1}
     - _GroundTransition: {r: 0, g: 0, b: 1, a: 1}
     - _HighlandTint: {r: 1, g: 1, b: 1, a: 1}
-    - _HighlandTransition: {r: 0.46, g: 0.37, b: 1, a: 1}
+    - _HighlandTransition: {r: 0.4, g: 0.46, b: 1, a: 1.29}
     - _RoadTint: {r: 1, g: 1, b: 1, a: 1}
     - _RoadTransition: {r: 2, g: 0.5, b: 1, a: 1}
     - _SlopeTint: {r: 1, g: 1, b: 1, a: 1}
-    - _SlopeTransition: {r: 0, g: 0.5, b: 1, a: 2}
+    - _SlopeTransition: {r: 0, g: 0.4, b: 1, a: 2.3}
     - _TerrainSize: {r: 2048, g: 300, b: 2048, a: 0}
     - _Transition2: {r: 0.2, g: 0.9, b: 2, a: 0}
     - _WireframeColor: {r: 0, g: 0, b: 0, a: 1}

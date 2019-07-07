@@ -5,6 +5,7 @@ using UnityEngine;
 public class PathBaker : MonoBehaviour
 {
     public Vector4 carvingTransition;
+    public int measurementIterations = 1000;
 
     public ProceduralTerrain Terrain { get; private set; }
 
@@ -73,7 +74,8 @@ public class PathBaker : MonoBehaviour
 
         pathBakerCompute.SetBuffer(bakePathKernel, "_CheckEndArray", checkEndBuffer);
         pathBakerCompute.SetTexture(bakePathKernel, "_TargetTex", DisplacementTexture);
-        pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.Heightmap);
+        //pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.Heightmap);
+        pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.TerrainMaterial.GetTexture("_HeightMap"));
         pathBakerCompute.SetInt("_TexResolution", Terrain.heightmapResolution);
         pathBakerCompute.SetVector("_TexelSize", Terrain.Heightmap.texelSize);
 
@@ -107,19 +109,22 @@ public class PathBaker : MonoBehaviour
             return;
         }
 
-        //System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+        System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
 
         UpdateParameters();
         int gsz = Mathf.CeilToInt((float)Terrain.heightmapResolution / 8);
 
-        UnityEngine.Profiling.Profiler.BeginSample("BAKE_PATH");
-
-        pathBakerCompute.Dispatch(bakePathKernel, gsz, gsz, 1);
+        //UnityEngine.Profiling.Profiler.BeginSample("BAKE_PATH");
+        for (int i = 0; i < measurementIterations; i++)
+        {
+            pathBakerCompute.Dispatch(bakePathKernel, gsz, gsz, 1);
+        }
+        //UnityEngine.Profiling.Profiler.EndSample();
         checkEndBuffer.GetData(checkEndArray);
-        UnityEngine.Profiling.Profiler.EndSample();
-        //sw.Stop();
 
-        //Debug.Log("Bake time: " + sw.ElapsedMilliseconds + "ms");
+        sw.Stop();
+
+        Debug.Log("Bake time: " + sw.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)sw.ElapsedMilliseconds / measurementIterations).ToString("F6"));
 
         OnTextureUpdated?.Invoke();
     }

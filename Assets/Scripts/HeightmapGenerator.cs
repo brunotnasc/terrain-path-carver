@@ -58,7 +58,7 @@ public class HeightmapGenerator : MonoBehaviour
     {
         HeightmapTexture?.Release();
 
-        HeightmapTexture = new RenderTexture(textureResolution, textureResolution, 0, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear);
+        HeightmapTexture = new RenderTexture(textureResolution, textureResolution, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
         HeightmapTexture.enableRandomWrite = true;
         HeightmapTexture.filterMode = FilterMode.Bilinear;
         HeightmapTexture.anisoLevel = 1;

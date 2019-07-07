@@ -255,6 +255,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   carvingTransition: {x: 0, y: 0, z: 0, w: 0}
+  measurementIterations: 1
   debugTexture: 0
 --- !u!1 &583488189
 GameObject:
@@ -368,13 +369,13 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 583488189}
-  m_LocalRotation: {x: 0.23911765, y: 0.3696438, z: -0.09904577, w: 0.89239913}
-  m_LocalPosition: {x: -100, y: 500, z: -100}
+  m_LocalRotation: {x: 0.5, y: 0.5, z: -0.5, w: 0.5}
+  m_LocalPosition: {x: 1024, y: 2200, z: 1024}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}
   m_RootOrder: 0
-  m_LocalEulerAnglesHint: {x: 30, y: 45, z: 0}
+  m_LocalEulerAnglesHint: {x: 90, y: 90, z: 0}
 --- !u!114 &583488193
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -465,18 +466,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   offset: {x: 0, y: 0, z: 0}
-  hashDim: 30
+  hashDim: 64
   hashSize: {x: 0, y: 0}
-  pointHashRadius: 70
+  pointHashRadius: 30
   pointColor: {r: 1, g: 0, b: 0, a: 1}
   pointSize: 2
   lineOffset: {x: 0, y: 0.05, z: 0}
   bezierPatchLUTSize: 10
   refinementSteps: 2
-  differentColorPerPatch: 1
+  differentColorPerPatch: 0
   showPolygonLine: 0
   showBezierCurve: 1
-  lineDepthTest: 1
+  lineDepthTest: 0
   closeLoop: 0
   showBoundingBox: 0
   polyLineColor: {r: 0, g: 0, b: 1, a: 1}

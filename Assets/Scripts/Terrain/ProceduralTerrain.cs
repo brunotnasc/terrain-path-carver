@@ -129,8 +129,27 @@ public class ProceduralTerrain : MonoBehaviour
         }
     }
 
+    float accTime = 0f;
+    int accFrames = 0;
+    float fps = 0;
+
     private void OnGUI()
     {
+        accTime += Time.deltaTime;
+        accFrames++;
+
+        if (accTime >= 1f)
+        {
+            accTime -= 1;
+            fps = accFrames;
+            accFrames = 0;
+        }
+
+        GUIStyle style = new GUIStyle(GUI.skin.box);
+        style.normal.textColor = Color.green;
+        style.fontSize += 18;
+        GUI.Box(new Rect(810, 10, 150, 30), "FPS: " + fps, style);
+
         if (!showGUI) return;
 
         GUILayout.BeginArea(new Rect(10, 10, 400, 800));

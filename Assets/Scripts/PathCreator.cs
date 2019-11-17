@@ -8,6 +8,9 @@ using Newtonsoft.Json;
 [RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
 public class PathCreator : MonoBehaviour
 {
+    public int measurementIterations = 1;
+    [Space]
+
     public Vector3 offset;
     [Space]
     [Range(1, 256)] public int hashDim;
@@ -312,7 +315,7 @@ public class PathCreator : MonoBehaviour
     private void OnGUI()
     {
         UpdateGUIText();
-        GUI.Box(new Rect(410, 10, 250, 25), guiText);
+        GUI.Box(new Rect(440, 10, 250, 30), guiText);
     }
 
     private void UpdateGUIText()
@@ -539,94 +542,116 @@ public class PathCreator : MonoBehaviour
         int patchesCount = (PointsList.Count - 1);
         int lutCount = patchesCount * bezierPatchLUTSize + 1;
 
-        /// Bezier Points
-        BezierCurvePoints.Clear();
-        BezierCurvePoints.Capacity = pointsCount;
-        for (int i = 0; i < PointsList.Count; i++)
+
+        System.Diagnostics.Stopwatch bezSW = new System.Diagnostics.Stopwatch();
+        System.Diagnostics.Stopwatch lutSW = new System.Diagnostics.Stopwatch();
+        System.Diagnostics.Stopwatch hashSW = new System.Diagnostics.Stopwatch();
+
+
+        for (int it = 0; it < measurementIterations; it++)
         {
-            GetPrevAndNext(i, out Vector3 prevDir, out float prevDistance, out Vector3 nextDir, out float nextDistance);
+            /// Bezier Points
+            BezierCurvePoints.Clear();
+            BezierCurvePoints.Capacity = pointsCount;
 
-            Vector3 handlesDir = (prevDir * prevDistance + nextDir * nextDistance).normalized;
-            Vector3 prevHandle = PointsList[i] - handlesDir * prevDistance * curveSmoothness * 0.5f;
-            Vector3 nextHandle = PointsList[i] + handlesDir * nextDistance * curveSmoothness * 0.5f;
-
-            if (i > 0) BezierCurvePoints.Add(prevHandle + offset);
-
-            BezierCurvePoints.Add(PointsList[i] + offset);
-
-            if (i < (PointsList.Count - 1)) BezierCurvePoints.Add(nextHandle + offset);
-        }
-
-        {
-            /// LUT
-            BezierLUTPoints.Clear();
-            BezierLUTPoints.Capacity = lutCount;
-            for (int i = 0; i < patchesCount; i++)
+            bezSW.Start();
+            for (int i = 0; i < PointsList.Count; i++)
             {
-                Vector3 p0 = BezierCurvePoints[i * 3];
-                Vector3 p1 = BezierCurvePoints[i * 3 + 1];
-                Vector3 p2 = BezierCurvePoints[i * 3 + 2];
-                Vector3 p3 = BezierCurvePoints[i * 3 + 3];
+                GetPrevAndNext(i, out Vector3 prevDir, out float prevDistance, out Vector3 nextDir, out float nextDistance);
 
-                System.Action<Vector3, float> AddToLUT = (Vector3 p, float t) => BezierLUTPoints.Add(new Vector4(p.x, p.y, p.z, t));
+                Vector3 handlesDir = (prevDir * prevDistance + nextDir * nextDistance).normalized;
+                Vector3 prevHandle = PointsList[i] - handlesDir * prevDistance * curveSmoothness * 0.5f;
+                Vector3 nextHandle = PointsList[i] + handlesDir * nextDistance * curveSmoothness * 0.5f;
 
-                AddToLUT(p0, 0);
+                if (i > 0) BezierCurvePoints.Add(prevHandle + offset);
 
-                for (int j = 1; j < bezierPatchLUTSize; j++)
-                {
-                    float t = (float)j / bezierPatchLUTSize;
-                    Vector3 lutPoint = EvaluateBezierPoint(p0, p1, p2, p3, t);
-                    AddToLUT(lutPoint, t);
-                }
+                BezierCurvePoints.Add(PointsList[i] + offset);
 
-                if (i == (patchesCount - 1)) /// Last patch
-                {
-                    AddToLUT(p3, 1);
-                }
+                if (i < (PointsList.Count - 1)) BezierCurvePoints.Add(nextHandle + offset);
             }
+            bezSW.Stop();
 
-            /// LUT Hash
-            List<int>[,] auxHash = new List<int>[hashDim, hashDim];
-            Vector2 hashCellSize = hashSize / hashDim;
-            Rect box = new Rect(0, 0, hashCellSize.x, hashCellSize.y);
-
-            for (int i = 0; i < hashDim; i++) /// Rows
             {
-                for (int j = 0; j < hashDim; j++) /// Cols
+                lutSW.Start();
+                /// LUT
+                BezierLUTPoints.Clear();
+                BezierLUTPoints.Capacity = lutCount;
+                for (int i = 0; i < patchesCount; i++)
                 {
-                    auxHash[i, j] = new List<int>();
-                    box.position = new Vector2(j * hashCellSize.x, i * hashCellSize.y);
+                    Vector3 p0 = BezierCurvePoints[i * 3];
+                    Vector3 p1 = BezierCurvePoints[i * 3 + 1];
+                    Vector3 p2 = BezierCurvePoints[i * 3 + 2];
+                    Vector3 p3 = BezierCurvePoints[i * 3 + 3];
 
-                    for (int k = 0; k < BezierLUTPoints.Count; k++)
+                    System.Action<Vector3, float> AddToLUT = (Vector3 p, float t) => BezierLUTPoints.Add(new Vector4(p.x, p.y, p.z, t));
+
+                    AddToLUT(p0, 0);
+
+                    for (int j = 1; j < bezierPatchLUTSize; j++)
                     {
-                        Vector2 p = new Vector2(BezierLUTPoints[k].x, BezierLUTPoints[k].z);
-                        if (BoxIntersectsCircle(box, p, pointHashRadius))
+                        float t = (float)j / bezierPatchLUTSize;
+                        Vector3 lutPoint = EvaluateBezierPoint(p0, p1, p2, p3, t);
+                        AddToLUT(lutPoint, t);
+                    }
+
+                    if (i == (patchesCount - 1)) /// Last patch
+                    {
+                        AddToLUT(p3, 1);
+                    }
+                }
+                lutSW.Stop();
+
+                /// LUT Hash
+                List<int>[,] auxHash = new List<int>[hashDim, hashDim];
+                Vector2 hashCellSize = hashSize / hashDim;
+                Rect box = new Rect(0, 0, hashCellSize.x, hashCellSize.y);
+
+                hashSW.Start();
+                for (int i = 0; i < hashDim; i++) /// Rows
+                {
+                    for (int j = 0; j < hashDim; j++) /// Cols
+                    {
+                        auxHash[i, j] = new List<int>();
+                        box.position = new Vector2(j * hashCellSize.x, i * hashCellSize.y);
+
+                        for (int k = 0; k < BezierLUTPoints.Count; k++)
                         {
-                            auxHash[i, j].Add(k);
+                            Vector2 p = new Vector2(BezierLUTPoints[k].x, BezierLUTPoints[k].z);
+                            if (BoxIntersectsCircle(box, p, pointHashRadius))
+                            {
+                                auxHash[i, j].Add(k);
+                            }
                         }
                     }
                 }
-            }
 
-            int index = 0;
-            for (int i = 0; i < hashDim; i++) /// Rows
-            {
-                for (int j = 0; j < hashDim; j++) /// Cols
+                BezierLUTHash.Clear();
+                BezierLUTIndices.Clear();
+                int index = 0;
+                for (int i = 0; i < hashDim; i++) /// Rows
                 {
-                    int count = auxHash[i, j].Count;
-                    BezierLUTHash.Add(new Vector2Int(index, count));
-                    BezierLUTIndices.AddRange(auxHash[i, j]);
-                    index += count;
+                    for (int j = 0; j < hashDim; j++) /// Cols
+                    {
+                        int count = auxHash[i, j].Count;
+                        BezierLUTHash.Add(new Vector2Int(index, count));
+                        BezierLUTIndices.AddRange(auxHash[i, j]);
+                        index += count;
+                    }
                 }
+                hashSW.Stop();
+                Debug.Assert(index == BezierLUTIndices.Count, "Error on LUT indices!");
             }
-
-            Debug.Assert(index == BezierLUTIndices.Count, "Error on LUT indices!");
-            Debug.Assert(BezierLUTPoints.Count == lutCount, "Error on LUT count! " + BezierLUTPoints.Count + " | " + lutCount);
-
-            //Debug.Log("Bezier curve updated (" + BezierCurvePoints.Count + " | " + BezierLUTPoints.Count + ")");
-
-            OnBezierUpdated?.Invoke();
         }
+
+        Debug.Log("Bézier time: " + bezSW.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)bezSW.ElapsedMilliseconds / measurementIterations).ToString("F6") + " || Points: " + BezierCurvePoints.Count);
+        Debug.Log("LUT time: " + lutSW.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)lutSW.ElapsedMilliseconds / measurementIterations).ToString("F6") + " || Points: " + BezierLUTPoints.Count);
+        Debug.Log("Hash time: " + hashSW.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)hashSW.ElapsedMilliseconds / measurementIterations).ToString("F6") + " || Pivots: " + BezierLUTHash.Count + " || Hash Table: " + BezierLUTIndices.Count);
+
+        Debug.Assert(BezierLUTPoints.Count == lutCount, "Error on LUT count! " + BezierLUTPoints.Count + " | " + lutCount);
+
+        //Debug.Log("Bezier curve updated (" + BezierCurvePoints.Count + " | " + BezierLUTPoints.Count + ")");
+
+        OnBezierUpdated?.Invoke();
     }
 
     private void GetPrevAndNext(int index, out Vector3 prevDir, out float prevDistance, out Vector3 nextDir, out float nextDistance)
@@ -800,7 +825,8 @@ public class PathCreator : MonoBehaviour
             string jsonFile = System.IO.File.ReadAllText(path);
             JsonSerializerSettings settings = new JsonSerializerSettings { TypeNameHandling = TypeNameHandling.All, Formatting = Formatting.Indented };
             ClearAll();
-            PointsList.AddRange(JsonConvert.DeserializeObject<List<Vector3>>(jsonFile, settings));
+            JsonConvert.DeserializeObject<List<Vector3>>(jsonFile, settings).ForEach(p => AddPoint(p));
+            //PointsList.AddRange(JsonConvert.DeserializeObject<List<Vector3>>(jsonFile, settings));
             OnPointsListChanged?.Invoke();
             Debug.Log("Path loaded from " + path + " | points count: " + PointsList.Count);
         }

@@ -38,7 +38,7 @@ float noise (float2 st)
     float c = random(i + float2(0.0, 1.0));
     float d = random(i + float2(1.0, 1.0));
 
-    float2 u = f * f * (3.0 - 2.0 * f);
+	float2 u = Smootherstep01(f);// f* f* (3.0 - 2.0 * f);
 
     return lerp(a, b, u.x) +
             (c - a) * u.y * (1.0 - u.x) +

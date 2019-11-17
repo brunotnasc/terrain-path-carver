@@ -5,7 +5,7 @@ using UnityEngine;
 public class PathBaker : MonoBehaviour
 {
     public Vector4 carvingTransition;
-    public int measurementIterations = 1000;
+    public int measurementIterations = 1;
 
     public ProceduralTerrain Terrain { get; private set; }
 
@@ -124,7 +124,7 @@ public class PathBaker : MonoBehaviour
 
         sw.Stop();
 
-        Debug.Log("Bake time: " + sw.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)sw.ElapsedMilliseconds / measurementIterations).ToString("F6"));
+        //Debug.Log("Bake time: " + sw.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)sw.ElapsedMilliseconds / measurementIterations).ToString("F6"));
 
         OnTextureUpdated?.Invoke();
     }

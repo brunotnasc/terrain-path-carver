@@ -65,9 +65,6 @@ public class HeightmapGenerator : MonoBehaviour
         HeightmapTexture.wrapMode = TextureWrapMode.Clamp;
         HeightmapTexture.Create();
 
-        fBmGenerator.SetTexture(fillTextureKernel, "_TargetTex", HeightmapTexture);
-        fBmGenerator.SetInt("_TexResolution", textureResolution);
-
         //imageFilters.SetTexture(unsharpMaskingKernel, "_TargetTex", HeightmapTexture);
         //imageFilters.SetTexture(sharpenKernel, "_TargetTex", HeightmapTexture);
         //imageFilters.SetTexture(contrastKernel, "_TargetTex", HeightmapTexture);
@@ -93,7 +90,8 @@ public class HeightmapGenerator : MonoBehaviour
     public void UpdateHeightmapTexture()
     {
         SetNoiseParameters(fBmGenerator, terrainNoise);
-
+        fBmGenerator.SetTexture(fillTextureKernel, "_TargetTex", HeightmapTexture);
+        fBmGenerator.SetInt("_TexResolution", textureResolution);
         int gsz = Mathf.CeilToInt(textureResolution / 8f);
         fBmGenerator.Dispatch(fillTextureKernel, gsz, gsz, 1);
 

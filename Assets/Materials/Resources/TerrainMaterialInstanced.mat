@@ -245,7 +245,7 @@ Material:
     - _WireframeThickness: 0.34
     - _ZWrite: 1
     m_Colors:
-    - _CarvingTransition: {r: 2.8, g: 10, b: 1, a: 1}
+    - _CarvingTransition: {r: 3.8, g: 12.4, b: 3.65, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _ContourColor1000m: {r: 1, g: 0, b: 0.019486427, a: 1}
     - _ContourColor100m: {r: 0, g: 0, b: 0, a: 1}

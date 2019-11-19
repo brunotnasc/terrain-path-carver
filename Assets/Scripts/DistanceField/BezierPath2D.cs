@@ -7,101 +7,16 @@ using Newtonsoft.Json;
 //[RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
 public class BezierPath2D : MonoBehaviour
 {
-    public class Polyline2D
-    {
-        private GameObject parent;
-        private GameObject vObjectPrefab;
-        private Material vMaterial;
-        private Material lineMaterial;
-        private Mesh lineMesh;
-        private Color color;
-
-        public List<Vector2> vertices = new List<Vector2>();
-        public List<GameObject> vObjects = new List<GameObject>();
-
-        public Polyline2D(GameObject prefab, Color color)
-        {
-            parent = new GameObject("Polyline");
-            vObjectPrefab = prefab;
-            vMaterial = new Material(vObjectPrefab.GetComponent<MeshRenderer>().sharedMaterial);
-            vMaterial.color = color;
-            this.color = color;
-            CreateLineMaterial(out lineMaterial, color, false);
-        }
-
-        public void Add(float x, float y)
-        {
-            vertices.Add(new Vector2(x, y));
-            GameObject vertex = Instantiate(vObjectPrefab, new Vector3(x, y, 0f), Quaternion.identity, parent.transform);
-            vertex.name = "Vertex_" + vertices.Count.ToString();
-            vertex.GetComponent<MeshRenderer>().material = vMaterial;
-            vObjects.Add(vertex);
-        }
-
-        public void UpdateMesh()
-        {
-            Vector3[] vert = new Vector3[vertices.Count];
-            int[] ind = new int[(vertices.Count - 1) * 2];
-
-            for (int i = 0; i < vertices.Count; i++)
-            {
-                vert[i] = vertices[i];
-
-                if (i < (vertices.Count - 1))
-                {
-                    ind[i * 2] = i;
-                    ind[i * 2 + 1] = i + 1;
-                }
-            }
-
-            lineMesh = new Mesh();
-            lineMesh.SetVertices(vert.ToList());
-            lineMesh.SetIndices(ind, MeshTopology.Lines, 0);
-            lineMesh.UploadMeshData(true);
-        }
-
-        private void CreateLineMaterial(out Material mat, Color color, bool lineDepthTest)
-        {
-            mat = new Material(Shader.Find("Hidden/Internal-Colored"));
-            mat.color = color;
-            mat.hideFlags = HideFlags.HideAndDontSave;
-            //mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-            //mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            //mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
-            //mat.SetInt("_ZWrite", 0);
-            mat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Disabled);
-            //lineDepthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
-        }
-
-        public void Clear()
-        {
-            vertices.Clear();
-            foreach (GameObject go in vObjects)
-            {
-                Destroy(go);
-            }
-            vObjects.Clear();
-        }
-
-        public void Render()
-        {
-            if (lineMesh == null) return;
-
-            lineMaterial.SetPass(0);
-            lineMaterial.color = color;
-            Graphics.DrawMeshNow(lineMesh, parent.transform.localToWorldMatrix);
-            //Graphics.DrawMesh(lineMesh, parent.transform.localToWorldMatrix, lineMaterial, LayerMask.NameToLayer("Default"));
-        }
-    }
-
     public GameObject prefab;
+
+    public UnityEngine.UI.RawImage img;
 
     [Header("Keys")]
     public KeyCode addPointToEndKey = KeyCode.LeftControl;
     public KeyCode removeLastPointKey = KeyCode.LeftAlt;
     public KeyCode modifierKey = KeyCode.LeftShift; /// addToMiddle / removeClosest
     [Space]
-    public KeyCode clearAllKey = KeyCode.F5;
+    public KeyCode clearAllKey = KeyCode.Escape;
     [Space]
     public KeyCode polyLineToggleKey = KeyCode.P;
     public KeyCode boundsToggleKey = KeyCode.B;
@@ -112,10 +27,28 @@ public class BezierPath2D : MonoBehaviour
     private bool removeLast;
     private bool removeClosest;
 
+    public bool renderPolylines;
+    public bool renderBezierCurves;
+    [Range(0, 1)]
+    public float smoothness;
+
     private List<Polyline2D> polylines = new List<Polyline2D>();
+    private List<Bezier2D> splines = new List<Bezier2D>();
     //private List<Vector2> vertices = new List<Vector2>();
 
     private bool createPolylineEvent;
+
+    private RenderTexture distanceFieldTexture;
+    private ComputeBuffer splineBuffer;
+    private ComputeBuffer ctrlPtsBuffer;
+    private ComputeShader distanceShader;
+    private int distanceKernel;
+
+    private void Start()
+    {
+        distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
+        distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
+    }
 
     void Update()
     {
@@ -149,31 +82,50 @@ public class BezierPath2D : MonoBehaviour
             polylines.Last().UpdateMesh();
         }
 
-        //if (Input.GetKeyUp(clearAllKey))
-        //{
-        //    ClearAll();
-        //}
+        if (Input.GetKeyUp(clearAllKey))
+        {
+            ClearAll();
+        }
 
         /// Toggles
-        //if (Input.GetKeyUp(polyLineToggleKey))
-        //{
-        //    showPolygonLine = !showPolygonLine;
-        //}
+        if (Input.GetKeyUp(polyLineToggleKey))
+        {
+            UpdateDistanceField();
+            //showPolygonLine = !showPolygonLine;
+        }
 
-        //if (Input.GetKeyUp(boundsToggleKey))
-        //{
-        //    showBoundingBox = !showBoundingBox;
-        //}
+        if (Input.GetKeyUp(boundsToggleKey))
+        {
+            foreach (Polyline2D p in polylines)
+            {
+                splines.Add(new Bezier2D(p, smoothness));
+            }
+            //showBoundingBox = !showBoundingBox;
+        }
     }
 
-    private void UpdateKeyboardInput()
+    private void OnValidate()
     {
-        modifier = Input.GetKey(modifierKey);
-        addToEnd = Input.GetKey(addPointToEndKey);
-        addToMiddle = addToEnd && modifier;
-        removeLast = !addToEnd && Input.GetKey(removeLastPointKey);
-        removeClosest = removeLast && modifier;
+        if (Application.isPlaying)
+        {
+            //smoothness = Mathf.Clamp01(smoothness);
+
+            foreach (Bezier2D c in splines)
+            {
+                c.UpdateHandles(smoothness);
+                c.UpdateMesh();
+            }
+        }
     }
+
+    //private void UpdateKeyboardInput()
+    //{
+    //    modifier = Input.GetKey(modifierKey);
+    //    addToEnd = Input.GetKey(addPointToEndKey);
+    //    addToMiddle = addToEnd && modifier;
+    //    removeLast = !addToEnd && Input.GetKey(removeLastPointKey);
+    //    removeClosest = removeLast && modifier;
+    //}
 
     private void AddVertex()
     {
@@ -218,14 +170,95 @@ public class BezierPath2D : MonoBehaviour
             p.Clear();
         }
 
+        foreach (Bezier2D c in splines)
+        {
+            c.Clear();
+        }
+
         polylines.Clear();
+        splines.Clear();
+    }
+
+    private struct Spline
+    {
+        public Color col;
+        public Vector2 pivot;
+    }
+
+    public void UpdateDistanceField()
+    {
+        List<Vector2> ctrlPts = new List<Vector2>();
+        List<Spline> splineData = new List<Spline>();
+
+        foreach (Bezier2D c in this.splines)
+        {
+            splineData.Add(new Spline { col = c.Color, pivot = new Vector2(ctrlPts.Count, (c.anchors.Count - 1) * 3 + 1) });
+
+            for (int i = 0; i < (c.anchors.Count - 1); i++)
+            {
+                ctrlPts.Add(c.anchors[i]);
+                ctrlPts.Add(c.handles[i * 2]);
+                ctrlPts.Add(c.handles[i * 2 + 1]);
+            }
+
+            ctrlPts.Add(c.anchors.Last());
+        }
+
+        if (splineBuffer == null || splineBuffer.count != this.splines.Count)
+        {
+            splineBuffer?.Release();
+            splineBuffer = new ComputeBuffer(this.splines.Count, 6 * sizeof(float));
+            distanceShader.SetBuffer(distanceKernel, "_SplineBuffer", splineBuffer);
+        }
+
+        if (ctrlPtsBuffer == null || ctrlPtsBuffer.count != ctrlPts.Count)
+        {
+            ctrlPtsBuffer?.Release();
+            ctrlPtsBuffer = new ComputeBuffer(ctrlPts.Count, 2 * sizeof(float));
+            distanceShader.SetBuffer(distanceKernel, "_CtrlPtsBuffer", ctrlPtsBuffer);
+        }
+
+        if (distanceFieldTexture == null || Screen.width != distanceFieldTexture.width || Screen.height != distanceFieldTexture.height)
+        {
+            distanceFieldTexture?.Release();
+            distanceFieldTexture = new RenderTexture(Screen.width, Screen.height, 1, RenderTextureFormat.ARGBFloat, 0);
+            distanceFieldTexture.wrapMode = TextureWrapMode.Clamp;
+            distanceFieldTexture.enableRandomWrite = true;
+            distanceFieldTexture.filterMode = FilterMode.Point;
+            distanceFieldTexture.Create();
+            distanceShader.SetTexture(distanceKernel, "_DistanceTexture", distanceFieldTexture);
+            distanceShader.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
+            img.texture = distanceFieldTexture;
+
+            distanceShader.SetInt("_SplineCount", splines.Count);
+        }
+
+        splineBuffer.SetData(splineData);
+        ctrlPtsBuffer.SetData(ctrlPts);
+
+        int gx = Mathf.CeilToInt((float)Screen.width / 8);
+        int gy = Mathf.CeilToInt((float)Screen.height / 8);
+
+        distanceShader.Dispatch(distanceKernel, gx, gy, splines.Count);
+
     }
 
     private void OnRenderObject()
     {
-        foreach (Polyline2D p in polylines)
+        if (renderPolylines)
         {
-            p.Render();
+            foreach (Polyline2D p in polylines)
+            {
+                p.Render();
+            }
+        }
+
+        if (renderBezierCurves)
+        {
+            foreach (Bezier2D c in splines)
+            {
+                c.Render();
+            }
         }
     }
 }

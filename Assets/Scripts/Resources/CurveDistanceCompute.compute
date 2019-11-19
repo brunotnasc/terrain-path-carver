@@ -1,0 +1,24 @@
+﻿// Each #kernel tells which function to compile; you can have many kernels
+#pragma kernel PaintCurveDistance
+
+struct Spline
+{
+    float4 color;
+    int index;
+    int size;
+};
+
+StructuredBuffer<Spline> _SplineBuffer;
+StructuredBuffer<float2> _CtrlPtsBuffer;
+RWTexture2D<float4> _DistanceTexture;
+int _SplineCount;
+int2 _Resolution;
+
+[numthreads(8,8,1)]
+void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
+{
+    if(id.x >= _Resolution.x || id.y >= _Resolution.y || id.z >= _SplineCount) return;
+
+    _DistanceTexture[id.xy] = float4(id.x & id.y, (id.x & 15)/15.0, (id.y & 15)/15.0, 1.0);
+    //_DistanceTexture[id.xy] = float4(1, 0,0,1);
+}

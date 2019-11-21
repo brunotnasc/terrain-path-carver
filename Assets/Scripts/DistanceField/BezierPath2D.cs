@@ -41,7 +41,9 @@ public class BezierPath2D : MonoBehaviour
     [Range(0, 4)]
     public float curveSmoothDist;
     [Range(0.01f, 2f)]
-    public float curveBlendFactor;
+    public float curvePolyBlendFactor;
+    [Range(0, 256)]
+    public float curveExpBlendFactor;
 
     [Space]
     [Range(0, 2)]
@@ -273,7 +275,8 @@ public class BezierPath2D : MonoBehaviour
         distanceShader.SetInt("_SplineCount", splines.Count);
         distanceShader.SetFloat("_Width", curveWidth);
         distanceShader.SetFloat("_Smoothing", curveSmoothDist);
-        distanceShader.SetFloat("_BlendFactor", curveBlendFactor);
+        distanceShader.SetFloat("_PolyBlendFactor", curvePolyBlendFactor);
+        distanceShader.SetFloat("_ExpBlendFactor", curveExpBlendFactor);
         distanceShader.SetFloat("_Cutoff", cutoff);
         distanceShader.SetInt("_Iterations", iterations);
 

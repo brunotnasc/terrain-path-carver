@@ -437,10 +437,11 @@ MonoBehaviour:
   nColors: 3
   renderPolylines: 1
   renderBezierCurves: 1
-  bezierSmoothness: 0.628
+  bezierSmoothness: 0.6667
   curveWidth: 0.035
   curveSmoothDist: 1
-  curveBlendFactor: 0.127
+  curvePolyBlendFactor: 0.1
+  curveExpBlendFactor: 32
   cutoff: 1
   iterations: 20
   useBlending: 1

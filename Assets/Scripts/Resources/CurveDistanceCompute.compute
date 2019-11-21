@@ -1,24 +1,142 @@
 ﻿// Each #kernel tells which function to compile; you can have many kernels
 #pragma kernel PaintCurveDistance
 
+#include "UnityCG.cginc"
+
+#define MAX_FLOAT 3.4e38 /// NEAR max float value
+
 struct Spline
 {
+    float index;
+    float size;
     float4 color;
-    int index;
-    int size;
 };
 
 StructuredBuffer<Spline> _SplineBuffer;
 StructuredBuffer<float2> _CtrlPtsBuffer;
 RWTexture2D<float4> _DistanceTexture;
 int _SplineCount;
-int2 _Resolution;
+float2 _Resolution;
+//float2 _Size;
+float _Width;
+float _Smoothing;
+
+float _Cutoff;
+int _Iterations;
+
+float2 EvalCubicBezier(float2 p0, float2 p1, float2 p2, float2 p3, float t)
+{
+    float c = (1 - t);
+    float2 p =
+    c * c * c * p0 + /// (1 - t)^3
+    3 * t * c * c * p1 + /// 3t * (1 - t)^2
+    3 * t * t * c * p2 + /// 3t^2 * (1 - t)
+    t * t * t * p3;  /// t^3
+
+    return p;
+}
+
+float DistancePointToLineSegment(float2 a, float2 b, float2 p, out float t)
+{
+    float2 pa = p - a;
+    float2 ba = b - a;
+    t = saturate( dot(pa, ba) / dot(ba, ba) );
+    return length( pa - ba * t );
+}
+
+float Smootherstep(float a, float b, float x)
+{
+    x = saturate((x - a) / (b - a));
+    return x * x * x * (x * (x * 6 - 15) + 10);
+}
+
+#define ITERATIONS 20
 
 [numthreads(8,8,1)]
 void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
 {
     if(id.x >= _Resolution.x || id.y >= _Resolution.y || id.z >= _SplineCount) return;
 
-    _DistanceTexture[id.xy] = float4(id.x & id.y, (id.x & 15)/15.0, (id.y & 15)/15.0, 1.0);
-    //_DistanceTexture[id.xy] = float4(1, 0,0,1);
+    float2 size = float2(17.78, 10);
+
+    float2 pos = (float2(id.xy) / _Resolution) * size - (size * 0.5);
+
+    //_DistanceTexture[id.xy] = float4(id.x & id.y, (id.x & 15)/15.0, (id.y & 15)/15.0, 1.0);    
+
+    float minDistance = MAX_FLOAT;
+    float4 col = float4(0,0,0, 0);
+
+    float acc = 0;
+
+    for(int i = 0; i < _SplineCount; i++) /// foreach spline
+    {
+        Spline s = _SplineBuffer[i];
+        float minSplineDistance = MAX_FLOAT;
+
+        float4 splineCol = float4(0,0,0, 0);
+        float track = 0;
+        float cAcc = 0;
+        float count = 0;
+
+        for(int j = s.index; j < (s.index + s.size - 3); j += 3)  /// foreach Bézier curve
+        {
+            float2 p0 = _CtrlPtsBuffer[j];
+            float2 p1 = _CtrlPtsBuffer[j+1];
+            float2 p2 = _CtrlPtsBuffer[j+2];
+            float2 p3 = _CtrlPtsBuffer[j+3];
+
+            float minCurveDistance = MAX_FLOAT;
+
+            for(int k = 0; k < _Iterations; k++)  /// foreach line segment
+            {
+                float ta = float(k) / float(_Iterations);
+                float tb = float(k + 1) / float(_Iterations);
+
+                float2 pa = EvalCubicBezier(p0, p1, p2, p3, ta);
+                float2 pb = EvalCubicBezier(p0, p1, p2, p3, tb);
+
+                float t;
+                float d = DistancePointToLineSegment(pa, pb, pos, t);
+
+                minCurveDistance = min(d, minCurveDistance);
+            }
+
+            minSplineDistance = min(minCurveDistance, minSplineDistance);
+
+            float v1 = Smootherstep(_Width * 0.5 + _Smoothing + 0.00001, _Width * 0.5, minCurveDistance);
+
+            // track += !(v1 < 1) * 1;
+            // splineCol += v1 * s.color * (v1 < 1 && v1 > 0);
+            cAcc += v1;// * (v1 < 1 && v1 > 0);
+            count += ceil(v1);
+        }
+        
+        minDistance = min(minSplineDistance, minDistance);
+        
+        float v = Smootherstep(_Width * 0.5 + _Smoothing + 0.00001, _Width * 0.5, minSplineDistance);
+        //col += v * s.color;
+
+        float tt = 1 - saturate((minSplineDistance - (_Width * 0.5)) / ((_Width * 0.5 + _Smoothing + 0.00001)  - (_Width * 0.5)));
+
+        float inf = max(v, cAcc);// / max(1, count));
+
+        col += s.color * inf;
+
+
+        acc +=  inf;
+        //acc += max(1, cAcc);
+        //acc += track;// + cAcc;
+        //acc = min(acc, cAcc);
+    }
+
+    //col.rgb /= _SplineCount;
+    col.rgb /= max(1, acc);
+    col = saturate(col);
+    //col.rgb *= (col.rgb < _Cutoff);
+    col.rgb *= ((col.r + col.g + col.b) < _Cutoff);
+
+    //float value = smoothstep(_Width * 0.5, _Width * 0.5 + _Smoothing + 0.00001, minDistance);
+
+    //_DistanceTexture[id.xy] = float4(value, value, value, 1);
+    _DistanceTexture[id.xy] = col;
 }

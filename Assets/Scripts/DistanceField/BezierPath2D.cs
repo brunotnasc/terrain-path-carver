@@ -8,7 +8,7 @@ using Newtonsoft.Json;
 public class BezierPath2D : MonoBehaviour
 {
     public GameObject prefab;
-
+    public RectTransform canvas;
     public UnityEngine.UI.RawImage img;
 
     [Header("Keys")]
@@ -27,10 +27,25 @@ public class BezierPath2D : MonoBehaviour
     private bool removeLast;
     private bool removeClosest;
 
+    public int nColors = 3;
+
     public bool renderPolylines;
     public bool renderBezierCurves;
     [Range(0, 1)]
     public float smoothness;
+
+    [Space]
+    [Range(0, 2)]
+    public float width;
+    [Range(0, 4)]
+    public float smoothing;
+
+    [Space]
+    [Range(0, 2)]
+    public float cutoff = 1;
+    [Space]
+    [Range(1, 200)]
+    public int iterations = 20;
 
     private List<Polyline2D> polylines = new List<Polyline2D>();
     private List<Bezier2D> splines = new List<Bezier2D>();
@@ -46,8 +61,8 @@ public class BezierPath2D : MonoBehaviour
 
     private void Start()
     {
-        distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
-        distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
+        //distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
+        //distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
     }
 
     void Update()
@@ -115,6 +130,8 @@ public class BezierPath2D : MonoBehaviour
                 c.UpdateHandles(smoothness);
                 c.UpdateMesh();
             }
+
+            UpdateDistanceField();
         }
     }
 
@@ -134,7 +151,7 @@ public class BezierPath2D : MonoBehaviour
         if (!createPolylineEvent)
         {
             createPolylineEvent = true;
-            current = new Polyline2D(prefab, Color.HSVToRGB((float)(polylines.Count % 6) / 5f, 1f, 1f));
+            current = new Polyline2D(prefab, Color.HSVToRGB((float)(polylines.Count % (nColors + 1)) / nColors, 1f, 1f));
             polylines.Add(current);
         }
         else
@@ -160,6 +177,8 @@ public class BezierPath2D : MonoBehaviour
         //Debug.Log(string.Format("MousePos: {0}, {1} || Screen: {2}, {3} || H-y: {4} || Final: {5}, {6}", mPos.x, mPos.y,
         //    w, h, (h - mPos.y), x, y));
 
+        //Debug.Log(x + " | " + y);
+
         current.Add(x, y);
     }
 
@@ -181,17 +200,21 @@ public class BezierPath2D : MonoBehaviour
 
     private struct Spline
     {
-        public Color col;
         public Vector2 pivot;
+        public Vector4 col;
     }
 
     public void UpdateDistanceField()
     {
+        if (splines == null || splines.Count == 0) return;
+
         List<Vector2> ctrlPts = new List<Vector2>();
         List<Spline> splineData = new List<Spline>();
 
         foreach (Bezier2D c in this.splines)
         {
+            if (c.anchors.Count == 0) continue;
+
             splineData.Add(new Spline { col = c.Color, pivot = new Vector2(ctrlPts.Count, (c.anchors.Count - 1) * 3 + 1) });
 
             for (int i = 0; i < (c.anchors.Count - 1); i++)
@@ -204,18 +227,21 @@ public class BezierPath2D : MonoBehaviour
             ctrlPts.Add(c.anchors.Last());
         }
 
+        distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
+        distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
+
         if (splineBuffer == null || splineBuffer.count != this.splines.Count)
         {
             splineBuffer?.Release();
             splineBuffer = new ComputeBuffer(this.splines.Count, 6 * sizeof(float));
-            distanceShader.SetBuffer(distanceKernel, "_SplineBuffer", splineBuffer);
+            Debug.Log("SplineBuffer updated.");
         }
 
         if (ctrlPtsBuffer == null || ctrlPtsBuffer.count != ctrlPts.Count)
         {
             ctrlPtsBuffer?.Release();
             ctrlPtsBuffer = new ComputeBuffer(ctrlPts.Count, 2 * sizeof(float));
-            distanceShader.SetBuffer(distanceKernel, "_CtrlPtsBuffer", ctrlPtsBuffer);
+            Debug.Log("CtrlPtsBuffer updated.");
         }
 
         if (distanceFieldTexture == null || Screen.width != distanceFieldTexture.width || Screen.height != distanceFieldTexture.height)
@@ -226,21 +252,28 @@ public class BezierPath2D : MonoBehaviour
             distanceFieldTexture.enableRandomWrite = true;
             distanceFieldTexture.filterMode = FilterMode.Point;
             distanceFieldTexture.Create();
-            distanceShader.SetTexture(distanceKernel, "_DistanceTexture", distanceFieldTexture);
-            distanceShader.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
             img.texture = distanceFieldTexture;
 
-            distanceShader.SetInt("_SplineCount", splines.Count);
+            Debug.Log(string.Format("RenderTexture updated. || Width: {0} Height: {1}", distanceFieldTexture.width, distanceFieldTexture.height));
         }
 
         splineBuffer.SetData(splineData);
         ctrlPtsBuffer.SetData(ctrlPts);
 
+        distanceShader.SetBuffer(distanceKernel, "_SplineBuffer", splineBuffer);
+        distanceShader.SetBuffer(distanceKernel, "_CtrlPtsBuffer", ctrlPtsBuffer);
+        distanceShader.SetTexture(distanceKernel, "_DistanceTexture", distanceFieldTexture);
+        distanceShader.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
+        distanceShader.SetInt("_SplineCount", splines.Count);
+        distanceShader.SetFloat("_Width", width);
+        distanceShader.SetFloat("_Smoothing", smoothing);
+        distanceShader.SetFloat("_Cutoff", cutoff);
+        distanceShader.SetInt("_Iterations", iterations);
+
         int gx = Mathf.CeilToInt((float)Screen.width / 8);
         int gy = Mathf.CeilToInt((float)Screen.height / 8);
 
-        distanceShader.Dispatch(distanceKernel, gx, gy, splines.Count);
-
+        distanceShader.Dispatch(distanceKernel, gx, gy, 1);
     }
 
     private void OnRenderObject()
@@ -260,5 +293,11 @@ public class BezierPath2D : MonoBehaviour
                 c.Render();
             }
         }
+    }
+
+    private void OnApplicationQuit()
+    {
+        splineBuffer?.Release();
+        ctrlPtsBuffer?.Release();
     }
 }

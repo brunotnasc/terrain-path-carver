@@ -1,4 +1,5 @@
 ﻿// Each #kernel tells which function to compile; you can have many kernels
+#pragma kernel PaintCurveDistance USE_BLENDING
 #pragma kernel PaintCurveDistance
 
 #include "UnityCG.cginc"
@@ -20,7 +21,7 @@ float2 _Resolution;
 //float2 _Size;
 float _Width;
 float _Smoothing;
-
+float _BlendFactor;
 float _Cutoff;
 int _Iterations;
 
@@ -51,6 +52,14 @@ float Smootherstep(float a, float b, float x)
 }
 
 #define ITERATIONS 20
+
+// polynomial smooth min (k = 0.1);
+float sminCubic( float a, float b, float k )
+{
+    float h = max( k-abs(a-b), 0.0 )/k;
+    return min( a, b ) - h*h*h*k*(1.0/6.0);
+}
+
 
 [numthreads(8,8,1)]
 void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
@@ -96,12 +105,18 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
                 float2 pb = EvalCubicBezier(p0, p1, p2, p3, tb);
 
                 float t;
-                float d = DistancePointToLineSegment(pa, pb, pos, t);
-
-                minCurveDistance = min(d, minCurveDistance);
+                float id = DistancePointToLineSegment(pa, pb, pos, t);
+                
+                
+                //minCurveDistance = sminCubic(id, minCurveDistance, _BlendFactor);
+                minCurveDistance = min(id, minCurveDistance);
             }
 
-            minSplineDistance = min(minCurveDistance, minSplineDistance);
+            #if defined(USE_BLENDING)
+                minSplineDistance = sminCubic(minCurveDistance, minSplineDistance, _BlendFactor);
+            #else
+                minSplineDistance = min(minCurveDistance, minSplineDistance);
+            #endif
 
             float v1 = Smootherstep(_Width * 0.5 + _Smoothing + 0.00001, _Width * 0.5, minCurveDistance);
 
@@ -111,22 +126,16 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
             count += ceil(v1);
         }
         
-        minDistance = min(minSplineDistance, minDistance);
+        #if defined(USE_BLENDING)
+            minDistance = sminCubic(minSplineDistance, minDistance, _BlendFactor);
+        #else
+            minDistance = min(minSplineDistance, minDistance);
+        #endif
         
         float v = Smootherstep(_Width * 0.5 + _Smoothing + 0.00001, _Width * 0.5, minSplineDistance);
-        //col += v * s.color;
-
-        float tt = 1 - saturate((minSplineDistance - (_Width * 0.5)) / ((_Width * 0.5 + _Smoothing + 0.00001)  - (_Width * 0.5)));
-
-        float inf = max(v, cAcc);// / max(1, count));
-
+        float inf = v;
         col += s.color * inf;
-
-
         acc +=  inf;
-        //acc += max(1, cAcc);
-        //acc += track;// + cAcc;
-        //acc = min(acc, cAcc);
     }
 
     //col.rgb /= _SplineCount;
@@ -135,8 +144,19 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
     //col.rgb *= (col.rgb < _Cutoff);
     col.rgb *= ((col.r + col.g + col.b) < _Cutoff);
 
+
+    float d = minDistance;//acc;// - _Cutoff;
+
+    float3 coll = float3(1.0, 1.0, 1.0) - sign(d)*float3(0.1,0.4,0.7);
+	coll *= 1.0 - exp(-4.0*abs(d));
+	coll *= 0.8 + 0.2*cos(140.0*d);
+	coll = lerp( coll, float3(1.0, 1.0, 1.0), 1.0-smoothstep(0.0,0.015,abs(d)) );
+
+
+
     //float value = smoothstep(_Width * 0.5, _Width * 0.5 + _Smoothing + 0.00001, minDistance);
 
     //_DistanceTexture[id.xy] = float4(value, value, value, 1);
-    _DistanceTexture[id.xy] = col;
+    //_DistanceTexture[id.xy] = col;
+    _DistanceTexture[id.xy] = float4(coll * col,1.0);
 }

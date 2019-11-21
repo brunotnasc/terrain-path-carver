@@ -437,9 +437,13 @@ MonoBehaviour:
   nColors: 3
   renderPolylines: 1
   renderBezierCurves: 1
-  smoothness: 0.509
-  width: 0.373
-  smoothing: 1.4
+  bezierSmoothness: 0.628
+  curveWidth: 0.035
+  curveSmoothDist: 1
+  curveBlendFactor: 0.127
+  cutoff: 1
+  iterations: 20
+  useBlending: 1
 --- !u!20 &1347376113
 Camera:
   m_ObjectHideFlags: 0

@@ -32,13 +32,16 @@ public class BezierPath2D : MonoBehaviour
     public bool renderPolylines;
     public bool renderBezierCurves;
     [Range(0, 1)]
-    public float smoothness;
+    public float bezierSmoothness;
+
 
     [Space]
     [Range(0, 2)]
-    public float width;
+    public float curveWidth;
     [Range(0, 4)]
-    public float smoothing;
+    public float curveSmoothDist;
+    [Range(0.01f, 2f)]
+    public float curveBlendFactor;
 
     [Space]
     [Range(0, 2)]
@@ -46,6 +49,9 @@ public class BezierPath2D : MonoBehaviour
     [Space]
     [Range(1, 200)]
     public int iterations = 20;
+
+    [Space]
+    public bool useBlending = true;
 
     private List<Polyline2D> polylines = new List<Polyline2D>();
     private List<Bezier2D> splines = new List<Bezier2D>();
@@ -113,7 +119,7 @@ public class BezierPath2D : MonoBehaviour
         {
             foreach (Polyline2D p in polylines)
             {
-                splines.Add(new Bezier2D(p, smoothness));
+                splines.Add(new Bezier2D(p, bezierSmoothness));
             }
             //showBoundingBox = !showBoundingBox;
         }
@@ -127,7 +133,7 @@ public class BezierPath2D : MonoBehaviour
 
             foreach (Bezier2D c in splines)
             {
-                c.UpdateHandles(smoothness);
+                c.UpdateHandles(bezierSmoothness);
                 c.UpdateMesh();
             }
 
@@ -228,7 +234,7 @@ public class BezierPath2D : MonoBehaviour
         }
 
         distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
-        distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
+        distanceKernel = useBlending ? 0 : 1;// distanceShader.FindKernel("PaintCurveDistance");
 
         if (splineBuffer == null || splineBuffer.count != this.splines.Count)
         {
@@ -265,8 +271,9 @@ public class BezierPath2D : MonoBehaviour
         distanceShader.SetTexture(distanceKernel, "_DistanceTexture", distanceFieldTexture);
         distanceShader.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
         distanceShader.SetInt("_SplineCount", splines.Count);
-        distanceShader.SetFloat("_Width", width);
-        distanceShader.SetFloat("_Smoothing", smoothing);
+        distanceShader.SetFloat("_Width", curveWidth);
+        distanceShader.SetFloat("_Smoothing", curveSmoothDist);
+        distanceShader.SetFloat("_BlendFactor", curveBlendFactor);
         distanceShader.SetFloat("_Cutoff", cutoff);
         distanceShader.SetInt("_Iterations", iterations);
 

@@ -31,7 +31,7 @@ public class BezierPath2D : MonoBehaviour
 
     public bool renderPolylines;
     public bool renderBezierCurves;
-    [Range(0, 1)]
+    [Range(0, 3)]
     public float bezierSmoothness;
 
 
@@ -56,7 +56,7 @@ public class BezierPath2D : MonoBehaviour
     public bool useBlending = true;
 
     private List<Polyline2D> polylines = new List<Polyline2D>();
-    private List<Bezier2D> splines = new List<Bezier2D>();
+    public List<Bezier2D> splines = new List<Bezier2D>();
     //private List<Vector2> vertices = new List<Vector2>();
 
     private bool createPolylineEvent;
@@ -69,6 +69,7 @@ public class BezierPath2D : MonoBehaviour
 
     private void Start()
     {
+        img.color = Color.white;
         //distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
         //distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
     }
@@ -272,6 +273,7 @@ public class BezierPath2D : MonoBehaviour
         distanceShader.SetBuffer(distanceKernel, "_CtrlPtsBuffer", ctrlPtsBuffer);
         distanceShader.SetTexture(distanceKernel, "_DistanceTexture", distanceFieldTexture);
         distanceShader.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
+        distanceShader.SetVector("_CanvasSize", new Vector2(Camera.main.orthographicSize * 2f * Camera.main.aspect, Camera.main.orthographicSize * 2f));
         distanceShader.SetInt("_SplineCount", splines.Count);
         distanceShader.SetFloat("_Width", curveWidth);
         distanceShader.SetFloat("_Smoothing", curveSmoothDist);
@@ -309,5 +311,22 @@ public class BezierPath2D : MonoBehaviour
     {
         splineBuffer?.Release();
         ctrlPtsBuffer?.Release();
+    }
+
+    private void OnApplicationFocus(bool focus)
+    {
+        if (focus) UpdateDistanceField();
+    }
+
+    private void OnGUI()
+    {
+        if(GUILayout.Button("UpdateBezierMesh"))
+        {
+            foreach(Bezier2D b in splines)
+            {
+                b.UpdateMesh();
+            }
+            UpdateDistanceField();
+        }
     }
 }

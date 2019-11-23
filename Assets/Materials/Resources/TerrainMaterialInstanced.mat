@@ -245,7 +245,7 @@ Material:
     - _WireframeThickness: 0.34
     - _ZWrite: 1
     m_Colors:
-    - _CarvingTransition: {r: 3.8, g: 12.4, b: 3.65, a: 1}
+    - _CarvingTransition: {r: 1.5, g: 12.56, b: 3.65, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _ContourColor1000m: {r: 1, g: 0, b: 0.019486427, a: 1}
     - _ContourColor100m: {r: 0, g: 0, b: 0, a: 1}
@@ -256,9 +256,9 @@ Material:
     - _GroundTint: {r: 1, g: 1, b: 1, a: 1}
     - _GroundTransition: {r: 0, g: 1, b: 1, a: 1}
     - _HighlandTint: {r: 1, g: 1, b: 1, a: 1}
-    - _HighlandTransition: {r: 0, g: 0.001, b: 1, a: 3.94}
+    - _HighlandTransition: {r: 0.16, g: 0.15, b: 1, a: 3.94}
     - _RoadTint: {r: 1, g: 1, b: 1, a: 1}
-    - _RoadTransition: {r: 2, g: 0.5, b: 1, a: 1}
+    - _RoadTransition: {r: 2, g: 0.05, b: 1, a: 1}
     - _SlopeTint: {r: 1, g: 1, b: 1, a: 1}
     - _SlopeTransition: {r: 0, g: 0.4, b: 1, a: 1.57}
     - _TerrainSize: {r: 2048, g: 400, b: 2048, a: 0}

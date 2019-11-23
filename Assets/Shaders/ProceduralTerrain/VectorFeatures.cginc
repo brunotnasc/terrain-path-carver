@@ -177,7 +177,7 @@
             float bezierHeight = (bezierPoint.y / _TerrainSize.y - 0.5) * 2;
             
             float roadContrib = smoothstep(
-                    _CarvingTransition.x + _CarvingTransition.y,// * _RoadTransition.z, 
+                    _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 
                     _CarvingTransition.x, 
                     pow(roadInfo.x, _CarvingTransition.w) );
 

@@ -116,6 +116,7 @@ public class Polyline2D : RenderableLine2D
     }
 }
 
+[System.Serializable]
 public class Bezier2D : RenderableLine2D
 {
     public List<Vector2> anchors = new List<Vector2>();
@@ -128,6 +129,15 @@ public class Bezier2D : RenderableLine2D
         anchors.AddRange(polyline.vertices);
         UpdateHandles(smoothness);
         UpdateMesh();
+
+        //foreach(Vector2 a in anchors)
+        //{
+
+        //}
+        //foreach (Vector2 h in handles)
+        //{
+
+        //}
     }
 
     public void UpdateHandles(float smoothness)

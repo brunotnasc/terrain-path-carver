@@ -18,7 +18,7 @@ StructuredBuffer<float2> _CtrlPtsBuffer;
 RWTexture2D<float4> _DistanceTexture;
 int _SplineCount;
 float2 _Resolution;
-//float2 _Size;
+float2 _CanvasSize;
 float _Width;
 float _Smoothing;
 float _PolyBlendFactor;
@@ -53,6 +53,7 @@ float Smootherstep(float a, float b, float x)
 }
 
 #define ITERATIONS 20
+#define GET_INLFUENCE(dist) Smootherstep(_Width * 0.5 + _Smoothing + 0.00001, _Width * 0.5, dist)
 
 // polynomial smooth min (k = 0.1);
 float sminPolyCubic( float a, float b, float k )
@@ -72,28 +73,20 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
 {
     if(id.x >= (uint)_Resolution.x || id.y >= (uint)_Resolution.y || id.z >= (uint)_SplineCount) return;
 
-    float2 size = float2(17.78, 10);
-
-    float2 pos = (float2(id.xy) / _Resolution) * size - (size * 0.5);
-
-    //_DistanceTexture[id.xy] = float4(id.x & id.y, (id.x & 15)/15.0, (id.y & 15)/15.0, 1.0);    
-
+    float2 pos = (float2(id.xy) / _Resolution) * _CanvasSize - (_CanvasSize * 0.5);
+    float4 infCol = float4(0,0,0,0);
+    float accInf = 0;
     float minDistance = MAX_FLOAT;
-    float4 col = float4(0,0,0, 0);
 
-    float acc = 0;
-
-    for(int i = 0; i < _SplineCount; i++) /// foreach spline
+    /// foreach spline
+    for(int i = 0; i < 1; i++)
     {
         Spline s = _SplineBuffer[i];
+        float splineAccInf = 0;
         float minSplineDistance = MAX_FLOAT;
 
-        float4 splineCol = float4(0,0,0, 0);
-        float track = 0;
-        float cAcc = 0;
-        float count = 0;
-
-        for(int j = s.index; j < (s.index + s.size - 3); j += 3)  /// foreach Bézier curve
+        /// foreach Bézier curve
+        for(int j = s.index; j < (s.index + s.size - 3); j += 3)
         {
             float2 p0 = _CtrlPtsBuffer[j];
             float2 p1 = _CtrlPtsBuffer[j+1];
@@ -102,7 +95,8 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
 
             float minCurveDistance = MAX_FLOAT;
 
-            for(int k = 0; k < _Iterations; k++)  /// foreach line segment
+            /// foreach line segment
+            for(int k = 0; k < _Iterations; k++) 
             {
                 float ta = float(k) / float(_Iterations);
                 float tb = float(k + 1) / float(_Iterations);
@@ -113,64 +107,43 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
                 float t;
                 float id = DistancePointToLineSegment(pa, pb, pos, t);
                 
-                //minCurveDistance = sminCubic(id, minCurveDistance, _BlendFactor);
                 minCurveDistance = min(id, minCurveDistance);
-
-                #if defined(USE_BLENDING)
-                    minDistance = sminPolyCubic(id, minDistance, _PolyBlendFactor);
-                #else
-                    //minDistance = min(minSplineDistance, minDistance);
-                    minDistance = sminExp(id, minDistance, _ExpBlendFactor);
-                #endif
             }
 
             #if defined(USE_BLENDING)
                 minSplineDistance = sminPolyCubic(minCurveDistance, minSplineDistance, _PolyBlendFactor);
             #else
-                //minSplineDistance = min(minCurveDistance, minSplineDistance);
-                minSplineDistance = sminExp(minCurveDistance, minSplineDistance, _ExpBlendFactor);
+                minSplineDistance = min(minCurveDistance, minSplineDistance);
+                //minSplineDistance = sminExp(minCurveDistance, minSplineDistance, _ExpBlendFactor);
             #endif
 
-            float v1 = Smootherstep(_Width * 0.5 + _Smoothing + 0.00001, _Width * 0.5, minCurveDistance);
-
-            // track += !(v1 < 1) * 1;
-            // splineCol += v1 * s.color * (v1 < 1 && v1 > 0);
-            cAcc += v1;// * (v1 < 1 && v1 > 0);
-            count += ceil(v1);
+            //float curveInf = GET_INLFUENCE(minCurveDistance);
+            //splineAccInf += curveInf;
         }
         
-        // #if defined(USE_BLENDING)
-        //     minDistance = sminPolyCubic(minSplineDistance, minDistance, _PolyBlendFactor);
-        // #else
-        //     //minDistance = min(minSplineDistance, minDistance);
-        //     minDistance = sminExp(minSplineDistance, minDistance, _ExpBlendFactor);
-        // #endif
+        #if defined(USE_BLENDING)
+            minDistance = sminPolyCubic(minSplineDistance, minDistance, _PolyBlendFactor);
+            //minDistance = min(minSplineDistance, minDistance);
+        #else
+            minDistance = sminExp(minSplineDistance, minDistance, _ExpBlendFactor);
+        #endif
         
-        float v = Smootherstep(_Width * 0.5 + _Smoothing + 0.00001, _Width * 0.5, minSplineDistance);
-        float inf = v;
-        col += s.color * inf;
-        acc +=  inf;
+        float splineInf = GET_INLFUENCE(minSplineDistance);
+        float finalInf = splineInf;
+        infCol += s.color * finalInf;
+        accInf +=  finalInf;
     }
 
-    //col.rgb /= _SplineCount;
-    col.rgb /= max(1, acc);
-    col = saturate(col);
-    //col.rgb *= (col.rgb < _Cutoff);
-    col.rgb *= ((col.r + col.g + col.b) < _Cutoff);
+    infCol.rgb /= max(1, accInf);
+    infCol = saturate(infCol);
+    //infCol.rgb *= (infCol.rgb < _Cutoff);
+    //infCol.rgb *= ((infCol.r + infCol.g + infCol.b) < _Cutoff);
 
+    float d = minDistance;
+    float3 dfCol = float3(1.0, 1.0, 1.0) - sign(d)*float3(0.1,0.4,0.7);
+    dfCol *= 1.0 - exp(-4.0*abs(d));
+    dfCol *= 0.8 + 0.2*cos(140.0*d);
+    dfCol = lerp( dfCol, float3(1.0, 1.0, 1.0), 1.0-smoothstep(0.0,0.015,abs(d)) );
 
-    float d = minDistance;//acc;// - _Cutoff;
-
-    float3 coll = float3(1.0, 1.0, 1.0) - sign(d)*float3(0.1,0.4,0.7);
-	coll *= 1.0 - exp(-4.0*abs(d));
-	coll *= 0.8 + 0.2*cos(140.0*d);
-	coll = lerp( coll, float3(1.0, 1.0, 1.0), 1.0-smoothstep(0.0,0.015,abs(d)) );
-
-
-
-    //float value = smoothstep(_Width * 0.5, _Width * 0.5 + _Smoothing + 0.00001, minDistance);
-
-    //_DistanceTexture[id.xy] = float4(value, value, value, 1);
-    //_DistanceTexture[id.xy] = col;
-    _DistanceTexture[id.xy] = float4(coll * col,1.0);
+    _DistanceTexture[id.xy] = float4(dfCol * infCol, 1.0);
 }

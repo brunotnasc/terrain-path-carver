@@ -56,7 +56,7 @@ public class BezierPath2D : MonoBehaviour
     public bool useBlending = true;
 
     private List<Polyline2D> polylines = new List<Polyline2D>();
-    public List<Bezier2D> splines = new List<Bezier2D>();
+    public List<CubicBezierSpline2D> splines = new List<CubicBezierSpline2D>();
     //private List<Vector2> vertices = new List<Vector2>();
 
     private bool createPolylineEvent;
@@ -122,7 +122,7 @@ public class BezierPath2D : MonoBehaviour
         {
             foreach (Polyline2D p in polylines)
             {
-                splines.Add(new Bezier2D(p, bezierSmoothness));
+                splines.Add(new CubicBezierSpline2D(p, bezierSmoothness));
             }
             //showBoundingBox = !showBoundingBox;
         }
@@ -134,7 +134,7 @@ public class BezierPath2D : MonoBehaviour
         {
             //smoothness = Mathf.Clamp01(smoothness);
 
-            foreach (Bezier2D c in splines)
+            foreach (CubicBezierSpline2D c in splines)
             {
                 c.UpdateHandles(bezierSmoothness);
                 c.UpdateMesh();
@@ -198,7 +198,7 @@ public class BezierPath2D : MonoBehaviour
             p.Clear();
         }
 
-        foreach (Bezier2D c in splines)
+        foreach (CubicBezierSpline2D c in splines)
         {
             c.Clear();
         }
@@ -220,20 +220,20 @@ public class BezierPath2D : MonoBehaviour
         List<Vector2> ctrlPts = new List<Vector2>();
         List<Spline> splineData = new List<Spline>();
 
-        foreach (Bezier2D c in this.splines)
+        foreach (CubicBezierSpline2D c in this.splines)
         {
-            if (c.anchors.Count == 0) continue;
+            if (c.vertexList.Count == 0) continue;
 
-            splineData.Add(new Spline { col = c.Color, pivot = new Vector2(ctrlPts.Count, (c.anchors.Count - 1) * 3 + 1) });
+            splineData.Add(new Spline { col = c.LineColor, pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * 3 + 1) });
 
-            for (int i = 0; i < (c.anchors.Count - 1); i++)
+            for (int i = 0; i < (c.vertexList.Count - 1); i++)
             {
-                ctrlPts.Add(c.anchors[i]);
-                ctrlPts.Add(c.handles[i * 2]);
-                ctrlPts.Add(c.handles[i * 2 + 1]);
+                ctrlPts.Add(c.vertexList[i]);
+                ctrlPts.Add(c.handleList[i * 2]);
+                ctrlPts.Add(c.handleList[i * 2 + 1]);
             }
 
-            ctrlPts.Add(c.anchors.Last());
+            ctrlPts.Add(c.vertexList.Last());
         }
 
         distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
@@ -300,7 +300,7 @@ public class BezierPath2D : MonoBehaviour
 
         if (renderBezierCurves)
         {
-            foreach (Bezier2D c in splines)
+            foreach (CubicBezierSpline2D c in splines)
             {
                 c.Render();
             }
@@ -322,7 +322,7 @@ public class BezierPath2D : MonoBehaviour
     {
         if(GUILayout.Button("UpdateBezierMesh"))
         {
-            foreach(Bezier2D b in splines)
+            foreach(CubicBezierSpline2D b in splines)
             {
                 b.UpdateMesh();
             }

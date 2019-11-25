@@ -3,26 +3,39 @@ using System.Collections.Generic;
 using UnityEngine;
 using System.Linq;
 
-public abstract class RenderableLine2D
+public class RenderableObject
 {
-    public GameObject Parent { get; private set; }
-    public GameObject VertexPrefab { get; private set; }
-    public Material VertexMaterial { get; private set; }
-    public Color Color { get; private set; }
+    public Color Color { get; set; }
 
-    private Material lineMaterial;
+    private Material material;
     private Mesh mesh;
 
-    protected RenderableLine2D(GameObject vertexPrefab, Color color, string name)
+    public RenderableObject(Color color)
     {
-        Parent = new GameObject(name);
-        VertexPrefab = vertexPrefab;
-        VertexMaterial = new Material(vertexPrefab.GetComponent<MeshRenderer>().sharedMaterial) { color = color };
         Color = color;
-        lineMaterial = GetLineMaterial(color, false);
+        material = CreateMaterial(color, false);
     }
 
-    public static Material GetLineMaterial(Color color, bool lineDepthTest)
+    public void SetMesh(List<Vector3> vertices, int[] indices, MeshTopology topology, int submeshIndex = 0)
+    {
+        mesh = new Mesh();
+        mesh.indexFormat = vertices.Count < (2 >> 16) ? UnityEngine.Rendering.IndexFormat.UInt16 : UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.SetVertices(vertices);
+        mesh.SetIndices(indices, topology, submeshIndex);
+        mesh.RecalculateBounds();
+        mesh.UploadMeshData(true);
+    }
+
+    public void RenderNow()
+    {
+        if (mesh != null)
+        {
+            material.SetPass(0);
+            material.color = Color;
+            Graphics.DrawMeshNow(mesh, Matrix4x4.identity);
+        }
+    }
+    public static Material CreateMaterial(Color color, bool lineDepthTest)
     {
         Material mat = new Material(Shader.Find("Hidden/Internal-Colored"));
         mat.color = color;
@@ -35,169 +48,121 @@ public abstract class RenderableLine2D
         //lineDepthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
         return mat;
     }
-
-    public void Render()
-    {
-        if (mesh == null) return;
-
-        lineMaterial.SetPass(0);
-        lineMaterial.color = Color;
-        Graphics.DrawMeshNow(mesh, Parent.transform.localToWorldMatrix);
-    }
-
-    public abstract void Add(float x, float y);
-
-    public abstract void UpdateMesh();
-
-    protected void SetMesh(List<Vector3> vertices, int[] indices)
-    {
-        mesh = new Mesh();
-        mesh.SetVertices(vertices);
-        mesh.SetIndices(indices, MeshTopology.Lines, 0);
-        mesh.UploadMeshData(true);
-    }
-
-    protected GameObject GetNewVertexObject(Vector2 position, string name)
-    {
-        GameObject vertex = GameObject.Instantiate(VertexPrefab, new Vector3(position.x, position.y, 0f), Quaternion.identity, Parent.transform);
-        vertex.name = name;
-        vertex.GetComponent<MeshRenderer>().material = VertexMaterial;
-        return vertex;
-    }
-
-    public virtual void Clear()
-    {
-        GameObject.Destroy(Parent);
-    }
 }
 
-public class Polyline2D : RenderableLine2D
+public abstract class RenderableLine<T> where T : struct
 {
-    public List<Vector2> vertices = new List<Vector2>();
-    public List<GameObject> vertexObjects = new List<GameObject>();
+    public Color VertexColor { get => vertices.Color; }
+    public Color LineColor { get => line.Color; }
 
-    public Polyline2D(GameObject prefab, Color color) : base(prefab, color, "Polyline") { }
+    public bool RenderLine { get; set; }
+    public bool RenderVertices { get; set; }
 
-    public override void Add(float x, float y)
+    public List<T> vertexList = new List<T>();
+
+    protected RenderableObject line;
+    protected RenderableObject vertices;
+
+    protected RenderableLine(Color lineColor, Color vertexColor)
     {
-        Vector2 position = new Vector2(x, y);
-        vertices.Add(position);
-        vertexObjects.Add(GetNewVertexObject(position, "Vertex_" + vertices.Count.ToString()));
+        RenderLine = true;
+        RenderVertices = true;
+
+        line = new RenderableObject(lineColor);
+        vertices = new RenderableObject(vertexColor);
+    }
+
+    public virtual void Render()
+    {
+        if (RenderVertices) vertices.RenderNow();
+        if (RenderLine) line.RenderNow();
+    }
+
+    public abstract void AddVertex(T vertex);
+
+    public abstract void UpdateMeshes(int vertexMeshResolution);
+
+    public abstract void Clear();
+}
+
+public class Polyline2D : RenderableLine<Vector2>
+{
+    public Polyline2D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
+
+    public override void AddVertex(Vector2 vertex)
+    {
+        vertexList.Add(vertex);
     }
 
     public override void Clear()
     {
-        vertices.Clear();
-        foreach (GameObject go in vertexObjects)
-        {
-            GameObject.Destroy(go);
-        }
-        vertexObjects.Clear();
-        base.Clear();
+        vertexList.Clear();
     }
 
-    public override void UpdateMesh()
+    public override void UpdateMeshes(int vertexMeshResolution)
     {
-        Vector3[] vert = new Vector3[vertices.Count];
-        int[] ind = new int[(vertices.Count - 1) * 2];
+        vertexMeshResolution = Mathf.Max(vertexMeshResolution, 3);
 
-        for (int i = 0; i < vertices.Count; i++)
+        Vector3[] lineV = new Vector3[vertexList.Count];
+        int[] lineI = new int[(vertexList.Count - 1) * 2];
+
+        Vector3[] vertexV = new Vector3[vertexList.Count * (vertexMeshResolution + 1)];
+        int[] vertexI = new int[vertexList.Count * vertexMeshResolution * 3];
+
+        for (int i = 0; i < vertexList.Count; i++)
         {
-            vert[i] = vertices[i];
+            lineV[i] = vertexList[i];
 
-            if (i < (vertices.Count - 1))
+            if (i < (vertexList.Count - 1))
             {
-                ind[i * 2] = i;
-                ind[i * 2 + 1] = i + 1;
+                lineI[i * 2] = i;
+                lineI[i * 2 + 1] = i + 1;
+            }
+
+            int centerVertexIndex = i * (vertexMeshResolution + 1);
+            vertexV[centerVertexIndex] = vertexList[i];
+
+            for (int j = 0; j < vertexMeshResolution; j++)
+            {
+                int vertexIndex = centerVertexIndex + j + 1;
+                vertexV[vertexIndex] = vertexList[i + j + 1];
+
+                int triIndex = (i * vertexMeshResolution + j) * 3;
+                vertexI[triIndex] = centerVertexIndex;
+                vertexI[triIndex + 1] = vertexIndex;
+                vertexI[triIndex + 2] = j < (vertexMeshResolution - 1) ? (vertexIndex + 1) : (centerVertexIndex + 1);
             }
         }
 
-        SetMesh(vert.ToList(), ind);
+        line.SetMesh(lineV.ToList(), lineI, MeshTopology.Lines);
+        vertices.SetMesh(vertexV.ToList(), vertexI, MeshTopology.Triangles);
     }
 }
 
 [System.Serializable]
-public class Bezier2D : RenderableLine2D
+public class CubicBezierSpline2D : RenderableLine<Vector2>
 {
-    public List<Vector2> anchors = new List<Vector2>();
-    public List<Vector2> handles = new List<Vector2>();
+    public Color HandleColor { get; set; }
 
-    private List<GameObject> vertexObjects = new List<GameObject>();
+    private RenderableObject handles;
 
-    public Bezier2D(Polyline2D polyline, float smoothness) : base(polyline.VertexPrefab, polyline.Color, "Bezier Spline")
+    public List<Vector2> handleList = new List<Vector2>();
+
+    public CubicBezierSpline2D(Polyline2D polyline, float smoothness) : base(polyline.LineColor, polyline.VertexColor)
     {
-        anchors.AddRange(polyline.vertices);
+        vertexList = polyline.vertexList;
+        HandleColor = polyline.VertexColor;
+        handles = new RenderableObject(HandleColor);
         UpdateHandles(smoothness);
-        UpdateMesh();
-
-        //foreach(Vector2 a in anchors)
-        //{
-
-        //}
-        //foreach (Vector2 h in handles)
-        //{
-
-        //}
-    }
-
-    public void UpdateHandles(float smoothness)
-    {
-        handles.Clear();
-
-        for (int i = 0; i < (anchors.Count - 1); i++)
-        {
-            Vector2 lineSeg = (anchors[i + 1] - anchors[i]);
-            Vector2 prevDir = i > 0 ? (anchors[i] - anchors[i - 1]) : lineSeg;
-            Vector2 nextDir = i < (anchors.Count - 2) ? (anchors[i + 2] - anchors[i + 1]) : lineSeg;
-
-            float handleDistance = lineSeg.magnitude * smoothness * 0.5f;
-            handles.Add(anchors[i] + (lineSeg + prevDir).normalized * handleDistance);
-            handles.Add(anchors[i + 1] - (lineSeg + nextDir).normalized * handleDistance);
-        }
-    }
-
-    public override void Add(float x, float y)
-    {
-        throw new System.NotImplementedException();
-    }
-
-    public override void UpdateMesh()
-    {
-        List<Vector2> vertices = new List<Vector2>();
-
-        for (int i = 0; i < (anchors.Count - 1); i++)
-        {
-            for (int j = 0; j < 50; j++)
-            {
-                float t = (float)j / 50;
-                vertices.Add(Evaluate(i, t));
-            }
-        }
-        vertices.Add(anchors.Last());
-
-        Vector3[] vert = new Vector3[vertices.Count];
-        int[] ind = new int[(vertices.Count - 1) * 2];
-
-        for (int i = 0; i < vertices.Count; i++)
-        {
-            vert[i] = vertices[i];
-
-            if (i < (vertices.Count - 1))
-            {
-                ind[i * 2] = i;
-                ind[i * 2 + 1] = i + 1;
-            }
-        }
-
-        SetMesh(vert.ToList(), ind);
+        UpdateMeshes(10);
     }
 
     public Vector2 Evaluate(int curveIndex, float t)
     {
-        Vector3 p0 = anchors[curveIndex];
-        Vector3 p1 = handles[curveIndex * 2];
-        Vector3 p2 = handles[curveIndex * 2 + 1];
-        Vector3 p3 = anchors[curveIndex + 1];
+        Vector3 p0 = vertexList[curveIndex];
+        Vector3 p1 = handleList[curveIndex * 2];
+        Vector3 p2 = handleList[curveIndex * 2 + 1];
+        Vector3 p3 = vertexList[curveIndex + 1];
 
         float c = (1f - t);
         return
@@ -206,15 +171,71 @@ public class Bezier2D : RenderableLine2D
             3 * t * t * c * p2 + /// 3t^2 * (1 - t)
             t * t * t * p3;  /// t^3
     }
+
+    public void UpdateHandles(float smoothness)
+    {
+        handleList.Clear();
+
+        for (int i = 0; i < (vertexList.Count - 1); i++)
+        {
+            Vector2 lineSeg = (vertexList[i + 1] - vertexList[i]);
+            Vector2 prevDir = i > 0 ? (vertexList[i] - vertexList[i - 1]) : lineSeg;
+            Vector2 nextDir = i < (vertexList.Count - 2) ? (vertexList[i + 2] - vertexList[i + 1]) : lineSeg;
+
+            float handleDistance = lineSeg.magnitude * smoothness * 0.5f;
+            handleList.Add(vertexList[i] + (lineSeg + prevDir).normalized * handleDistance);
+            handleList.Add(vertexList[i + 1] - (lineSeg + nextDir).normalized * handleDistance);
+        }
+    }
+
+    public override void AddVertex(Vector2 vertex)
+    {
+        throw new System.NotImplementedException();
+    }
+
     public override void Clear()
     {
-        anchors.Clear();
-        handles.Clear();
-        foreach (GameObject go in vertexObjects)
+        vertexList.Clear();
+        handleList.Clear();
+    }
+
+    public override void UpdateMeshes(int vertexMeshResolution)
+    {
+        vertexMeshResolution = Mathf.Max(vertexMeshResolution, 3);
+
+        Vector3[] lineV = new Vector3[vertexList.Count];
+        int[] lineI = new int[(vertexList.Count - 1) * 2];
+
+        Vector3[] vertexV = new Vector3[vertexList.Count * (vertexMeshResolution + 1)];
+        int[] vertexI = new int[vertexList.Count * vertexMeshResolution * 3];
+
+        for (int i = 0; i < vertexList.Count; i++)
         {
-            GameObject.Destroy(go);
+            lineV[i] = vertexList[i];
+
+            if (i < (vertexList.Count - 1))
+            {
+                lineI[i * 2] = i;
+                lineI[i * 2 + 1] = i + 1;
+            }
+
+            int centerVertexIndex = i * (vertexMeshResolution + 1);
+            vertexV[centerVertexIndex] = vertexList[i];
+
+            for (int j = 0; j < vertexMeshResolution; j++)
+            {
+                int vertexIndex = centerVertexIndex + j + 1;
+                vertexV[vertexIndex] = vertexList[i + j + 1];
+
+                int triIndex = (i * vertexMeshResolution + j) * 3;
+                vertexI[triIndex] = centerVertexIndex;
+                vertexI[triIndex + 1] = vertexIndex;
+                vertexI[triIndex + 2] = j < (vertexMeshResolution - 1) ? (vertexIndex + 1) : (centerVertexIndex + 1);
+            }
         }
-        vertexObjects.Clear();
-        base.Clear();
+
+        line.SetMesh(lineV.ToList(), lineI, MeshTopology.Lines);
+        vertices.SetMesh(vertexV.ToList(), vertexI, MeshTopology.Triangles);
+        handles.SetMesh(vertexV.ToList(), vertexI, MeshTopology.Triangles);
     }
 }

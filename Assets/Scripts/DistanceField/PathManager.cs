@@ -5,9 +5,8 @@ using UnityEditor;
 using Newtonsoft.Json;
 
 //[RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
-public class BezierPath2D : MonoBehaviour
+public class PathManager : MonoBehaviour
 {
-    public GameObject prefab;
     public RectTransform canvas;
     public UnityEngine.UI.RawImage img;
 
@@ -18,49 +17,53 @@ public class BezierPath2D : MonoBehaviour
     [Space]
     public KeyCode clearAllKey = KeyCode.Escape;
     [Space]
-    public KeyCode polyLineToggleKey = KeyCode.P;
-    public KeyCode boundsToggleKey = KeyCode.B;
+    public KeyCode updateDistanceField = KeyCode.P;
 
-    private bool modifier;
-    private bool addToEnd;
-    private bool addToMiddle;
-    private bool removeLast;
-    private bool removeClosest;
+    //private bool modifier;
+    //private bool addToEnd;
+    //private bool addToMiddle;
+    //private bool removeLast;
+    //private bool removeClosest;
 
     public int nColors = 3;
 
-    public bool renderPolylines;
-    public bool renderBezierCurves;
-    [Range(0, 3)]
-    public float bezierSmoothness;
-
-
+    [Header("Spline Parameters")]
+    public bool renderSplines;
+    public bool renderCurves;
+    public bool renderLineSegments;
+    public bool renderContolPolygon;
+    public bool renderAnchors;
+    public bool renderHandles;
+    [Range(-5f, 5f)]
+    public float splineSmoothness;
     [Space]
+    [Range(0.01f, 2f)]
+    public float radius = 0.5f;
+    [Range(3, 20)]
+    public int resolution = 3;
+
+    [Header("Distance Field Parameters")]
     [Range(0, 2)]
-    public float curveWidth;
+    public float dfWidth;
     [Range(0, 4)]
-    public float curveSmoothDist;
+    public float dfSmoothingDistance;
     [Range(0.01f, 2f)]
     public float curvePolyBlendFactor;
     [Range(0, 256)]
     public float curveExpBlendFactor;
-
     [Space]
     [Range(0, 2)]
-    public float cutoff = 1;
+    public float cutoffValue = 1;
     [Space]
     [Range(1, 200)]
     public int iterations = 20;
-
     [Space]
     public bool useBlending = true;
 
-    private List<Polyline2D> polylines = new List<Polyline2D>();
+    [Space]
     public List<CubicBezierSpline2D> splines = new List<CubicBezierSpline2D>();
-    //private List<Vector2> vertices = new List<Vector2>();
 
-    private bool createPolylineEvent;
-
+    private CubicBezierSpline2D currentSpline;
     private RenderTexture distanceFieldTexture;
     private ComputeBuffer splineBuffer;
     private ComputeBuffer ctrlPtsBuffer;
@@ -69,7 +72,6 @@ public class BezierPath2D : MonoBehaviour
 
     private void Start()
     {
-        img.color = Color.white;
         //distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
         //distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
     }
@@ -99,11 +101,9 @@ public class BezierPath2D : MonoBehaviour
             //    RemoveLastPoint();
             //}
         }
-
-        if (createPolylineEvent && Input.GetKeyUp(KeyCode.LeftControl))
+        if (Input.GetKeyUp(KeyCode.LeftControl))
         {
-            createPolylineEvent = false;
-            polylines.Last().UpdateMesh();
+            currentSpline = null;
         }
 
         if (Input.GetKeyUp(clearAllKey))
@@ -111,20 +111,9 @@ public class BezierPath2D : MonoBehaviour
             ClearAll();
         }
 
-        /// Toggles
-        if (Input.GetKeyUp(polyLineToggleKey))
+        if (Input.GetKeyUp(updateDistanceField))
         {
             UpdateDistanceField();
-            //showPolygonLine = !showPolygonLine;
-        }
-
-        if (Input.GetKeyUp(boundsToggleKey))
-        {
-            foreach (Polyline2D p in polylines)
-            {
-                splines.Add(new CubicBezierSpline2D(p, bezierSmoothness));
-            }
-            //showBoundingBox = !showBoundingBox;
         }
     }
 
@@ -132,14 +121,11 @@ public class BezierPath2D : MonoBehaviour
     {
         if (Application.isPlaying)
         {
-            //smoothness = Mathf.Clamp01(smoothness);
-
             foreach (CubicBezierSpline2D c in splines)
             {
-                c.UpdateHandles(bezierSmoothness);
-                c.UpdateMesh();
+                c.UpdateHandles(splineSmoothness);
+                c.UpdateMeshes(radius, resolution);
             }
-
             UpdateDistanceField();
         }
     }
@@ -155,59 +141,41 @@ public class BezierPath2D : MonoBehaviour
 
     private void AddVertex()
     {
-        Polyline2D current;
-
-        if (!createPolylineEvent)
+        if (currentSpline == null)
         {
-            createPolylineEvent = true;
-            current = new Polyline2D(prefab, Color.HSVToRGB((float)(polylines.Count % (nColors + 1)) / nColors, 1f, 1f));
-            polylines.Add(current);
-        }
-        else
-        {
-            current = polylines.Last();
+            currentSpline = new CubicBezierSpline2D(
+                Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f),
+                Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 0.75f, 1f),
+                splineSmoothness);
+            splines.Add(currentSpline);
         }
 
         Vector2 mPos = Input.mousePosition;
         int w = Screen.width;
         int h = Screen.height;
 
-        if (mPos.x < 0 || mPos.x > w || mPos.y < 0 || mPos.y > h)
-        {
-            //Debug.Log("Out of screen bounds.");
+        if (mPos.x < 0 || mPos.x > w || mPos.y < 0 || mPos.y > h) /// Out of screen bounds
             return;
-        }
 
         float projSize = 2f * Camera.main.orthographicSize;
         Vector2 canvasSize = new Vector2(projSize * ((float)w / h), projSize);
         float x = (mPos.x / w) * canvasSize.x - canvasSize.x * 0.5f;
         float y = (mPos.y / h) * canvasSize.y - canvasSize.y * 0.5f;
 
-        //Debug.Log(string.Format("MousePos: {0}, {1} || Screen: {2}, {3} || H-y: {4} || Final: {5}, {6}", mPos.x, mPos.y,
-        //    w, h, (h - mPos.y), x, y));
-
-        //Debug.Log(x + " | " + y);
-
-        current.Add(x, y);
+        currentSpline.AddVertex(new Vector2(x, y));
+        currentSpline.UpdateMeshes(radius, resolution);
     }
 
     public void ClearAll()
     {
-        foreach (Polyline2D p in polylines)
-        {
-            p.Clear();
-        }
-
         foreach (CubicBezierSpline2D c in splines)
         {
             c.Clear();
         }
-
-        polylines.Clear();
         splines.Clear();
     }
 
-    private struct Spline
+    private struct SplineData
     {
         public Vector2 pivot;
         public Vector4 col;
@@ -218,13 +186,13 @@ public class BezierPath2D : MonoBehaviour
         if (splines == null || splines.Count == 0) return;
 
         List<Vector2> ctrlPts = new List<Vector2>();
-        List<Spline> splineData = new List<Spline>();
+        List<SplineData> splineData = new List<SplineData>();
 
         foreach (CubicBezierSpline2D c in this.splines)
         {
             if (c.vertexList.Count == 0) continue;
 
-            splineData.Add(new Spline { col = c.LineColor, pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * 3 + 1) });
+            splineData.Add(new SplineData { col = c.LineColor, pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * 3 + 1) });
 
             for (int i = 0; i < (c.vertexList.Count - 1); i++)
             {
@@ -262,6 +230,7 @@ public class BezierPath2D : MonoBehaviour
             distanceFieldTexture.filterMode = FilterMode.Point;
             distanceFieldTexture.Create();
             img.texture = distanceFieldTexture;
+            img.color = Color.white;
 
             Debug.Log(string.Format("RenderTexture updated. || Width: {0} Height: {1}", distanceFieldTexture.width, distanceFieldTexture.height));
         }
@@ -275,11 +244,11 @@ public class BezierPath2D : MonoBehaviour
         distanceShader.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
         distanceShader.SetVector("_CanvasSize", new Vector2(Camera.main.orthographicSize * 2f * Camera.main.aspect, Camera.main.orthographicSize * 2f));
         distanceShader.SetInt("_SplineCount", splines.Count);
-        distanceShader.SetFloat("_Width", curveWidth);
-        distanceShader.SetFloat("_Smoothing", curveSmoothDist);
+        distanceShader.SetFloat("_Width", dfWidth);
+        distanceShader.SetFloat("_Smoothing", dfSmoothingDistance);
         distanceShader.SetFloat("_PolyBlendFactor", curvePolyBlendFactor);
         distanceShader.SetFloat("_ExpBlendFactor", curveExpBlendFactor);
-        distanceShader.SetFloat("_Cutoff", cutoff);
+        distanceShader.SetFloat("_Cutoff", cutoffValue);
         distanceShader.SetInt("_Iterations", iterations);
 
         int gx = Mathf.CeilToInt((float)Screen.width / 8);
@@ -290,18 +259,15 @@ public class BezierPath2D : MonoBehaviour
 
     private void OnRenderObject()
     {
-        if (renderPolylines)
-        {
-            foreach (Polyline2D p in polylines)
-            {
-                p.Render();
-            }
-        }
-
-        if (renderBezierCurves)
+        if (renderSplines)
         {
             foreach (CubicBezierSpline2D c in splines)
             {
+                c.RenderCurve = renderCurves;
+                c.RenderLine = renderLineSegments;
+                c.RenderControlPolygon = renderContolPolygon;
+                c.RenderVertices = renderAnchors;
+                c.RenderHandles = c.RenderHandleLines = renderHandles;
                 c.Render();
             }
         }
@@ -320,13 +286,13 @@ public class BezierPath2D : MonoBehaviour
 
     private void OnGUI()
     {
-        if(GUILayout.Button("UpdateBezierMesh"))
-        {
-            foreach(CubicBezierSpline2D b in splines)
-            {
-                b.UpdateMesh();
-            }
-            UpdateDistanceField();
-        }
+        //if (GUILayout.Button("UpdateBezierMesh"))
+        //{
+        //    foreach (CubicBezierSpline2D b in splines)
+        //    {
+        //        b.UpdateMeshes(radius, resolution);
+        //    }
+        //    UpdateDistanceField();
+        //}
     }
 }

@@ -13,9 +13,10 @@ public class PathManager : MonoBehaviour
     [Header("Keys")]
     public KeyCode addPointToEndKey = KeyCode.LeftControl;
     public KeyCode removeLastPointKey = KeyCode.LeftAlt;
-    public KeyCode modifierKey = KeyCode.LeftShift; /// addToMiddle / removeClosest
     [Space]
     public KeyCode clearAllKey = KeyCode.Escape;
+    [Space]
+    public KeyCode quadraticModifierKey = KeyCode.LeftShift;
     [Space]
     public KeyCode updateDistanceField = KeyCode.P;
 
@@ -61,9 +62,9 @@ public class PathManager : MonoBehaviour
     public bool useBlending = true;
 
     [Space]
-    public List<CubicBezierSpline2D> splines = new List<CubicBezierSpline2D>();
+    public List<GenericBezierSpline2D> splines = new List<GenericBezierSpline2D>();
 
-    private CubicBezierSpline2D currentSpline;
+    private GenericBezierSpline2D currentSpline;
     private RenderTexture distanceFieldTexture;
     private ComputeBuffer splineBuffer;
     private ComputeBuffer ctrlPtsBuffer;
@@ -81,7 +82,7 @@ public class PathManager : MonoBehaviour
         //UpdateKeyboardInput();
 
         /// Add/Remove points
-        if (Input.GetKey(KeyCode.LeftControl) && Input.GetKeyUp(KeyCode.Mouse0))
+        if (Input.GetKey(addPointToEndKey) && Input.GetKeyUp(KeyCode.Mouse0))
         {
             AddVertex();
             //if (addToMiddle)
@@ -101,7 +102,7 @@ public class PathManager : MonoBehaviour
             //    RemoveLastPoint();
             //}
         }
-        if (Input.GetKeyUp(KeyCode.LeftControl))
+        if (Input.GetKeyUp(addPointToEndKey))
         {
             currentSpline = null;
         }
@@ -121,7 +122,7 @@ public class PathManager : MonoBehaviour
     {
         if (Application.isPlaying)
         {
-            foreach (CubicBezierSpline2D c in splines)
+            foreach (GenericBezierSpline2D c in splines)
             {
                 c.UpdateHandles(splineSmoothness);
                 c.UpdateMeshes(radius, resolution);
@@ -143,10 +144,20 @@ public class PathManager : MonoBehaviour
     {
         if (currentSpline == null)
         {
-            currentSpline = new CubicBezierSpline2D(
-                Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f),
-                Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 0.75f, 1f),
-                splineSmoothness);
+            if (Input.GetKey(quadraticModifierKey))
+            {
+                currentSpline = new QuadraticBezierSpline2D(
+                    Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f),
+                    Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 0.75f, 1f),
+                    splineSmoothness);
+            }
+            else
+            {
+                currentSpline = new CubicBezierSpline2D(
+                    Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f),
+                    Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 0.75f, 1f),
+                    splineSmoothness);
+            }
             splines.Add(currentSpline);
         }
 
@@ -168,7 +179,7 @@ public class PathManager : MonoBehaviour
 
     public void ClearAll()
     {
-        foreach (CubicBezierSpline2D c in splines)
+        foreach (GenericBezierSpline2D c in splines)
         {
             c.Clear();
         }
@@ -188,17 +199,17 @@ public class PathManager : MonoBehaviour
         List<Vector2> ctrlPts = new List<Vector2>();
         List<SplineData> splineData = new List<SplineData>();
 
-        foreach (CubicBezierSpline2D c in this.splines)
+        foreach (GenericBezierSpline2D c in this.splines)
         {
             if (c.vertexList.Count == 0) continue;
 
-            splineData.Add(new SplineData { col = c.LineColor, pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * 3 + 1) });
+            splineData.Add(new SplineData { col = c.LineColor, pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * c.Degree + 1) });
 
             for (int i = 0; i < (c.vertexList.Count - 1); i++)
             {
                 ctrlPts.Add(c.vertexList[i]);
-                ctrlPts.Add(c.handleList[i * 2]);
-                ctrlPts.Add(c.handleList[i * 2 + 1]);
+                ctrlPts.Add(c.handleList[i * (c.Degree - 1)]);
+                if (c.Degree == 3) ctrlPts.Add(c.handleList[i * 2 + 1]);
             }
 
             ctrlPts.Add(c.vertexList.Last());
@@ -261,7 +272,7 @@ public class PathManager : MonoBehaviour
     {
         if (renderSplines)
         {
-            foreach (CubicBezierSpline2D c in splines)
+            foreach (GenericBezierSpline2D c in splines)
             {
                 c.RenderCurve = renderCurves;
                 c.RenderLine = renderLineSegments;

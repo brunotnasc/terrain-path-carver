@@ -1,6 +1,8 @@
 ﻿// Each #kernel tells which function to compile; you can have many kernels
-#pragma kernel PaintCurveDistance USE_BLENDING
 #pragma kernel PaintCurveDistance
+//#pragma kernel PaintCurveDistance CUBIC_CURVE
+#pragma kernel PaintCurveDistance USE_BLENDING
+//#pragma kernel PaintCurveDistance CUBIC_CURVE USE_BLENDING
 
 #include "UnityCG.cginc"
 
@@ -11,6 +13,7 @@ struct Spline
     float index;
     float size;
     float4 color;
+    int degree;
 };
 
 StructuredBuffer<Spline> _SplineBuffer;
@@ -34,6 +37,17 @@ float2 EvalCubicBezier(float2 p0, float2 p1, float2 p2, float2 p3, float t)
     3 * t * c * c * p1 + /// 3t * (1 - t)^2
     3 * t * t * c * p2 + /// 3t^2 * (1 - t)
     t * t * t * p3;  /// t^3
+
+    return p;
+}
+
+float2 EvalQuadraticBezier(float2 p0, float2 p1, float2 p2, float t)
+{
+    float c = (1 - t);
+    float2 p =
+    c * c * p0 + /// (1 - t)^2
+    2 * t * c * p1 + /// 2t * (1 - t)
+    t * t * p2;  /// t^2
 
     return p;
 }
@@ -86,12 +100,13 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
         float minSplineDistance = MAX_FLOAT;
 
         /// foreach Bézier curve
-        for(int j = s.index; j < (s.index + s.size - 3); j += 3)
+        for(int j = s.index; j < (s.index + s.size - s.degree); j += s.degree)
         {
             float2 p0 = _CtrlPtsBuffer[j];
             float2 p1 = _CtrlPtsBuffer[j+1];
-            float2 p2 = _CtrlPtsBuffer[j+2];
-            float2 p3 = _CtrlPtsBuffer[j+3];
+            float2 p2 = _CtrlPtsBuffer[j+2];            
+            float2 p3;
+            if(s.degree == 3) p3 = _CtrlPtsBuffer[j+3];
 
             float minCurveDistance = MAX_FLOAT;
 
@@ -101,8 +116,17 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
                 float ta = float(k) / float(_Iterations);
                 float tb = float(k + 1) / float(_Iterations);
 
-                float2 pa = EvalCubicBezier(p0, p1, p2, p3, ta);
-                float2 pb = EvalCubicBezier(p0, p1, p2, p3, tb);
+                float2 pa, pb;
+                if(s.degree == 3)
+                {
+                    pa = EvalCubicBezier(p0, p1, p2, p3, ta);
+                    pb = EvalCubicBezier(p0, p1, p2, p3, tb);
+                }
+                else
+                {
+                    pa = EvalQuadraticBezier(p0, p1, p2, ta);
+                    pb = EvalQuadraticBezier(p0, p1, p2, tb);
+                }
 
                 float t;
                 float id = DistancePointToLineSegment(pa, pb, pos, t);
@@ -139,6 +163,7 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
     //infCol.rgb *= (infCol.rgb < _Cutoff);
     //infCol.rgb *= ((infCol.r + infCol.g + infCol.b) < _Cutoff);
 
+    /// Countour Lines
     float d = minDistance;
     float3 dfCol = float3(1.0, 1.0, 1.0) - sign(d)*float3(0.1,0.4,0.7);
     dfCol *= 1.0 - exp(-4.0*abs(d));

@@ -138,7 +138,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &573234860
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -269,7 +269,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Material: {fileID: 0}
-  m_Color: {r: 0.1254902, g: 0.1254902, b: 0.1254902, a: 1}
+  m_Color: {r: 0.0627451, g: 0.0627451, b: 0.0627451, a: 1}
   m_RaycastTarget: 0
   m_OnCullStateChanged:
     m_PersistentCalls:
@@ -321,18 +321,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   canvas: {fileID: 963903385}
   img: {fileID: 963903386}
-  addPointToEndKey: 306
-  removeLastPointKey: 308
-  modifierKey: 304
+  pushVertexKey: 306
+  popVertexKey: 304
   clearAllKey: 27
-  updateDistanceField: 112
+  quadraticModifierKey: 32
+  updateDistanceField: 100
   nColors: 3
+  continuity: 0
   renderSplines: 1
   renderCurves: 1
   renderLineSegments: 0
   renderContolPolygon: 0
   renderAnchors: 1
   renderHandles: 1
+  renderInflectionPoints: 1
   splineSmoothness: 0.667
   radius: 0.1
   resolution: 20
@@ -343,7 +345,6 @@ MonoBehaviour:
   cutoffValue: 1
   iterations: 20
   useBlending: 1
-  splines: []
 --- !u!20 &1347376113
 Camera:
   m_ObjectHideFlags: 0

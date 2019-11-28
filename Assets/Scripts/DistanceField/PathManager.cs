@@ -11,14 +11,11 @@ public class PathManager : MonoBehaviour
     public UnityEngine.UI.RawImage img;
 
     [Header("Keys")]
-    public KeyCode addPointToEndKey = KeyCode.LeftControl;
-    public KeyCode removeLastPointKey = KeyCode.LeftAlt;
-    [Space]
+    public KeyCode pushVertexKey = KeyCode.LeftControl;
+    public KeyCode popVertexKey = KeyCode.LeftShift;
     public KeyCode clearAllKey = KeyCode.Escape;
-    [Space]
-    public KeyCode quadraticModifierKey = KeyCode.LeftShift;
-    [Space]
-    public KeyCode updateDistanceField = KeyCode.P;
+    public KeyCode quadraticModifierKey = KeyCode.Space;
+    public KeyCode updateDistanceField = KeyCode.D;
 
     //private bool modifier;
     //private bool addToEnd;
@@ -28,6 +25,8 @@ public class PathManager : MonoBehaviour
 
     public int nColors = 3;
 
+    public GenericBezierSpline2D.GeometricContinuity continuity;
+
     [Header("Spline Parameters")]
     public bool renderSplines;
     public bool renderCurves;
@@ -35,6 +34,7 @@ public class PathManager : MonoBehaviour
     public bool renderContolPolygon;
     public bool renderAnchors;
     public bool renderHandles;
+    public bool renderInflectionPoints;
     [Range(-5f, 5f)]
     public float splineSmoothness;
     [Space]
@@ -70,6 +70,7 @@ public class PathManager : MonoBehaviour
     private ComputeBuffer ctrlPtsBuffer;
     private ComputeShader distanceShader;
     private int distanceKernel;
+    private string infoText = string.Empty;
 
     private void Start()
     {
@@ -82,29 +83,21 @@ public class PathManager : MonoBehaviour
         //UpdateKeyboardInput();
 
         /// Add/Remove points
-        if (Input.GetKey(addPointToEndKey) && Input.GetKeyUp(KeyCode.Mouse0))
+        if (Input.GetKey(pushVertexKey) && Input.GetKeyUp(KeyCode.Mouse0))
         {
-            AddVertex();
-            //if (addToMiddle)
-            //{
-            //    InsertPointInTheClosestSegment();
-            //}
-            //else if (addToEnd)
-            //{
-            //    AppendPointToTheEnd();
-            //}
-            //else if (removeClosest)
-            //{
-            //    RemoveClosestPoint();
-            //}
-            //else if (removeLast)
-            //{
-            //    RemoveLastPoint();
-            //}
+            if (Input.GetKey(popVertexKey))
+            {
+                PopVertex();
+            }
+            else
+            {
+                PushVertex();
+            }
         }
-        if (Input.GetKeyUp(addPointToEndKey))
+        if (Input.GetKeyUp(pushVertexKey))
         {
             currentSpline = null;
+            infoText = string.Empty;
         }
 
         if (Input.GetKeyUp(clearAllKey))
@@ -124,7 +117,7 @@ public class PathManager : MonoBehaviour
         {
             foreach (GenericBezierSpline2D c in splines)
             {
-                c.UpdateHandles(splineSmoothness);
+                c.UpdateHandles(splineSmoothness, continuity);
                 c.UpdateMeshes(radius, resolution);
             }
             UpdateDistanceField();
@@ -140,23 +133,21 @@ public class PathManager : MonoBehaviour
     //    removeClosest = removeLast && modifier;
     //}
 
-    private void AddVertex()
+    private void PushVertex()
     {
         if (currentSpline == null)
         {
+            Color lineColor = Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f);
+            Color vertexColor = Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors + (0.4f / (nColors + 1)), 1f, 1f);
             if (Input.GetKey(quadraticModifierKey))
             {
-                currentSpline = new QuadraticBezierSpline2D(
-                    Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f),
-                    Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 0.75f, 1f),
-                    splineSmoothness);
+                currentSpline = new QuadraticBezierSpline2D(lineColor, vertexColor, splineSmoothness, continuity);
+                infoText = "Creating Quadratic Curve";
             }
             else
             {
-                currentSpline = new CubicBezierSpline2D(
-                    Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f),
-                    Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 0.75f, 1f),
-                    splineSmoothness);
+                currentSpline = new CubicBezierSpline2D(lineColor, vertexColor, splineSmoothness, continuity);
+                infoText = "Creating Cubic Curve";
             }
             splines.Add(currentSpline);
         }
@@ -173,7 +164,20 @@ public class PathManager : MonoBehaviour
         float x = (mPos.x / w) * canvasSize.x - canvasSize.x * 0.5f;
         float y = (mPos.y / h) * canvasSize.y - canvasSize.y * 0.5f;
 
-        currentSpline.AddVertex(new Vector2(x, y));
+        currentSpline.PushVertex(new Vector2(x, y));
+        currentSpline.UpdateMeshes(radius, resolution);
+    }
+
+    private void PopVertex()
+    {
+        if (currentSpline == null) return;
+        if (currentSpline.vertexList.Count == 0)
+        {
+            splines.Remove(currentSpline);
+            currentSpline = null;
+            return;
+        }
+        currentSpline.PopVertex();
         currentSpline.UpdateMeshes(radius, resolution);
     }
 
@@ -190,6 +194,7 @@ public class PathManager : MonoBehaviour
     {
         public Vector2 pivot;
         public Vector4 col;
+        public int degree;
     }
 
     public void UpdateDistanceField()
@@ -203,13 +208,19 @@ public class PathManager : MonoBehaviour
         {
             if (c.vertexList.Count == 0) continue;
 
-            splineData.Add(new SplineData { col = c.LineColor, pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * c.Degree + 1) });
+            splineData.Add(
+                new SplineData
+                {
+                    col = c.LineColor,
+                    pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * c.Degree + 1),
+                    degree = c.Degree
+                });
 
             for (int i = 0; i < (c.vertexList.Count - 1); i++)
             {
                 ctrlPts.Add(c.vertexList[i]);
                 ctrlPts.Add(c.handleList[i * (c.Degree - 1)]);
-                if (c.Degree == 3) ctrlPts.Add(c.handleList[i * 2 + 1]);
+                if (c.Degree == 3) ctrlPts.Add(c.handleList[i * (c.Degree - 1) + 1]);
             }
 
             ctrlPts.Add(c.vertexList.Last());
@@ -221,7 +232,7 @@ public class PathManager : MonoBehaviour
         if (splineBuffer == null || splineBuffer.count != this.splines.Count)
         {
             splineBuffer?.Release();
-            splineBuffer = new ComputeBuffer(this.splines.Count, 6 * sizeof(float));
+            splineBuffer = new ComputeBuffer(this.splines.Count, 7 * sizeof(float));
             Debug.Log("SplineBuffer updated.");
         }
 
@@ -279,6 +290,7 @@ public class PathManager : MonoBehaviour
                 c.RenderControlPolygon = renderContolPolygon;
                 c.RenderVertices = renderAnchors;
                 c.RenderHandles = c.RenderHandleLines = renderHandles;
+                c.RenderInflectionPoints = renderInflectionPoints;
                 c.Render();
             }
         }
@@ -297,13 +309,28 @@ public class PathManager : MonoBehaviour
 
     private void OnGUI()
     {
-        //if (GUILayout.Button("UpdateBezierMesh"))
-        //{
-        //    foreach (CubicBezierSpline2D b in splines)
-        //    {
-        //        b.UpdateMeshes(radius, resolution);
-        //    }
-        //    UpdateDistanceField();
-        //}
+        GUILayout.BeginArea(new Rect(10, 10, 150, 60));
+        if (GUILayout.Button("Update"))
+        {
+            foreach (GenericBezierSpline2D c in splines)
+            {
+                c.UpdateHandles(splineSmoothness, continuity);
+                c.UpdateMeshes(radius, resolution);
+            }
+            //UpdateDistanceField();
+        }
+        if (GUILayout.Button("Toggle Curve Continuity"))
+        {
+            continuity = continuity == GenericBezierSpline2D.GeometricContinuity.G1 ? GenericBezierSpline2D.GeometricContinuity.G2 : GenericBezierSpline2D.GeometricContinuity.G1;
+            foreach (GenericBezierSpline2D c in splines)
+            {
+                c.UpdateHandles(splineSmoothness, continuity);
+                c.UpdateMeshes(radius, resolution);
+            }
+            //UpdateDistanceField();
+        }
+        GUILayout.Space(10);
+        GUILayout.Label(infoText);
+        GUILayout.EndArea();
     }
 }

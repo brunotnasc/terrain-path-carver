@@ -145,7 +145,13 @@ public abstract class RenderableLine<T> where T : struct
         if (RenderLine) line.RenderNow();
     }
 
-    public abstract void AddVertex(T vertex);
+    public abstract void PushVertex(T vertex);
+
+    public abstract void InsertVertex(int index, T vertex);
+
+    public abstract T PopVertex();
+
+    public abstract T RemoveVertex(int index);
 
     public abstract void UpdateMeshes(float radius, int resolution);
 
@@ -160,9 +166,27 @@ public class Polyline2D : RenderableLine<Vector2>
 {
     public Polyline2D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
 
-    public override void AddVertex(Vector2 vertex)
+    public override void PushVertex(Vector2 vertex)
     {
         vertexList.Add(vertex);
+    }
+
+    public override void InsertVertex(int index, Vector2 vertex)
+    {
+        vertexList.Insert(index, vertex);
+    }
+
+    public override Vector2 PopVertex()
+    {
+        return RemoveVertex(vertexList.Count - 1);
+    }
+
+    public override Vector2 RemoveVertex(int index)
+    {
+        if (vertexList.Count == 0) throw new System.InvalidOperationException("Vertex List is empty!");
+        Vector2 vertex = vertexList.Last();
+        vertexList.RemoveAt(vertexList.Count - 1);
+        return vertex;
     }
 
     public override void Clear()
@@ -175,6 +199,7 @@ public class Polyline2D : RenderableLine<Vector2>
         line.Mesh = RenderableObject.CreateLineMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList());
         vertices.Mesh = RenderableObject.CreateCirclesMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), -Vector3.forward, radius, resolution);
     }
+
 }
 
 /// <summary>
@@ -183,6 +208,8 @@ public class Polyline2D : RenderableLine<Vector2>
 [System.Serializable]
 public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
 {
+    public enum GeometricContinuity { G1, G2 };
+
     public readonly int Degree;
 
     public Color HandleColor { get => handles.Color; set => handles.Color = value; }
@@ -190,7 +217,9 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
     public bool RenderControlPolygon { get; set; } = true;
     public bool RenderHandles { get; set; } = true;
     public bool RenderHandleLines { get; set; } = true;
+    public bool RenderInflectionPoints { get; set; } = true;
     public float Smoothness { get; set; }
+    public GeometricContinuity Continuity { get; set; }
 
     public List<Vector2> handleList = new List<Vector2>();
 
@@ -198,21 +227,27 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
     private readonly RenderableObject controlPolygon;
     private readonly RenderableObject handles;
     private readonly RenderableObject handleLines;
+    private readonly RenderableObject inflectionPoints;
 
-    protected GenericBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, int degree) : base(curveColor, controlPointColor)
+    protected GenericBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, int degree, GeometricContinuity continuity)
+        : base(curveColor, controlPointColor)
     {
         if (degree != 2 && degree != 3) throw new System.ArgumentException("Degree must be 2 or 3!");
 
         Degree = degree;
         curve = new RenderableObject(LineColor);
-        Color handleColor = VertexColor; handleColor.a = 0.5f;
+        Color handleColor = VertexColor * 0.5f;
         controlPolygon = new RenderableObject(handleColor);
         handles = new RenderableObject(handleColor);
         handleLines = new RenderableObject(handleColor);
+        inflectionPoints = new RenderableObject(handleColor);
         Smoothness = smoothness;
+        Continuity = continuity;
     }
 
     public abstract Vector2 Evaluate(int curveIndex, float t);
+
+    protected abstract float GetInflectionPointParameter(int curveIndex);
 
     protected abstract void UpdateHandles(int curveIndex);
 
@@ -220,9 +255,10 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
     /// Recreates all handles.
     /// </summary>
     /// <param name="smoothness">Curve smoothness</param>
-    public void UpdateHandles(float smoothness)
+    public void UpdateHandles(float smoothness, GeometricContinuity g)
     {
         Smoothness = smoothness;
+        Continuity = g;
 
         for (int i = 0; i < (vertexList.Count - 1); i++)
         {
@@ -230,21 +266,53 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
         }
     }
 
-    public override void AddVertex(Vector2 vertex)
+    public override void PushVertex(Vector2 vertex)
     {
         vertexList.Add(vertex);
         if (vertexList.Count > 1)
         {
-            /// Add placeholder handles, for list allocation purposes
-            handleList.Add(Vector2.zero);
-            if (Degree == 3) /// Cubic curves have two handles
-            {
-                handleList.Add(Vector2.zero);
-            }
-            /// Update the previous Bézier curve (if it exists) and newly create one
-            if (vertexList.Count > 2) UpdateHandles(vertexList.Count - 3);
-            UpdateHandles(vertexList.Count - 2);
+            /// Add placeholder handles, for list allocation purposes.
+            for (int i = 0; i < (Degree - 1); i++, handleList.Add(Vector2.zero)) ;
+            /// Update the previous Bézier curve (if it exists) and newly create one.
+            if (vertexList.Count > 2) UpdateHandles(vertexList.Count - 3); /// Previous
+            UpdateHandles(vertexList.Count - 2); /// Current
         }
+    }
+
+    public override void InsertVertex(int index, Vector2 vertex)
+    {
+        vertexList.Insert(index, vertex);
+        if (vertexList.Count > 1)
+        {
+            /// Add placeholder handles, for list allocation purposes.
+            for (int i = 0; i < (Degree - 1); i++, handleList.Insert(index * (Degree - 1), Vector2.zero)) ;
+            /// Update the previous Bézier curve (if it exists), the newly create one, and the next (if it exists).
+            if (index > 1) UpdateHandles(index - 2); /// Previous
+            UpdateHandles(index - 1); /// Current
+            if (index < (vertexList.Count - 1)) UpdateHandles(index); /// Next
+        }
+    }
+
+    public override Vector2 PopVertex()
+    {
+        return RemoveVertex(vertexList.Count - 1);
+    }
+
+    public override Vector2 RemoveVertex(int index)
+    {
+        if (vertexList.Count == 0) throw new System.InvalidOperationException("Vertex List is empty!");
+        Vector2 vertex = vertexList.Last();
+        vertexList.RemoveAt(vertexList.Count - 1);
+        if (vertexList.Count > 0)
+        {
+            /// Remove handles
+            for (int i = 0; i < (Degree - 1) && index > 0; i++, handleList.RemoveAt((index - 1) * (Degree - 1))) ;
+            /// Update the previous Bézier curve (if it exists), the newly create one, and the next (if it exists).
+            if (index > 1) UpdateHandles(index - 2); /// Previous
+            if (index > 0 && index <= (vertexList.Count - 1)) UpdateHandles(index - 1); /// Current
+            if (index < (vertexList.Count - 1)) UpdateHandles(index); /// Next
+        }
+        return vertex;
     }
 
     public override void Clear()
@@ -257,12 +325,24 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
     {
         const int CurveResolution = 50;
 
+        vertices.Mesh = null;
+        handles.Mesh = null;
+        line.Mesh = null;
+        curve.Mesh = null;
+        controlPolygon.Mesh = null;
+        handleLines.Mesh = null;
+
+        if (vertexList.Count == 0) return;
+
         if (vertexList.Count > 1)
         {
             List<Vector3> curveVertexList = new List<Vector3>((vertexList.Count - 1) * Degree + 1);
             List<Vector3> ctrlPolyVertexList = new List<Vector3>(vertexList.Count + handleList.Count);
+            List<Vector3> inflectionPointsVertexList = new List<Vector3>(vertexList.Count - 1);
             for (int i = 0; i < (vertexList.Count - 1); i++)
             {
+                //inflectionPointsVertexList.Add(Evaluate(i, 0.5f));
+                inflectionPointsVertexList.Add(Evaluate(i, GetInflectionPointParameter(i)));
                 ctrlPolyVertexList.Add(vertexList[i]);
                 ctrlPolyVertexList.Add(handleList[i * (Degree - 1)]);
                 if (Degree == 3) ctrlPolyVertexList.Add(handleList[i * 2 + 1]);
@@ -284,7 +364,8 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
             line.Mesh = RenderableObject.CreateLineMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList());
             curve.Mesh = RenderableObject.CreateLineMesh(curveVertexList);
             controlPolygon.Mesh = RenderableObject.CreateLineMesh(ctrlPolyVertexList);
-            handles.Mesh = RenderableObject.CreateCirclesMesh(handleList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), -Vector3.forward, radius * 0.5f, Mathf.Max(3, Mathf.CeilToInt(0.75f * resolution)));
+            handles.Mesh = RenderableObject.CreateCirclesMesh(handleList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), -Vector3.forward, radius * 0.5f, Mathf.Max(3, Mathf.CeilToInt(0.5f * resolution)));
+            inflectionPoints.Mesh = RenderableObject.CreateCirclesMesh(inflectionPointsVertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), -Vector3.forward, radius * 0.75f, Mathf.Max(3, Mathf.CeilToInt(0.75f * resolution)));
 
             /// Create handle lines mesh
             {
@@ -296,22 +377,16 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
                     meshVertexList.Add(handleList[i * (Degree - 1)]);
                     if (Degree == 3) meshVertexList.Add(handleList[i * 2 + 1]);
 
-                    int j = i * (Degree + 1);
+                    int j = i * 4;
                     int k = i * Degree;
                     meshIndices[j] = k;
-                    meshIndices[j + 1] = k + Degree - 2;
+                    meshIndices[j + 1] = k + 1;
                     meshIndices[j + 2] = k + Degree - 1;
                     meshIndices[j + 3] = k + Degree;
                 }
                 meshVertexList.Add(vertexList.Last());
                 handleLines.Mesh = RenderableObject.CreateMesh(meshVertexList, meshIndices, MeshTopology.Lines);
             }
-        }
-        else
-        {
-            curve.Mesh = null;
-            controlPolygon.Mesh = null;
-            line.Mesh = null;
         }
 
         vertices.Mesh = RenderableObject.CreateCirclesMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), -Vector3.forward, radius, resolution);
@@ -324,6 +399,7 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
         if (RenderHandleLines) handleLines.RenderNow();
         if (RenderControlPolygon) controlPolygon.RenderNow();
         if (RenderCurve) curve.RenderNow();
+        if (RenderInflectionPoints) inflectionPoints.RenderNow();
     }
 }
 
@@ -333,14 +409,15 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
 [System.Serializable]
 public class CubicBezierSpline2D : GenericBezierSpline2D
 {
-    public CubicBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness) : base(curveColor, controlPointColor, smoothness, 3) { }
+    public CubicBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
+    : base(curveColor, controlPointColor, smoothness, 3, continuity) { }
 
     public override Vector2 Evaluate(int curveIndex, float t)
     {
-        Vector3 p0 = vertexList[curveIndex];
-        Vector3 p1 = handleList[curveIndex * 2];
-        Vector3 p2 = handleList[curveIndex * 2 + 1];
-        Vector3 p3 = vertexList[curveIndex + 1];
+        Vector2 p0 = vertexList[curveIndex];
+        Vector2 p1 = handleList[curveIndex * 2];
+        Vector2 p2 = handleList[curveIndex * 2 + 1];
+        Vector2 p3 = vertexList[curveIndex + 1];
 
         float c = (1f - t);
         return
@@ -348,6 +425,21 @@ public class CubicBezierSpline2D : GenericBezierSpline2D
             3 * t * c * c * p1 + /// 3t * (1 - t)^2
             3 * t * t * c * p2 + /// 3t^2 * (1 - t)
             t * t * t * p3;  /// t^3
+    }
+
+    protected override float GetInflectionPointParameter(int curveIndex)
+    {
+        //return 0.5f;
+
+        Vector2 p0 = vertexList[curveIndex];
+        Vector2 p1 = handleList[curveIndex * 2];
+        Vector2 p2 = handleList[curveIndex * 2 + 1];
+        Vector2 p3 = vertexList[curveIndex + 1];
+
+        Vector2 a = -1 * (-p0 + 3 * p1 - 3 * p2 + p3);
+        Vector2 b = 6 * (3 * p0 - 6 * p1 - 3 * p2);
+
+        
     }
 
     protected override void UpdateHandles(int curveIndex)
@@ -359,9 +451,16 @@ public class CubicBezierSpline2D : GenericBezierSpline2D
         Vector2 prevDir = curveIndex > 0 ? (vertexList[curveIndex] - vertexList[curveIndex - 1]) : lineSeg;
         Vector2 nextDir = curveIndex < (vertexList.Count - 2) ? (vertexList[curveIndex + 2] - vertexList[curveIndex + 1]) : lineSeg;
 
+        float prevHandleDistance = (Continuity == GeometricContinuity.G2 && curveIndex > 0) ?
+            (vertexList[curveIndex] - vertexList[curveIndex - 1]).magnitude * Smoothness * 0.5f :
+            float.PositiveInfinity;
+        float nextHandleDistance = (Continuity == GeometricContinuity.G2 && curveIndex < (vertexList.Count - 2)) ?
+            (vertexList[curveIndex + 2] - vertexList[curveIndex + 1]).magnitude * Smoothness * 0.5f :
+            float.PositiveInfinity;
+
         float handleDistance = lineSeg.magnitude * Smoothness * 0.5f;
-        handleList[curveIndex * 2] = vertexList[curveIndex] + (lineSeg + prevDir).normalized * handleDistance;
-        handleList[curveIndex * 2 + 1] = vertexList[curveIndex + 1] - (lineSeg + nextDir).normalized * handleDistance;
+        handleList[curveIndex * 2] = vertexList[curveIndex] + (lineSeg + prevDir).normalized * Mathf.Min(prevHandleDistance, handleDistance);
+        handleList[curveIndex * 2 + 1] = vertexList[curveIndex + 1] - (lineSeg + nextDir).normalized * Mathf.Min(nextHandleDistance, handleDistance);
     }
 }
 
@@ -371,7 +470,8 @@ public class CubicBezierSpline2D : GenericBezierSpline2D
 [System.Serializable]
 public class QuadraticBezierSpline2D : GenericBezierSpline2D
 {
-    public QuadraticBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness) : base(curveColor, controlPointColor, smoothness, 2) { }
+    public QuadraticBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
+        : base(curveColor, controlPointColor, smoothness, 2, continuity) { }
 
     public override Vector2 Evaluate(int curveIndex, float t)
     {
@@ -386,19 +486,22 @@ public class QuadraticBezierSpline2D : GenericBezierSpline2D
             t * t * p2;  /// t^2
     }
 
+    protected override float GetInflectionPointParameter(int curveIndex)
+    {
+        return 0.5f;
+    }
+
     protected override void UpdateHandles(int curveIndex)
     {
         if (curveIndex < 0 || curveIndex >= (vertexList.Count - 1))
             throw new System.ArgumentException(string.Format("Curve Index ({0}) out of the reange [{1}, {2}]!", curveIndex, 0, (vertexList.Count - 1)));
 
         Vector2 lineSeg = (vertexList[curveIndex + 1] - vertexList[curveIndex]);
-        Vector2 prevTan = curveIndex > 0 ? (vertexList[curveIndex] - handleList[curveIndex - 1]) : lineSeg;
+        Vector2 prevDir = curveIndex > 0 ? (vertexList[curveIndex] - handleList[curveIndex - 1]) : lineSeg;
+        Vector2 nextDir = curveIndex < (vertexList.Count - 2) ? (vertexList[curveIndex + 2] - 2 * vertexList[curveIndex + 1] + vertexList[curveIndex]) : lineSeg;
 
-        float handleDistance = lineSeg.magnitude * Smoothness * 0.5f;
-        handleList[curveIndex] = vertexList[curveIndex] + (lineSeg + prevTan).normalized * handleDistance;
-
-        //float handleDistance = lineSeg.magnitude * Smoothness * 0.5f;
-        //handleList[curveIndex * 2] = vertexList[curveIndex] + (lineSeg + prevDir).normalized * handleDistance;
-        //handleList[curveIndex * 2 + 1] = vertexList[curveIndex + 1] - (lineSeg + nextDir).normalized * handleDistance;
+        float handleCollapsingFactor = Mathf.Max(0.25f, Mathf.Abs(Vector2.Dot(prevDir, nextDir)) / (prevDir.magnitude * nextDir.magnitude));
+        float handleDistance = lineSeg.magnitude * Smoothness * handleCollapsingFactor;
+        handleList[curveIndex] = vertexList[curveIndex] + (prevDir).normalized * handleDistance;
     }
 }

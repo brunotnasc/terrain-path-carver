@@ -321,6 +321,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   canvas: {fileID: 963903385}
   img: {fileID: 963903386}
+  splitCurveIndex: 0
+  splitCurveParameter: 0.5
+  splitAtInflectionPoint: 1
   pushVertexKey: 306
   popVertexKey: 304
   clearAllKey: 27
@@ -334,10 +337,11 @@ MonoBehaviour:
   renderContolPolygon: 0
   renderAnchors: 1
   renderHandles: 1
+  renderMiddlePoints: 1
   renderInflectionPoints: 1
   splineSmoothness: 0.667
   radius: 0.1
-  resolution: 20
+  resolution: 10
   dfWidth: 0.1
   dfSmoothingDistance: 0.5
   curvePolyBlendFactor: 0.1

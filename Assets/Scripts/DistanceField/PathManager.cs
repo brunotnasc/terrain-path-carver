@@ -10,6 +10,12 @@ public class PathManager : MonoBehaviour
     public RectTransform canvas;
     public UnityEngine.UI.RawImage img;
 
+    [Header("Split Curve")]
+    public int splitCurveIndex;
+    [Range(0, 1)]
+    public float splitCurveParameter;
+    public bool splitAtInflectionPoint;
+
     [Header("Keys")]
     public KeyCode pushVertexKey = KeyCode.LeftControl;
     public KeyCode popVertexKey = KeyCode.LeftShift;
@@ -34,6 +40,7 @@ public class PathManager : MonoBehaviour
     public bool renderContolPolygon;
     public bool renderAnchors;
     public bool renderHandles;
+    public bool renderMiddlePoints;
     public bool renderInflectionPoints;
     [Range(-5f, 5f)]
     public float splineSmoothness;
@@ -63,6 +70,8 @@ public class PathManager : MonoBehaviour
 
     [Space]
     public List<GenericBezierSpline2D> splines = new List<GenericBezierSpline2D>();
+
+    public string splinesToRender = "all";
 
     private GenericBezierSpline2D currentSpline;
     private RenderTexture distanceFieldTexture;
@@ -117,7 +126,7 @@ public class PathManager : MonoBehaviour
         {
             foreach (GenericBezierSpline2D c in splines)
             {
-                c.UpdateHandles(splineSmoothness, continuity);
+                //c.UpdateHandles(splineSmoothness, continuity);
                 c.UpdateMeshes(radius, resolution);
             }
             UpdateDistanceField();
@@ -138,7 +147,7 @@ public class PathManager : MonoBehaviour
         if (currentSpline == null)
         {
             Color lineColor = Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f);
-            Color vertexColor = Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors + (0.4f / (nColors + 1)), 1f, 1f);
+            Color vertexColor = Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors + (0.3f / (nColors + 1)), 1f, 1f);
             if (Input.GetKey(quadraticModifierKey))
             {
                 currentSpline = new QuadraticBezierSpline2D(lineColor, vertexColor, splineSmoothness, continuity);
@@ -281,16 +290,35 @@ public class PathManager : MonoBehaviour
 
     private void OnRenderObject()
     {
-        if (renderSplines)
+        if (renderSplines && !string.IsNullOrEmpty(splinesToRender))
         {
-            foreach (GenericBezierSpline2D c in splines)
+            List<int> indicesToRender = null;
+
+            if (!splinesToRender.Trim().ToLower().Equals("all"))
             {
+                try
+                {
+                    indicesToRender = splinesToRender.Split(',').Select(s => s.Trim().ToLower()).TakeWhile(s => !string.IsNullOrEmpty(s)).Select(s => int.Parse(s)).ToList();
+                }
+                catch (System.Exception)
+                {
+                    //Debug.LogError("Invalid string!");
+                }
+            }
+
+            for (int i = 0; i < splines.Count; i++)
+            {
+                if (indicesToRender != null && !indicesToRender.Contains(i)) continue;
+
+                GenericBezierSpline2D c = splines[i];
                 c.RenderCurve = renderCurves;
                 c.RenderLine = renderLineSegments;
                 c.RenderControlPolygon = renderContolPolygon;
                 c.RenderVertices = renderAnchors;
                 c.RenderHandles = c.RenderHandleLines = renderHandles;
-                c.RenderInflectionPoints = renderInflectionPoints;
+                c.RenderMiddlePoints = renderMiddlePoints;
+                if (c is CubicBezierSpline2D)
+                    (c as CubicBezierSpline2D).RenderInflectionPoints = renderInflectionPoints;
                 c.Render();
             }
         }
@@ -309,28 +337,71 @@ public class PathManager : MonoBehaviour
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(10, 10, 150, 60));
-        if (GUILayout.Button("Update"))
+        bool buttonClicked = false;
+
+        GUILayout.BeginArea(new Rect(10, 10, 150, 140));
+        GUILayout.Label(infoText);
+        GUILayout.Space(10);
+        if (GUILayout.Button("Update Handles"))
         {
+            buttonClicked = true;
             foreach (GenericBezierSpline2D c in splines)
             {
                 c.UpdateHandles(splineSmoothness, continuity);
                 c.UpdateMeshes(radius, resolution);
             }
-            //UpdateDistanceField();
         }
         if (GUILayout.Button("Toggle Curve Continuity"))
         {
+            buttonClicked = true;
             continuity = continuity == GenericBezierSpline2D.GeometricContinuity.G1 ? GenericBezierSpline2D.GeometricContinuity.G2 : GenericBezierSpline2D.GeometricContinuity.G1;
             foreach (GenericBezierSpline2D c in splines)
             {
                 c.UpdateHandles(splineSmoothness, continuity);
                 c.UpdateMeshes(radius, resolution);
             }
-            //UpdateDistanceField();
         }
-        GUILayout.Space(10);
-        GUILayout.Label(infoText);
+        if (GUILayout.Button("Split Curve"))
+        {
+            buttonClicked = true;
+            foreach (GenericBezierSpline2D c in splines)
+            {
+                float t = splitCurveParameter;
+                if (splitAtInflectionPoint && c is CubicBezierSpline2D)
+                {
+                    try
+                    {
+                        Vector2 p = (c as CubicBezierSpline2D).GetInflectionPointParameter(splitCurveIndex);
+                        t = p.x > 0 ? p.x : p.y;
+                    }
+                    catch (System.Exception) { }
+                }
+
+                c.SplitCurve(splitCurveIndex, t);
+                c.UpdateMeshes(radius, resolution);
+            }
+        }
+        if (GUILayout.Button("Cubic to Quadratic"))
+        {
+            List<GenericBezierSpline2D> newSplines = new List<GenericBezierSpline2D>();
+            buttonClicked = true;
+            int index = 0;
+            foreach (GenericBezierSpline2D c in splines)
+            {
+                if (c is CubicBezierSpline2D)
+                {
+                    Color lineColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors, 1f, 1f);
+                    Color vertexColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors + (0.3f / (nColors + 1)), 1f, 1f);
+                    QuadraticBezierSpline2D newSpline = new QuadraticBezierSpline2D((c as CubicBezierSpline2D), lineColor, vertexColor);
+                    newSpline.UpdateMeshes(radius, resolution);
+                    newSplines.Add(newSpline);
+                    index++;
+                }
+            }
+            splines.AddRange(newSplines);
+        }
         GUILayout.EndArea();
+
+        //if (buttonClicked) UpdateDistanceField();
     }
 }

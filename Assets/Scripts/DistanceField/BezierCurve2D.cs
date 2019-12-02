@@ -54,8 +54,6 @@ public class Polyline2D : RenderableLine<Vector2>
 [System.Serializable]
 public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
 {
-    public enum GeometricContinuity { G1, G2 };
-
     public readonly int Degree;
 
     public Color CurveColor { get => curve.Color; set => curve.Color = value; }

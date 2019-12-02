@@ -51,8 +51,6 @@ public class Polyline3D : RenderableLine<Vector3>
 [System.Serializable]
 public abstract class GenericBezierSpline3D : RenderableLine<Vector3>
 {
-    public enum GeometricContinuity { G1, G2 };
-
     public readonly int Degree;
 
     public Color CurveColor { get => curve.Color; set => curve.Color = value; }

@@ -170,3 +170,5 @@ public class RenderableObject
         return CreateMesh(meshVertices.ToList(), meshIndices, MeshTopology.Triangles);
     }
 }
+
+public enum GeometricContinuity { G1, G2 };

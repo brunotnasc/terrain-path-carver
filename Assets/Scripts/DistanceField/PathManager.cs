@@ -31,7 +31,7 @@ public class PathManager : MonoBehaviour
 
     public int nColors = 3;
 
-    public GenericBezierSpline2D.GeometricContinuity continuity;
+    public GeometricContinuity continuity;
 
     [Header("Spline Parameters")]
     public bool renderSplines;
@@ -354,7 +354,7 @@ public class PathManager : MonoBehaviour
         if (GUILayout.Button("Toggle Curve Continuity"))
         {
             buttonClicked = true;
-            continuity = continuity == GenericBezierSpline2D.GeometricContinuity.G1 ? GenericBezierSpline2D.GeometricContinuity.G2 : GenericBezierSpline2D.GeometricContinuity.G1;
+            continuity = continuity == GeometricContinuity.G1 ? GeometricContinuity.G2 : GeometricContinuity.G1;
             foreach (GenericBezierSpline2D c in splines)
             {
                 c.UpdateHandles(splineSmoothness, continuity);

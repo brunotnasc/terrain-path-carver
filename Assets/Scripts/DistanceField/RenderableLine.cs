@@ -21,8 +21,8 @@ public abstract class RenderableLine<T> where T : struct
 
     protected RenderableLine(Color lineColor, Color vertexColor)
     {
-        line = new RenderableObject(lineColor);
-        vertices = new RenderableObject(vertexColor);
+        line = new RenderableObject(lineColor, false);
+        vertices = new RenderableObject(vertexColor, true);
     }
 
     public virtual void Render()
@@ -54,10 +54,12 @@ public class RenderableObject
     public Material Material { get; }
     public Mesh Mesh { get; set; }
 
-    public RenderableObject(Color color)
+    private static Mesh SphereMesh = GameObject.CreatePrimitive(PrimitiveType.Sphere).GetComponent<MeshFilter>().sharedMesh;
+
+    public RenderableObject(Color color, bool depthTest)
     {
         Color = color;
-        Material = CreateMaterial(color);//, false);
+        Material = CreateMaterial(color, depthTest);
     }
 
     public void RenderNow()
@@ -69,17 +71,18 @@ public class RenderableObject
             Graphics.DrawMeshNow(Mesh, Matrix4x4.identity);
         }
     }
-    public static Material CreateMaterial(Color color)//, bool lineDepthTest)
+    public static Material CreateMaterial(Color color, bool depthTest)
     {
         Material mat = new Material(Shader.Find("Hidden/Internal-Colored"));
+        //Material mat = new Material(Resources.Load<Material>("MarkerMaterial"));
         mat.color = color;
         mat.hideFlags = HideFlags.HideAndDontSave;
-        //mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        //mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
         //mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
         //mat.SetInt("_ZWrite", 0);
-        mat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Disabled);
-        //lineDepthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
+        mat.SetInt("_ZTest", //(int)UnityEngine.Rendering.CompareFunction.Disabled);
+            depthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
         return mat;
     }
 
@@ -134,40 +137,64 @@ public class RenderableObject
 
         resolution = Mathf.Max(3, Mathf.CeilToInt(resolution * scale));
 
-        Vector3 y_ = normal.normalized;
-        Vector3 z_ = Vector3.Cross(normal, (normal - Vector3.right).sqrMagnitude < 0.1f ? Vector3.up : Vector3.right).normalized;
-        Vector3 x_ = Vector3.Cross(z_, y_).normalized;
-        Matrix4x4 m = new Matrix4x4(x_, y_, z_, new Vector4(0, 0, 0, 1));
-        Matrix4x4 m_inv = m.inverse;
+        Vector3[] ver = SphereMesh.vertices;
+        Vector3[] nor = SphereMesh.normals;
+        int[] ind = SphereMesh.GetIndices(0);
 
-        Vector3[] meshVertices = new Vector3[vertexList.Count * (resolution + 1)];
-        int[] meshIndices = new int[vertexList.Count * resolution * 3];
-
+        List<Vector3> meshVertices = new List<Vector3>();
+        List<Vector3> meshNormals = new List<Vector3>();
+        List<int> meshIndices = new List<int>();
         for (int i = 0; i < vertexList.Count; i++)
         {
-            Vector3 centerVertex = vertexList[i];
-            int centerVertexIndex = i * (resolution + 1);
-            meshVertices[centerVertexIndex] = centerVertex;
-
-            for (int j = 0; j < resolution; j++)
-            {
-                float angle = (float)j / resolution * Mathf.PI * 2f;
-                float x = Mathf.Sin(angle) * radius * scale;
-                float z = Mathf.Cos(angle) * radius * scale;
-
-                Vector3 vertex = centerVertex + m_inv.MultiplyPoint3x4(new Vector3(x, 0f, z));
-
-                int vertexIndex = centerVertexIndex + j + 1;
-                meshVertices[vertexIndex] = vertex;
-
-                int triIndex = (i * resolution + j) * 3;
-                meshIndices[triIndex] = centerVertexIndex;
-                meshIndices[triIndex + 1] = vertexIndex;
-                meshIndices[triIndex + 2] = j < (resolution - 1) ? (vertexIndex + 1) : (centerVertexIndex + 1);
-            }
+            meshVertices.AddRange(ver.Select(v => (v * radius) + vertexList[i]));
+            meshNormals.AddRange(nor);
+            meshIndices.AddRange(ind.Select(index => index + ver.Length * i));
         }
 
-        return CreateMesh(meshVertices.ToList(), meshIndices, MeshTopology.Triangles);
+
+        Mesh mesh = new Mesh();
+        mesh.indexFormat = meshVertices.Count < (2 >> 16) ? UnityEngine.Rendering.IndexFormat.UInt16 : UnityEngine.Rendering.IndexFormat.UInt32;
+        mesh.SetVertices(meshVertices);
+        mesh.SetNormals(meshNormals);
+        mesh.SetIndices(meshIndices.ToArray(), MeshTopology.Triangles, 0);
+        mesh.RecalculateBounds();
+        mesh.UploadMeshData(true);
+        return mesh;
+
+        //Vector3 y_ = normal.normalized;
+        //Vector3 z_ = Vector3.Cross(normal, (normal - Vector3.right).sqrMagnitude < 0.1f ? Vector3.up : Vector3.right).normalized;
+        //Vector3 x_ = Vector3.Cross(z_, y_).normalized;
+        //Matrix4x4 m = new Matrix4x4(x_, y_, z_, new Vector4(0, 0, 0, 1));
+        //Matrix4x4 m_inv = m.inverse;
+
+        //Vector3[] meshVertices = new Vector3[vertexList.Count * (resolution + 1)];
+        //int[] meshIndices = new int[vertexList.Count * resolution * 3];
+
+        //for (int i = 0; i < vertexList.Count; i++)
+        //{
+        //    Vector3 centerVertex = vertexList[i];
+        //    int centerVertexIndex = i * (resolution + 1);
+        //    meshVertices[centerVertexIndex] = centerVertex;
+
+        //    for (int j = 0; j < resolution; j++)
+        //    {
+        //        float angle = (float)j / resolution * Mathf.PI * 2f;
+        //        float x = Mathf.Sin(angle) * radius * scale;
+        //        float z = Mathf.Cos(angle) * radius * scale;
+
+        //        Vector3 vertex = centerVertex + m_inv.MultiplyPoint3x4(new Vector3(x, 0f, z));
+
+        //        int vertexIndex = centerVertexIndex + j + 1;
+        //        meshVertices[vertexIndex] = vertex;
+
+        //        int triIndex = (i * resolution + j) * 3;
+        //        meshIndices[triIndex] = centerVertexIndex;
+        //        meshIndices[triIndex + 1] = vertexIndex;
+        //        meshIndices[triIndex + 2] = j < (resolution - 1) ? (vertexIndex + 1) : (centerVertexIndex + 1);
+        //    }
+        //}
+
+        //return CreateMesh(meshVertices.ToList(), meshIndices, MeshTopology.Triangles);
     }
 }
 

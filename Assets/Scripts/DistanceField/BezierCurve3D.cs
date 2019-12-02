@@ -80,12 +80,12 @@ public abstract class GenericBezierSpline3D : RenderableLine<Vector3>
         if (degree != 2 && degree != 3) throw new System.ArgumentException("Degree must be 2 or 3!");
 
         Degree = degree;
-        curve = new RenderableObject(LineColor);
+        curve = new RenderableObject(LineColor, false);
         Color handleColor = VertexColor * 0.5f;
-        controlPolygon = new RenderableObject(handleColor);
-        handles = new RenderableObject(handleColor);
-        handleLines = new RenderableObject(handleColor);
-        middlePoints = new RenderableObject(handleColor);
+        controlPolygon = new RenderableObject(handleColor, false);
+        handles = new RenderableObject(handleColor, true);
+        handleLines = new RenderableObject(handleColor, false);
+        middlePoints = new RenderableObject(handleColor, true);
         Smoothness = smoothness;
         Continuity = continuity;
     }
@@ -274,7 +274,7 @@ public class CubicBezierSpline3D : GenericBezierSpline3D
     public CubicBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
     : base(curveColor, controlPointColor, smoothness, 3, continuity)
     {
-        inflectionPoints = new RenderableObject(VertexColor * 0.5f);
+        inflectionPoints = new RenderableObject(VertexColor * 0.5f, true);
     }
 
     public override Vector3 Evaluate(int curveIndex, float t)

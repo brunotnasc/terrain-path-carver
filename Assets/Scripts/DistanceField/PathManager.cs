@@ -395,8 +395,8 @@ public class PathManager : MonoBehaviour
                     QuadraticBezierSpline2D newSpline = new QuadraticBezierSpline2D((c as CubicBezierSpline2D), lineColor, vertexColor);
                     newSpline.UpdateMeshes(radius, resolution);
                     newSplines.Add(newSpline);
-                    index++;
                 }
+                index++;
             }
             splines.AddRange(newSplines);
         }

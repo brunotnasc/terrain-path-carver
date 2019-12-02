@@ -1,175 +1,6 @@
-﻿using System.Collections;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using System.Linq;
-
-/// <summary>
-/// 
-/// </summary>
-public class RenderableObject
-{
-    public Color Color { get; set; }
-    public Material Material { get; }
-    public Mesh Mesh { get; set; }
-
-    public RenderableObject(Color color)
-    {
-        Color = color;
-        Material = CreateMaterial(color);//, false);
-    }
-
-    public void RenderNow()
-    {
-        if (Mesh != null)
-        {
-            Material.SetPass(0);
-            Material.color = Color;
-            Graphics.DrawMeshNow(Mesh, Matrix4x4.identity);
-        }
-    }
-    public static Material CreateMaterial(Color color)//, bool lineDepthTest)
-    {
-        Material mat = new Material(Shader.Find("Hidden/Internal-Colored"));
-        mat.color = color;
-        mat.hideFlags = HideFlags.HideAndDontSave;
-        //mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-        //mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-        //mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
-        //mat.SetInt("_ZWrite", 0);
-        mat.SetInt("_ZTest", (int)UnityEngine.Rendering.CompareFunction.Disabled);
-        //lineDepthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
-        return mat;
-    }
-
-    public static Mesh CreateMesh(List<Vector3> vertices, int[] indices, MeshTopology topology, int submeshIndex = 0)
-    {
-        Mesh mesh = new Mesh();
-        mesh.indexFormat = vertices.Count < (2 >> 16) ? UnityEngine.Rendering.IndexFormat.UInt16 : UnityEngine.Rendering.IndexFormat.UInt32;
-        mesh.SetVertices(vertices);
-        mesh.SetIndices(indices, topology, submeshIndex);
-        mesh.RecalculateBounds();
-        mesh.UploadMeshData(true);
-        return mesh;
-    }
-
-    public static Mesh CreateLineMesh(List<Vector2> vertexList)
-    {
-        return CreateLineMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList());
-    }
-
-    public static Mesh CreateLineMesh(List<Vector3> vertexList)
-    {
-        if (vertexList == null) { Debug.LogError("Vertex List cannot be null!"); return null; } /// throw new System.ArgumentNullException("Vertex List cannot be null!");
-        if (vertexList.Count == 0) { Debug.LogError("Vertex List is empty!"); return null; } /// throw new System.ArgumentException("Vertex List is empty!");
-
-        int[] meshIndices = new int[(vertexList.Count - 1) * 2];
-
-        for (int i = 0; i < vertexList.Count; i++)
-        {
-            if (i < (vertexList.Count - 1))
-            {
-                meshIndices[i * 2] = i;
-                meshIndices[i * 2 + 1] = i + 1;
-            }
-        }
-
-        return CreateMesh(vertexList, meshIndices, MeshTopology.Lines);
-    }
-
-    public static Mesh CreateCirclesMesh(List<Vector2> vertexList, Vector3 normal, float radius, int resolution, float scale = 1f)
-    {
-        return CreateCirclesMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), normal, radius, resolution, scale);
-    }
-
-    public static Mesh CreateCirclesMesh(List<Vector3> vertexList, Vector3 normal, float radius, int resolution, float scale = 1f)
-    {
-        if (vertexList == null) throw new System.ArgumentNullException("Vertex List cannot be null!");
-        if (vertexList.Count == 0) throw new System.ArgumentException("Vertex List is empty!");
-        if (normal.sqrMagnitude == 0f) throw new System.ArgumentException("Normal vector cannot be the null vector!");
-        if (radius <= 0f) throw new System.ArgumentException("Radius must be greater than zero!");
-        if (resolution < 3) throw new System.ArgumentException("Resolution must be greater than two!");
-        if (scale <= 0f) throw new System.ArgumentException("Scale must be greater than zero!");
-
-        resolution = Mathf.Max(3, Mathf.CeilToInt(resolution * scale));
-
-        Vector3 y_ = normal.normalized;
-        Vector3 z_ = Vector3.Cross(normal, (normal - Vector3.right).sqrMagnitude < 0.1f ? Vector3.up : Vector3.right).normalized;
-        Vector3 x_ = Vector3.Cross(z_, y_).normalized;
-        Matrix4x4 m = new Matrix4x4(x_, y_, z_, new Vector4(0, 0, 0, 1));
-        Matrix4x4 m_inv = m.inverse;
-
-        Vector3[] meshVertices = new Vector3[vertexList.Count * (resolution + 1)];
-        int[] meshIndices = new int[vertexList.Count * resolution * 3];
-
-        for (int i = 0; i < vertexList.Count; i++)
-        {
-            Vector3 centerVertex = vertexList[i];
-            int centerVertexIndex = i * (resolution + 1);
-            meshVertices[centerVertexIndex] = centerVertex;
-
-            for (int j = 0; j < resolution; j++)
-            {
-                float angle = (float)j / resolution * Mathf.PI * 2f;
-                float x = Mathf.Sin(angle) * radius * scale;
-                float z = Mathf.Cos(angle) * radius * scale;
-
-                Vector3 vertex = centerVertex + m_inv.MultiplyPoint3x4(new Vector3(x, 0f, z));
-
-                int vertexIndex = centerVertexIndex + j + 1;
-                meshVertices[vertexIndex] = vertex;
-
-                int triIndex = (i * resolution + j) * 3;
-                meshIndices[triIndex] = centerVertexIndex;
-                meshIndices[triIndex + 1] = vertexIndex;
-                meshIndices[triIndex + 2] = j < (resolution - 1) ? (vertexIndex + 1) : (centerVertexIndex + 1);
-            }
-        }
-
-        return CreateMesh(meshVertices.ToList(), meshIndices, MeshTopology.Triangles);
-    }
-}
-
-/// <summary>
-/// 
-/// </summary>
-/// <typeparam name="T"></typeparam>
-public abstract class RenderableLine<T> where T : struct
-{
-    public Color VertexColor { get => vertices.Color; set => vertices.Color = value; }
-    public Color LineColor { get => line.Color; set => line.Color = value; }
-
-    public bool RenderLine { get; set; } = true;
-    public bool RenderVertices { get; set; } = true;
-
-    public List<T> vertexList = new List<T>();
-
-    protected readonly RenderableObject line;
-    protected readonly RenderableObject vertices;
-
-    protected RenderableLine(Color lineColor, Color vertexColor)
-    {
-        line = new RenderableObject(lineColor);
-        vertices = new RenderableObject(vertexColor);
-    }
-
-    public virtual void Render()
-    {
-        if (RenderVertices) vertices.RenderNow();
-        if (RenderLine) line.RenderNow();
-    }
-
-    public abstract void PushVertex(T vertex);
-
-    public abstract void InsertVertex(int index, T vertex);
-
-    public abstract T PopVertex();
-
-    public abstract T RemoveVertex(int index);
-
-    public abstract void UpdateMeshes(float radius, int resolution);
-
-    public abstract void Clear();
-}
 
 /// <summary>
 /// 
@@ -177,7 +8,10 @@ public abstract class RenderableLine<T> where T : struct
 [System.Serializable]
 public class Polyline2D : RenderableLine<Vector2>
 {
-    public Polyline2D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
+    public Polyline2D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor)
+    {
+        CanvasPlaneNormal = -Vector3.forward; /// Camera looking at the forward (+Z) axis. Points laid in the XY plane.
+    }
 
     public override void PushVertex(Vector2 vertex)
     {
@@ -210,7 +44,7 @@ public class Polyline2D : RenderableLine<Vector2>
     public override void UpdateMeshes(float radius, int resolution)
     {
         line.Mesh = RenderableObject.CreateLineMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList());
-        vertices.Mesh = RenderableObject.CreateCirclesMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), -Vector3.forward, radius, resolution);
+        vertices.Mesh = RenderableObject.CreateCirclesMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), CanvasPlaneNormal, radius, resolution);
     }
 }
 
@@ -259,6 +93,8 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
         middlePoints = new RenderableObject(handleColor);
         Smoothness = smoothness;
         Continuity = continuity;
+
+        CanvasPlaneNormal = -Vector3.forward; /// Camera looking at the forward (+Z) axis. Points laid in the XY plane.
     }
 
     public abstract Vector2 Evaluate(int curveIndex, float t);
@@ -268,7 +104,7 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
     protected abstract void UpdateHandles(int curveIndex);
 
     /// <summary>
-    /// Recreates all handles.
+    /// Updates all handles.
     /// </summary>
     /// <param name="smoothness">Curve smoothness</param>
     public void UpdateHandles(float smoothness, GeometricContinuity g)
@@ -351,7 +187,7 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
 
         if (vertexList.Count == 0) return;
 
-        vertices.Mesh = RenderableObject.CreateCirclesMesh(vertexList, -Vector3.forward, radius, resolution);
+        vertices.Mesh = RenderableObject.CreateCirclesMesh(vertexList, CanvasPlaneNormal, radius, resolution);
 
         if (vertexList.Count > 1)
         {
@@ -383,8 +219,8 @@ public abstract class GenericBezierSpline2D : RenderableLine<Vector2>
             line.Mesh = RenderableObject.CreateLineMesh(vertexList);
             curve.Mesh = RenderableObject.CreateLineMesh(curveVertexList);
             controlPolygon.Mesh = RenderableObject.CreateLineMesh(ctrlPolyVertexList);
-            handles.Mesh = RenderableObject.CreateCirclesMesh(handleList, -Vector3.forward, radius, resolution, 0.8f);
-            middlePoints.Mesh = RenderableObject.CreateCirclesMesh(middlePointsVertexList, -Vector3.forward, radius, resolution, 0.35f);
+            handles.Mesh = RenderableObject.CreateCirclesMesh(handleList, CanvasPlaneNormal, radius, resolution, 0.8f);
+            middlePoints.Mesh = RenderableObject.CreateCirclesMesh(middlePointsVertexList, CanvasPlaneNormal, radius, resolution, 0.35f);
 
             /// Create handle lines mesh
             {
@@ -541,7 +377,7 @@ public class CubicBezierSpline2D : GenericBezierSpline2D
             }
 
             if (inflectionPointsVertexList.Count > 0)
-                inflectionPoints.Mesh = RenderableObject.CreateCirclesMesh(inflectionPointsVertexList, -Vector3.forward, radius, resolution, 0.5f);
+                inflectionPoints.Mesh = RenderableObject.CreateCirclesMesh(inflectionPointsVertexList, CanvasPlaneNormal, radius, resolution, 0.5f);
         }
     }
 
@@ -649,26 +485,6 @@ public class QuadraticBezierSpline2D : GenericBezierSpline2D
             2 * t * u * p1 + /// 2t * (1 - t)
             t * t * p2;  /// t^2
     }
-
-    //private float Cross(Vector2 a, Vector2 b)
-    //{
-    //    return a.x * b.y - a.y * b.x;
-    //}
-
-    //protected override Vector2 GetInflectionPointParameter(int curveIndex)
-    //{
-    //    Vector2 p0 = vertexList[curveIndex];
-    //    Vector2 p1 = handleList[curveIndex];
-    //    Vector2 p2 = vertexList[curveIndex + 1];
-
-    //    float a = Cross(p0, p1);
-    //    float b = Cross(p2, p0);
-    //    float c = Cross(p1, p2);
-
-    //    float d = a + b + c;
-
-    //    return Vector2.one * (4 * d);
-    //}
 
     protected override void UpdateHandles(int curveIndex)
     {

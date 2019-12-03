@@ -2,11 +2,86 @@
 using UnityEngine;
 using System.Linq;
 
+public interface IVector
+{
+    float X { get; set; }
+    float Y { get; set; }
+    float Z { get; set; }
+
+    Vector2 XY { get; }
+    Vector2 XZ { get; }
+    Vector2 YZ { get; }
+
+    Vector2 Vector2 { get; }
+    Vector3 Vector3 { get; }
+}
+
+public struct Vector3D : IVector
+{
+    public Vector3 Value { get; set; }
+
+    public float X { get => Value.x; set => Value = new Vector3(value, Value.y, Value.z); }
+    public float Y { get => Value.y; set => Value = new Vector3(Value.x, value, Value.z); }
+    public float Z { get => Value.z; set => Value = new Vector3(Value.x, Value.y, value); }
+
+    public Vector2 XY => new Vector2(Value.x, Value.y);
+    public Vector2 XZ => new Vector2(Value.x, Value.z);
+    public Vector2 YZ => new Vector2(Value.y, Value.z);
+
+    public Vector2 Vector2 => Value;
+    public Vector3 Vector3 => Value;
+
+    public static implicit operator Vector3(Vector3D vec3d) { return vec3d.Vector3; }
+    public static implicit operator Vector3D(Vector3 vec3) { return new Vector3D() { Value = vec3 }; }
+
+    public static Vector3 operator +(Vector3D lhs, Vector3D rhs) { return lhs.Value + rhs.Value; }
+    public static Vector3 operator +(Vector3 lhs, Vector3D rhs) { return lhs + rhs.Value; }
+    public static Vector3 operator +(Vector3D lhs, Vector3 rhs) { return lhs.Value + rhs; }
+    public static Vector3 operator -(Vector3D lhs, Vector3D rhs) { return lhs.Value - rhs.Value; }
+    public static Vector3 operator -(Vector3 lhs, Vector3D rhs) { return lhs - rhs.Value; }
+    public static Vector3 operator -(Vector3D lhs, Vector3 rhs) { return lhs.Value - rhs; }
+    public static Vector3 operator *(Vector3D lhs, float rhs) { return lhs.Value * rhs; }
+    public static Vector3 operator *(float lhs, Vector3D rhs) { return lhs * rhs.Value; }
+    public static Vector3 operator *(Vector3D lhs, int rhs) { return lhs.Value * rhs; }
+    public static Vector3 operator *(int lhs, Vector3D rhs) { return lhs * rhs.Value; }
+}
+
+public struct Vector2D : IVector
+{
+    public Vector2 Value { get; set; }
+
+    public float X { get => Value.x; set => Value = new Vector2(value, Value.y); }
+    public float Y { get => Value.y; set => Value = new Vector2(Value.x, value); }
+    public float Z { get => 0f; set => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); }
+    //public float Z { get => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); set => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); }
+
+    public Vector2 XY => new Vector2(Value.x, Value.y);
+    public Vector2 XZ => new Vector2(Value.x, Z);
+    public Vector2 YZ => new Vector2(Value.y, Z);
+
+    public Vector2 Vector2 => Value;
+    public Vector3 Vector3 => Value;
+
+    public static implicit operator Vector2(Vector2D vec2d) { return vec2d.Vector2; }
+    public static implicit operator Vector2D(Vector2 vec2) { return new Vector2D() { Value = vec2 }; }
+
+    public static Vector2 operator +(Vector2D lhs, Vector2D rhs) { return lhs.Value + rhs.Value; }
+    public static Vector2 operator +(Vector2 lhs, Vector2D rhs) { return lhs + rhs.Value; }
+    public static Vector2 operator +(Vector2D lhs, Vector2 rhs) { return lhs.Value + rhs; }
+    public static Vector2 operator -(Vector2D lhs, Vector2D rhs) { return lhs.Value - rhs.Value; }
+    public static Vector2 operator -(Vector2 lhs, Vector2D rhs) { return lhs - rhs.Value; }
+    public static Vector2 operator -(Vector2D lhs, Vector2 rhs) { return lhs.Value - rhs; }
+    public static Vector2 operator *(Vector2D lhs, float rhs) { return lhs.Value * rhs; }
+    public static Vector2 operator *(float lhs, Vector2D rhs) { return lhs * rhs.Value; }
+    public static Vector2 operator *(Vector2D lhs, int rhs) { return lhs.Value * rhs; }
+    public static Vector2 operator *(int lhs, Vector2D rhs) { return lhs * rhs.Value; }
+}
+
 /// <summary>
 /// 
 /// </summary>
 /// <typeparam name="T">Vector2 or Vector3</typeparam>
-public abstract class RenderableLine<T> where T : struct
+public abstract class RenderableLine<T> where T : IVector
 {
     public Vector3 CanvasPlaneNormal { get; set; } = Vector3.up;
     public Color VertexColor { get => vertices.Color; set => vertices.Color = value; }
@@ -55,6 +130,8 @@ public class RenderableObject
     public Mesh Mesh { get; set; }
 
     private static Mesh SphereMesh = GameObject.CreatePrimitive(PrimitiveType.Sphere).GetComponent<MeshFilter>().sharedMesh;
+    private static Mesh CapsuleMesh = GameObject.CreatePrimitive(PrimitiveType.Capsule).GetComponent<MeshFilter>().sharedMesh;
+    private static Mesh CubeMesh = GameObject.CreatePrimitive(PrimitiveType.Cube).GetComponent<MeshFilter>().sharedMesh;
 
     public RenderableObject(Color color, bool depthTest)
     {
@@ -97,9 +174,9 @@ public class RenderableObject
         return mesh;
     }
 
-    public static Mesh CreateLineMesh(List<Vector2> vertexList)
+    public static Mesh CreateLineMesh<T>(List<T> vertexList) where T : IVector
     {
-        return CreateLineMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList());
+        return CreateLineMesh(vertexList.Select(v => v.Vector3).ToList());
     }
 
     public static Mesh CreateLineMesh(List<Vector3> vertexList)
@@ -121,12 +198,12 @@ public class RenderableObject
         return CreateMesh(vertexList, meshIndices, MeshTopology.Lines);
     }
 
-    public static Mesh CreateCirclesMesh(List<Vector2> vertexList, Vector3 normal, float radius, int resolution, float scale = 1f)
+    public static Mesh CreateVertexMesh<T>(List<T> vertexList, Vector3 normal, float radius, int resolution, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube) where T : IVector
     {
-        return CreateCirclesMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), normal, radius, resolution, scale);
+        return CreateVertexMesh(vertexList.Select(v => v.Vector3).ToList(), normal, radius, resolution, scale, meshPrimitiveType);
     }
 
-    public static Mesh CreateCirclesMesh(List<Vector3> vertexList, Vector3 normal, float radius, int resolution, float scale = 1f)
+    public static Mesh CreateVertexMesh(List<Vector3> vertexList, Vector3 normal, float radius, int resolution, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
     {
         if (vertexList == null) throw new System.ArgumentNullException("Vertex List cannot be null!");
         if (vertexList.Count == 0) throw new System.ArgumentException("Vertex List is empty!");
@@ -137,20 +214,28 @@ public class RenderableObject
 
         resolution = Mathf.Max(3, Mathf.CeilToInt(resolution * scale));
 
-        Vector3[] ver = SphereMesh.vertices;
-        Vector3[] nor = SphereMesh.normals;
-        int[] ind = SphereMesh.GetIndices(0);
+        Mesh vertexMesh;
+        switch (meshPrimitiveType)
+        {
+            case PrimitiveType.Cube: vertexMesh = CubeMesh; break;
+            case PrimitiveType.Sphere: vertexMesh = SphereMesh; break;
+            case PrimitiveType.Capsule: vertexMesh = CapsuleMesh; break;
+            default: throw new System.ArgumentException("Invalid Mesh Primitive Type (" + meshPrimitiveType.ToString() + ")!");
+        }
+
+        Vector3[] vertices = vertexMesh.vertices;
+        Vector3[] normals = vertexMesh.normals;
+        int[] indices = vertexMesh.GetIndices(0);
 
         List<Vector3> meshVertices = new List<Vector3>();
         List<Vector3> meshNormals = new List<Vector3>();
         List<int> meshIndices = new List<int>();
         for (int i = 0; i < vertexList.Count; i++)
         {
-            meshVertices.AddRange(ver.Select(v => (v * radius) + vertexList[i]));
-            meshNormals.AddRange(nor);
-            meshIndices.AddRange(ind.Select(index => index + ver.Length * i));
+            meshVertices.AddRange(vertices.Select(v => (v * radius * scale) + vertexList[i]));
+            meshNormals.AddRange(normals);
+            meshIndices.AddRange(indices.Select(index => index + vertices.Length * i));
         }
-
 
         Mesh mesh = new Mesh();
         mesh.indexFormat = meshVertices.Count < (2 >> 16) ? UnityEngine.Rendering.IndexFormat.UInt16 : UnityEngine.Rendering.IndexFormat.UInt32;

@@ -516,6 +516,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b783ac144dc7e2e41be3cab7c04cdfa8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  ll: 040000000500000006000000
   splitCurveIndex: 0
   splitCurveParameter: 0.5
   splitAtInflectionPoint: 1
@@ -534,7 +535,7 @@ MonoBehaviour:
   renderHandles: 1
   renderMiddlePoints: 0
   renderInflectionPoints: 0
-  splineSmoothness: 0.6778
+  splineSmoothness: 0.678
   radius: 2
   resolution: 10
   splinesToRender: all

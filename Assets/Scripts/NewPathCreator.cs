@@ -7,6 +7,9 @@ using Newtonsoft.Json;
 
 public class NewPathCreator : MonoBehaviour
 {
+    public List<int> ll = new List<int> { 4, 5, 6 };
+    public List<List<int>> lll = new List<List<int>> { new List<int> { 1, 2, 3 }, new List<int> { 11, 22, 33 } };
+
     [Header("Split Curve")]
     public int splitCurveIndex;
     [Range(0, 1)]
@@ -60,11 +63,11 @@ public class NewPathCreator : MonoBehaviour
     //public bool useBlending = true;
 
     [Space]
-    public List<GenericBezierSpline3D> splines = new List<GenericBezierSpline3D>();
+    public List<GenericBezierSpline<Vector3D>> splines = new List<GenericBezierSpline<Vector3D>>();
 
     public string splinesToRender = "all";
 
-    private GenericBezierSpline3D currentSpline;
+    private GenericBezierSpline<Vector3D> currentSpline;
     //private RenderTexture distanceFieldTexture;
     //private ComputeBuffer splineBuffer;
     //private ComputeBuffer ctrlPtsBuffer;
@@ -122,7 +125,7 @@ public class NewPathCreator : MonoBehaviour
     {
         if (Application.isPlaying)
         {
-            foreach (GenericBezierSpline3D s in splines)
+            foreach (GenericBezierSpline<Vector3D> s in splines)
             {
                 //c.UpdateHandles(splineSmoothness, continuity);
                 s.UpdateMeshes(radius, resolution);
@@ -194,7 +197,7 @@ public class NewPathCreator : MonoBehaviour
 
     public void ClearAll()
     {
-        foreach (GenericBezierSpline3D s in splines)
+        foreach (GenericBezierSpline<Vector3D> s in splines)
         {
             s.Clear();
         }
@@ -312,7 +315,7 @@ public class NewPathCreator : MonoBehaviour
             {
                 if (indicesToRender != null && !indicesToRender.Contains(i)) continue;
 
-                GenericBezierSpline3D c = splines[i];
+                GenericBezierSpline<Vector3D> c = splines[i];
                 c.RenderCurve = renderCurves;
                 c.RenderLine = renderLineSegments;
                 c.RenderControlPolygon = renderContolPolygon;
@@ -347,7 +350,7 @@ public class NewPathCreator : MonoBehaviour
         if (GUILayout.Button("Update Handles"))
         {
             buttonClicked = true;
-            foreach (GenericBezierSpline3D s in splines)
+            foreach (GenericBezierSpline<Vector3D> s in splines)
             {
                 s.UpdateHandles(splineSmoothness, continuity);
                 s.UpdateMeshes(radius, resolution);
@@ -357,7 +360,7 @@ public class NewPathCreator : MonoBehaviour
         {
             buttonClicked = true;
             continuity = continuity == GeometricContinuity.G1 ? GeometricContinuity.G2 : GeometricContinuity.G1;
-            foreach (GenericBezierSpline3D s in splines)
+            foreach (GenericBezierSpline<Vector3D> s in splines)
             {
                 s.UpdateHandles(splineSmoothness, continuity);
                 s.UpdateMeshes(radius, resolution);
@@ -366,15 +369,15 @@ public class NewPathCreator : MonoBehaviour
         if (GUILayout.Button("Split Curve"))
         {
             buttonClicked = true;
-            foreach (GenericBezierSpline3D s in splines)
+            foreach (GenericBezierSpline<Vector3D> s in splines)
             {
                 float t = splitCurveParameter;
                 if (splitAtInflectionPoint && s is CubicBezierSpline3D)
                 {
                     try
                     {
-                        Vector2 p = (s as CubicBezierSpline3D).GetInflectionPointParameter(splitCurveIndex);
-                        t = p.x > 0 ? p.x : p.y;
+                        float[] infPts = (s as CubicBezierSpline3D).GetInflectionPointParameters(splitCurveIndex);
+                        t = infPts.GroupBy(i => i).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First(); /// Gets the most reoccurring inflection point
                     }
                     catch (System.Exception) { }
                 }
@@ -385,10 +388,10 @@ public class NewPathCreator : MonoBehaviour
         }
         if (GUILayout.Button("Cubic to Quadratic"))
         {
-            List<GenericBezierSpline3D> newSplines = new List<GenericBezierSpline3D>();
+            List<GenericBezierSpline<Vector3D>> newSplines = new List<GenericBezierSpline<Vector3D>>();
             buttonClicked = true;
             int index = 0;
-            foreach (GenericBezierSpline3D s in splines)
+            foreach (GenericBezierSpline<Vector3D> s in splines)
             {
                 if (s is CubicBezierSpline3D)
                 {

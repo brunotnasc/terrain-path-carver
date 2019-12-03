@@ -6,265 +6,7 @@ using System.Linq;
 /// 
 /// </summary>
 [System.Serializable]
-public class Polyline3D : RenderableLine<Vector3>
-{
-    public Polyline3D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
-
-    public override void PushVertex(Vector3 vertex)
-    {
-        vertexList.Add(vertex);
-    }
-
-    public override void InsertVertex(int index, Vector3 vertex)
-    {
-        vertexList.Insert(index, vertex);
-    }
-
-    public override Vector3 PopVertex()
-    {
-        return RemoveVertex(vertexList.Count - 1);
-    }
-
-    public override Vector3 RemoveVertex(int index)
-    {
-        if (vertexList.Count == 0) throw new System.InvalidOperationException("Vertex List is empty!");
-        Vector3 vertex = vertexList.Last();
-        vertexList.RemoveAt(vertexList.Count - 1);
-        return vertex;
-    }
-
-    public override void Clear()
-    {
-        vertexList.Clear();
-    }
-
-    public override void UpdateMeshes(float radius, int resolution)
-    {
-        line.Mesh = RenderableObject.CreateLineMesh(vertexList);
-        vertices.Mesh = RenderableObject.CreateCirclesMesh(vertexList, CanvasPlaneNormal, radius, resolution);
-    }
-}
-
-/// <summary>
-/// 
-/// </summary>
-[System.Serializable]
-public abstract class GenericBezierSpline3D : RenderableLine<Vector3>
-{
-    public readonly int Degree;
-
-    public Color CurveColor { get => curve.Color; set => curve.Color = value; }
-    public Color ControlPolygonColor { get => controlPolygon.Color; set => controlPolygon.Color = value; }
-    public Color HandleColor { get => handles.Color; set => handles.Color = value; }
-    public Color HandleLinesColor { get => handleLines.Color; set => handleLines.Color = value; }
-    public Color MiddlePointsColor { get => middlePoints.Color; set => middlePoints.Color = value; }
-    public bool RenderCurve { get; set; } = true;
-    public bool RenderControlPolygon { get; set; } = true;
-    public bool RenderHandles { get; set; } = true;
-    public bool RenderHandleLines { get; set; } = true;
-    public bool RenderMiddlePoints { get; set; } = true;
-    public float Smoothness { get; set; }
-    public GeometricContinuity Continuity { get; set; }
-
-    public List<Vector3> handleList = new List<Vector3>();
-
-    private readonly RenderableObject curve;
-    private readonly RenderableObject controlPolygon;
-    private readonly RenderableObject handles;
-    private readonly RenderableObject handleLines;
-    private readonly RenderableObject middlePoints;
-
-    protected GenericBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, int degree, GeometricContinuity continuity)
-        : base(curveColor, controlPointColor)
-    {
-        if (degree != 2 && degree != 3) throw new System.ArgumentException("Degree must be 2 or 3!");
-
-        Degree = degree;
-        curve = new RenderableObject(LineColor, false);
-        Color handleColor = VertexColor * 0.5f;
-        controlPolygon = new RenderableObject(handleColor, false);
-        handles = new RenderableObject(handleColor, true);
-        handleLines = new RenderableObject(handleColor, false);
-        middlePoints = new RenderableObject(handleColor, true);
-        Smoothness = smoothness;
-        Continuity = continuity;
-    }
-
-    public abstract Vector3 Evaluate(int curveIndex, float t);
-
-    public abstract void SplitCurve(int curveIndex, float t);
-
-    protected abstract void UpdateHandles(int curveIndex);
-
-    /// <summary>
-    /// Updates all handles.
-    /// </summary>
-    /// <param name="smoothness">Curve smoothness</param>
-    public void UpdateHandles(float smoothness, GeometricContinuity g)
-    {
-        Smoothness = smoothness;
-        Continuity = g;
-
-        for (int i = 0; i < (vertexList.Count - 1); i++)
-        {
-            UpdateHandles(i);
-        }
-    }
-
-    public override void PushVertex(Vector3 vertex)
-    {
-        vertexList.Add(vertex);
-        if (vertexList.Count > 1)
-        {
-            /// Add placeholder handles, for list allocation purposes.
-            for (int i = 0; i < (Degree - 1); i++, handleList.Add(Vector3.zero)) ;
-            /// Update the previous Bézier curve (if it exists) and newly create one.
-            if (vertexList.Count > 2) UpdateHandles(vertexList.Count - 3); /// Previous
-            UpdateHandles(vertexList.Count - 2); /// Current
-        }
-    }
-
-    public override void InsertVertex(int index, Vector3 vertex)
-    {
-        vertexList.Insert(index, vertex);
-        if (vertexList.Count > 1)
-        {
-            /// Add placeholder handles, for list allocation purposes.
-            for (int i = 0; i < (Degree - 1); i++, handleList.Insert(index * (Degree - 1), Vector3.zero)) ;
-            /// Update the previous Bézier curve (if it exists), the newly create one, and the next (if it exists).
-            if (index > 1) UpdateHandles(index - 2); /// Previous
-            UpdateHandles(index - 1); /// Current
-            if (index < (vertexList.Count - 1)) UpdateHandles(index); /// Next
-        }
-    }
-
-    public override Vector3 PopVertex()
-    {
-        return RemoveVertex(vertexList.Count - 1);
-    }
-
-    public override Vector3 RemoveVertex(int index)
-    {
-        if (vertexList.Count == 0) throw new System.InvalidOperationException("Vertex List is empty!");
-        Vector3 vertex = vertexList.Last();
-        vertexList.RemoveAt(vertexList.Count - 1);
-        if (vertexList.Count > 0)
-        {
-            /// Remove handles
-            for (int i = 0; i < (Degree - 1) && index > 0; i++, handleList.RemoveAt((index - 1) * (Degree - 1))) ;
-            /// Update the previous Bézier curve (if it exists), the newly create one, and the next (if it exists).
-            if (index > 1) UpdateHandles(index - 2); /// Previous
-            if (index > 0 && index <= (vertexList.Count - 1)) UpdateHandles(index - 1); /// Current
-            if (index < (vertexList.Count - 1)) UpdateHandles(index); /// Next
-        }
-        return vertex;
-    }
-
-    public override void Clear()
-    {
-        vertexList.Clear();
-        handleList.Clear();
-    }
-
-    public override void UpdateMeshes(float radius, int resolution)
-    {
-        const int CurveResolution = 50;
-
-        vertices.Mesh = null;
-        handles.Mesh = null;
-        line.Mesh = null;
-        curve.Mesh = null;
-        controlPolygon.Mesh = null;
-        handleLines.Mesh = null;
-        middlePoints.Mesh = null;
-
-        if (vertexList.Count == 0) return;
-
-        vertices.Mesh = RenderableObject.CreateCirclesMesh(vertexList, CanvasPlaneNormal, radius, resolution);
-
-        if (vertexList.Count > 1)
-        {
-            List<Vector3> curveVertexList = new List<Vector3>((vertexList.Count - 1) * Degree + 1);
-            List<Vector3> ctrlPolyVertexList = new List<Vector3>(vertexList.Count + handleList.Count);
-            List<Vector3> middlePointsVertexList = new List<Vector3>(vertexList.Count - 1);
-
-            for (int i = 0; i < (vertexList.Count - 1); i++)
-            {
-                middlePointsVertexList.Add(Evaluate(i, 0.5f));
-                ctrlPolyVertexList.Add(vertexList[i]);
-                ctrlPolyVertexList.Add(handleList[i * (Degree - 1)]);
-                if (Degree == 3) ctrlPolyVertexList.Add(handleList[i * 2 + 1]);
-
-                for (int j = 0; j < CurveResolution; j++)
-                {
-                    float ta = (float)j / CurveResolution;
-                    float tb = (float)(j + 1) / CurveResolution;
-
-                    Vector3 a = Evaluate(i, ta);
-                    Vector3 b = Evaluate(i, tb);
-
-                    curveVertexList.Add(a);
-                    if (i < (vertexList.Count - 1)) curveVertexList.Add(b);
-                }
-            }
-            ctrlPolyVertexList.Add(vertexList.Last());
-
-            line.Mesh = RenderableObject.CreateLineMesh(vertexList);
-            curve.Mesh = RenderableObject.CreateLineMesh(curveVertexList);
-            controlPolygon.Mesh = RenderableObject.CreateLineMesh(ctrlPolyVertexList);
-            handles.Mesh = RenderableObject.CreateCirclesMesh(handleList, CanvasPlaneNormal, radius, resolution, 0.8f);
-            middlePoints.Mesh = RenderableObject.CreateCirclesMesh(middlePointsVertexList, CanvasPlaneNormal, radius, resolution, 0.35f);
-
-            /// Create handle lines mesh
-            {
-                List<Vector3> meshVertexList = new List<Vector3>((vertexList.Count - 1) * Degree + 1);
-                int[] meshIndices = new int[(vertexList.Count - 1) * 4];
-                for (int i = 0; i < (vertexList.Count - 1); i++)
-                {
-                    meshVertexList.Add(vertexList[i]);
-                    meshVertexList.Add(handleList[i * (Degree - 1)]);
-                    if (Degree == 3) meshVertexList.Add(handleList[i * 2 + 1]);
-
-                    int j = i * 4;
-                    int k = i * Degree;
-                    meshIndices[j] = k;
-                    meshIndices[j + 1] = k + 1;
-                    meshIndices[j + 2] = k + Degree - 1;
-                    meshIndices[j + 3] = k + Degree;
-                }
-                meshVertexList.Add(vertexList.Last());
-                handleLines.Mesh = RenderableObject.CreateMesh(meshVertexList, meshIndices, MeshTopology.Lines);
-            }
-        }
-    }
-
-    public override void Render()
-    {
-        base.Render();
-        if (RenderHandles) handles.RenderNow();
-        if (RenderHandleLines) handleLines.RenderNow();
-        if (RenderControlPolygon) controlPolygon.RenderNow();
-        if (RenderCurve) curve.RenderNow();
-        if (RenderMiddlePoints) middlePoints.RenderNow();
-    }
-
-    protected void ValidateCurveIndex(int curveIndex)
-    {
-        if (curveIndex < 0 || curveIndex >= (vertexList.Count - 1))
-            throw new System.ArgumentException(string.Format("Curve Index ({0}) out of the range [{1}, {2}]!", curveIndex, 0, (vertexList.Count - 1)));
-    }
-
-    public static float Cross2D(Vector2 a, Vector2 b)
-    {
-        return a.x * b.y - a.y * b.x;
-    }
-}
-
-/// <summary>
-/// 
-/// </summary>
-[System.Serializable]
-public class CubicBezierSpline3D : GenericBezierSpline3D
+public class CubicBezierSpline3D : GenericBezierSpline<Vector3D>
 {
     public Color InflectionPointsColor { get => inflectionPoints.Color; set => inflectionPoints.Color = value; }
     public bool RenderInflectionPoints { get; set; } = true;
@@ -274,10 +16,10 @@ public class CubicBezierSpline3D : GenericBezierSpline3D
     public CubicBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
     : base(curveColor, controlPointColor, smoothness, 3, continuity)
     {
-        inflectionPoints = new RenderableObject(VertexColor * 0.5f, true);
+        inflectionPoints = new RenderableObject(VertexColor * 1f, true);
     }
 
-    public override Vector3 Evaluate(int curveIndex, float t)
+    public override Vector3D Evaluate(int curveIndex, float t)
     {
         ValidateCurveIndex(curveIndex);
 
@@ -294,22 +36,18 @@ public class CubicBezierSpline3D : GenericBezierSpline3D
             t * t * t * p3;  /// t^3
     }
 
-    public Vector3 GetInflectionPointParameter(int curveIndex)
+    public enum Plane { XY, XZ, YZ };
+
+    //private float[] GetRootsPlanar(Vector3 coefA, Vector3 coefB, Vector3 coefC, System.Func<Vector3, Vector2> ToVector2)
+    //{
+    //    return GetRootsPlanar(ToVector2(coefA), ToVector2(coefB), ToVector2(coefC));
+    //}
+
+    private float[] GetRootsPlanar(Vector2 coefA, Vector2 coefB, Vector2 coefC)
     {
-        ValidateCurveIndex(curveIndex);
-
-        Vector3 p0 = vertexList[curveIndex];
-        Vector3 p1 = handleList[curveIndex * 2];
-        Vector3 p2 = handleList[curveIndex * 2 + 1];
-        Vector3 p3 = vertexList[curveIndex + 1];
-
-        Vector3 a = -1 * p0 + 3 * p1 - 3 * p2 + p3;
-        Vector3 b = 3 * p0 - 6 * p1 + 3 * p2;
-        Vector3 c = -3 * p0 + 3 * p1;
-
-        float A = 6 * (a.y * b.x - a.x * b.y);
-        float B = 6 * (a.y * c.x - a.x * c.y);
-        float C = 2 * (b.y * c.x - b.x * c.y);
+        float A = 6 * (coefA.y * coefB.x - coefA.x * coefB.y);
+        float B = 6 * (coefA.y * coefC.x - coefA.x * coefC.y);
+        float C = 2 * (coefB.y * coefC.x - coefB.x * coefC.y);
 
         if (Mathf.Abs(A) < 0.000001f) throw new System.Exception("Curve doesn't have roots! (A == 0)");
 
@@ -325,7 +63,33 @@ public class CubicBezierSpline3D : GenericBezierSpline3D
 
         if (r1 < 0 && r2 < 0) throw new System.Exception("Curve doesn't have roots in the interval ]0,1[!");
 
-        return new Vector2(r1, r2);
+        List<float> infPts = new List<float>();
+        if (r1 > 0) infPts.Add(r1);
+        if (r2 > 0) infPts.Add(r2);
+        return infPts.ToArray();
+    }
+
+    public float[] GetInflectionPointParameters(int curveIndex)
+    {
+        ValidateCurveIndex(curveIndex);
+
+        Vector3 p0 = vertexList[curveIndex];
+        Vector3 p1 = handleList[curveIndex * 2];
+        Vector3 p2 = handleList[curveIndex * 2 + 1];
+        Vector3 p3 = vertexList[curveIndex + 1];
+
+        Vector3 coefA = -1 * p0 + 3 * p1 - 3 * p2 + p3;
+        Vector3 coefB = 3 * p0 - 6 * p1 + 3 * p2;
+        Vector3 coefC = -3 * p0 + 3 * p1;
+
+        List<float> infPts = new List<float>();
+        try { infPts.AddRange(GetRootsPlanar(coefA.XY(), coefB.XY(), coefC.XY())); } catch (System.Exception) { }
+        try { infPts.AddRange(GetRootsPlanar(coefA.XZ(), coefB.XZ(), coefC.XZ())); } catch (System.Exception) { }
+        try { infPts.AddRange(GetRootsPlanar(coefA.YZ(), coefB.YZ(), coefC.YZ())); } catch (System.Exception) { }
+        //try { infPts.AddRange(GetRootsPlanar(coefA, coefB, coefC, (Vector3 v) => v.XY())); } catch (System.Exception) { }
+        //try { infPts.AddRange(GetRootsPlanar(coefA, coefB, coefC, (Vector3 v) => v.XZ())); } catch (System.Exception) { }
+        //try { infPts.AddRange(GetRootsPlanar(coefA, coefB, coefC, (Vector3 v) => v.YZ())); } catch (System.Exception) { }
+        return infPts.ToArray();
     }
 
     protected override void UpdateHandles(int curveIndex)
@@ -361,16 +125,16 @@ public class CubicBezierSpline3D : GenericBezierSpline3D
             {
                 try
                 {
-                    Vector2 inflections = GetInflectionPointParameter(i);
-                    if (inflections.x > 0 && inflections.x < 1)
-                        inflectionPointsVertexList.Add(Evaluate(i, inflections.x));
-                    if ((inflections.y > 0 && inflections.y < 1) && inflections.x != inflections.y) inflectionPointsVertexList.Add(Evaluate(i, inflections.y));
+                    foreach (float infPt in GetInflectionPointParameters(i).Distinct())
+                    {
+                        inflectionPointsVertexList.Add(Evaluate(i, infPt));
+                    }
                 }
                 catch (System.Exception) { }
             }
 
             if (inflectionPointsVertexList.Count > 0)
-                inflectionPoints.Mesh = RenderableObject.CreateCirclesMesh(inflectionPointsVertexList, CanvasPlaneNormal, radius, resolution, 0.5f);
+                inflectionPoints.Mesh = RenderableObject.CreateVertexMesh(inflectionPointsVertexList, CanvasPlaneNormal, radius, resolution, 0.5f, PrimitiveType.Cube);
         }
     }
 
@@ -411,7 +175,7 @@ public class CubicBezierSpline3D : GenericBezierSpline3D
 /// 
 /// </summary>
 [System.Serializable]
-public class QuadraticBezierSpline3D : GenericBezierSpline3D
+public class QuadraticBezierSpline3D : GenericBezierSpline<Vector3D>
 {
     public QuadraticBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
         : base(curveColor, controlPointColor, smoothness, 2, continuity) { }
@@ -426,11 +190,10 @@ public class QuadraticBezierSpline3D : GenericBezierSpline3D
         int curveCount = tmpCubic.vertexList.Count - 1;
         for (int i = 0; i < curveCount; i++)
         {
-            float t = 0.5f;
+            float t = 0.5f; /// If there are no inflection points, split the curve at the midpoint
             try
             {
-                Vector2 p = tmpCubic.GetInflectionPointParameter(i * 2);
-                t = p.x > 0 ? p.x : p.y;
+                t = tmpCubic.GetInflectionPointParameters(i * 2).First(); /// The curve will be split at the first inflection point (most will only have one, anyway). TODO: split at both inflection points
             }
             catch (System.Exception) { }
 
@@ -450,7 +213,7 @@ public class QuadraticBezierSpline3D : GenericBezierSpline3D
 
     public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline) : this(cubicSpline, cubicSpline.CurveColor, cubicSpline.VertexColor) { }
 
-    private Vector2 DeriveHandleFromCubicCurve(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
+    private Vector3 DeriveHandleFromCubicCurve(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
     {
         Vector3 A = p0;
         Vector3 B = p1 - p0;
@@ -464,7 +227,7 @@ public class QuadraticBezierSpline3D : GenericBezierSpline3D
         return C + u * D;
     }
 
-    public override Vector3 Evaluate(int curveIndex, float t)
+    public override Vector3D Evaluate(int curveIndex, float t)
     {
         ValidateCurveIndex(curveIndex);
 
@@ -511,5 +274,48 @@ public class QuadraticBezierSpline3D : GenericBezierSpline3D
         handleList[curveIndex] = q0;
         /// Second curve new handle
         handleList.Insert(newCurveIndex, q1);
+    }
+}
+
+/// <summary>
+/// 
+/// </summary>
+[System.Serializable]
+public class Polyline3D : RenderableLine<Vector3D>
+{
+    public Polyline3D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
+
+    public override void PushVertex(Vector3D vertex)
+    {
+        vertexList.Add(vertex);
+    }
+
+    public override void InsertVertex(int index, Vector3D vertex)
+    {
+        vertexList.Insert(index, vertex);
+    }
+
+    public override Vector3D PopVertex()
+    {
+        return RemoveVertex(vertexList.Count - 1);
+    }
+
+    public override Vector3D RemoveVertex(int index)
+    {
+        if (vertexList.Count == 0) throw new System.InvalidOperationException("Vertex List is empty!");
+        Vector3D vertex = vertexList.Last();
+        vertexList.RemoveAt(vertexList.Count - 1);
+        return vertex;
+    }
+
+    public override void Clear()
+    {
+        vertexList.Clear();
+    }
+
+    public override void UpdateMeshes(float radius, int resolution)
+    {
+        line.Mesh = RenderableObject.CreateLineMesh(vertexList);
+        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, CanvasPlaneNormal, radius, resolution, 1f, PrimitiveType.Sphere);
     }
 }

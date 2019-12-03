@@ -14,7 +14,7 @@ public class VectorFeatureManager : MonoBehaviour
             return new Vector2(transform.lossyScale.x / hashSize, transform.lossyScale.z / hashSize);
         }
     }
-    
+
     private List<int>[] hash;
 
     private int HashFunction(Vector3 point)
@@ -80,9 +80,19 @@ public class VectorFeatureManager : MonoBehaviour
 
 public static class GeometryExtensions
 {
+    public static Vector2 XY(this Vector3 vec)
+    {
+        return new Vector2(vec.x, vec.y);
+    }
+
     public static Vector2 XZ(this Vector3 vec)
     {
         return new Vector2(vec.x, vec.z);
+    }
+
+    public static Vector2 YZ(this Vector3 vec)
+    {
+        return new Vector2(vec.y, vec.z);
     }
 }
 

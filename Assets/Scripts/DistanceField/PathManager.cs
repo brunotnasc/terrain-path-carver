@@ -69,11 +69,11 @@ public class PathManager : MonoBehaviour
     public bool useBlending = true;
 
     [Space]
-    public List<GenericBezierSpline2D> splines = new List<GenericBezierSpline2D>();
+    public List<GenericBezierSpline<Vector2D>> splines = new List<GenericBezierSpline<Vector2D>>();
 
     public string splinesToRender = "all";
 
-    private GenericBezierSpline2D currentSpline;
+    private GenericBezierSpline<Vector2D> currentSpline;
     private RenderTexture distanceFieldTexture;
     private ComputeBuffer splineBuffer;
     private ComputeBuffer ctrlPtsBuffer;
@@ -124,7 +124,7 @@ public class PathManager : MonoBehaviour
     {
         if (Application.isPlaying)
         {
-            foreach (GenericBezierSpline2D c in splines)
+            foreach (GenericBezierSpline<Vector2D> c in splines)
             {
                 //c.UpdateHandles(splineSmoothness, continuity);
                 c.UpdateMeshes(radius, resolution);
@@ -192,7 +192,7 @@ public class PathManager : MonoBehaviour
 
     public void ClearAll()
     {
-        foreach (GenericBezierSpline2D c in splines)
+        foreach (GenericBezierSpline<Vector2D> c in splines)
         {
             c.Clear();
         }
@@ -213,7 +213,7 @@ public class PathManager : MonoBehaviour
         List<Vector2> ctrlPts = new List<Vector2>();
         List<SplineData> splineData = new List<SplineData>();
 
-        foreach (GenericBezierSpline2D c in this.splines)
+        foreach (GenericBezierSpline<Vector2D> c in this.splines)
         {
             if (c.vertexList.Count == 0) continue;
 
@@ -310,7 +310,7 @@ public class PathManager : MonoBehaviour
             {
                 if (indicesToRender != null && !indicesToRender.Contains(i)) continue;
 
-                GenericBezierSpline2D c = splines[i];
+                GenericBezierSpline<Vector2D> c = splines[i];
                 c.RenderCurve = renderCurves;
                 c.RenderLine = renderLineSegments;
                 c.RenderControlPolygon = renderContolPolygon;
@@ -345,7 +345,7 @@ public class PathManager : MonoBehaviour
         if (GUILayout.Button("Update Handles"))
         {
             buttonClicked = true;
-            foreach (GenericBezierSpline2D c in splines)
+            foreach (GenericBezierSpline<Vector2D> c in splines)
             {
                 c.UpdateHandles(splineSmoothness, continuity);
                 c.UpdateMeshes(radius, resolution);
@@ -355,7 +355,7 @@ public class PathManager : MonoBehaviour
         {
             buttonClicked = true;
             continuity = continuity == GeometricContinuity.G1 ? GeometricContinuity.G2 : GeometricContinuity.G1;
-            foreach (GenericBezierSpline2D c in splines)
+            foreach (GenericBezierSpline<Vector2D> c in splines)
             {
                 c.UpdateHandles(splineSmoothness, continuity);
                 c.UpdateMeshes(radius, resolution);
@@ -364,7 +364,7 @@ public class PathManager : MonoBehaviour
         if (GUILayout.Button("Split Curve"))
         {
             buttonClicked = true;
-            foreach (GenericBezierSpline2D c in splines)
+            foreach (GenericBezierSpline<Vector2D> c in splines)
             {
                 float t = splitCurveParameter;
                 if (splitAtInflectionPoint && c is CubicBezierSpline2D)
@@ -383,10 +383,10 @@ public class PathManager : MonoBehaviour
         }
         if (GUILayout.Button("Cubic to Quadratic"))
         {
-            List<GenericBezierSpline2D> newSplines = new List<GenericBezierSpline2D>();
+            List<GenericBezierSpline<Vector2D>> newSplines = new List<GenericBezierSpline<Vector2D>>();
             buttonClicked = true;
             int index = 0;
-            foreach (GenericBezierSpline2D c in splines)
+            foreach (GenericBezierSpline<Vector2D> c in splines)
             {
                 if (c is CubicBezierSpline2D)
                 {

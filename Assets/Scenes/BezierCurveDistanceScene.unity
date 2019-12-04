@@ -138,7 +138,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &573234860
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -326,7 +326,7 @@ MonoBehaviour:
   splitAtInflectionPoint: 1
   pushVertexKey: 306
   popVertexKey: 304
-  clearAllKey: 27
+  clearAllKey: 286
   quadraticModifierKey: 32
   updateDistanceField: 100
   nColors: 3
@@ -337,11 +337,10 @@ MonoBehaviour:
   renderContolPolygon: 0
   renderAnchors: 1
   renderHandles: 1
-  renderMiddlePoints: 1
-  renderInflectionPoints: 1
+  renderMiddlePoints: 0
+  renderInflectionPoints: 0
   splineSmoothness: 0.667
-  radius: 0.1
-  resolution: 10
+  vertexSize: 0.15
   dfWidth: 0.1
   dfSmoothingDistance: 0.5
   curvePolyBlendFactor: 0.1
@@ -349,6 +348,7 @@ MonoBehaviour:
   cutoffValue: 1
   iterations: 20
   useBlending: 1
+  splinesToRender: all
 --- !u!20 &1347376113
 Camera:
   m_ObjectHideFlags: 0

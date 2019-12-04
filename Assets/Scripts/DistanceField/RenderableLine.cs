@@ -12,8 +12,8 @@ public interface IVector
     Vector2 XZ { get; }
     Vector2 YZ { get; }
 
-    Vector2 Vector2 { get; }
-    Vector3 Vector3 { get; }
+    Vector2 Vec2 { get; }
+    Vector3 Vec3 { get; }
 }
 
 public struct Vector3D : IVector
@@ -28,11 +28,12 @@ public struct Vector3D : IVector
     public Vector2 XZ => new Vector2(Value.x, Value.z);
     public Vector2 YZ => new Vector2(Value.y, Value.z);
 
-    public Vector2 Vector2 => Value;
-    public Vector3 Vector3 => Value;
+    public Vector2 Vec2 => Value;
+    public Vector3 Vec3 => Value;
 
-    public static implicit operator Vector3(Vector3D vec3d) { return vec3d.Vector3; }
+    public static implicit operator Vector3(Vector3D vec3d) { return vec3d.Vec3; }
     public static implicit operator Vector3D(Vector3 vec3) { return new Vector3D() { Value = vec3 }; }
+    public static implicit operator Vector3D(Vector2D vec2d) { return new Vector3D() { Value = vec2d.Value }; }
 
     public static Vector3 operator +(Vector3D lhs, Vector3D rhs) { return lhs.Value + rhs.Value; }
     public static Vector3 operator +(Vector3 lhs, Vector3D rhs) { return lhs + rhs.Value; }
@@ -59,11 +60,12 @@ public struct Vector2D : IVector
     public Vector2 XZ => new Vector2(Value.x, Z);
     public Vector2 YZ => new Vector2(Value.y, Z);
 
-    public Vector2 Vector2 => Value;
-    public Vector3 Vector3 => Value;
+    public Vector2 Vec2 => Value;
+    public Vector3 Vec3 => Value;
 
-    public static implicit operator Vector2(Vector2D vec2d) { return vec2d.Vector2; }
+    public static implicit operator Vector2(Vector2D vec2d) { return vec2d.Vec2; }
     public static implicit operator Vector2D(Vector2 vec2) { return new Vector2D() { Value = vec2 }; }
+    public static implicit operator Vector2D(Vector3D vec3d) { return new Vector2D() { Value = vec3d.Value }; }
 
     public static Vector2 operator +(Vector2D lhs, Vector2D rhs) { return lhs.Value + rhs.Value; }
     public static Vector2 operator +(Vector2 lhs, Vector2D rhs) { return lhs + rhs.Value; }
@@ -81,7 +83,7 @@ public struct Vector2D : IVector
 /// 
 /// </summary>
 /// <typeparam name="T">Vector2 or Vector3</typeparam>
-public abstract class RenderableLine<T> where T : IVector
+public abstract class RenderableLine<T> where T : struct
 {
     public Vector3 CanvasPlaneNormal { get; set; } = Vector3.up;
     public Color VertexColor { get => vertices.Color; set => vertices.Color = value; }
@@ -114,7 +116,7 @@ public abstract class RenderableLine<T> where T : IVector
 
     public abstract T RemoveVertex(int index);
 
-    public abstract void UpdateMeshes(float radius, int resolution);
+    public abstract void UpdateMeshes(float vertexSize);
 
     public abstract void Clear();
 }
@@ -129,9 +131,22 @@ public class RenderableObject
     public Material Material { get; }
     public Mesh Mesh { get; set; }
 
-    private static Mesh SphereMesh = GameObject.CreatePrimitive(PrimitiveType.Sphere).GetComponent<MeshFilter>().sharedMesh;
-    private static Mesh CapsuleMesh = GameObject.CreatePrimitive(PrimitiveType.Capsule).GetComponent<MeshFilter>().sharedMesh;
-    private static Mesh CubeMesh = GameObject.CreatePrimitive(PrimitiveType.Cube).GetComponent<MeshFilter>().sharedMesh;
+    private static readonly Mesh SphereMesh;
+    private static readonly Mesh CapsuleMesh;
+    private static readonly Mesh CubeMesh;
+
+    static RenderableObject()
+    {
+        GameObject sphereGO = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        GameObject capsuleGO = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        GameObject cubeGO = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        SphereMesh = sphereGO.GetComponent<MeshFilter>().sharedMesh;
+        CapsuleMesh = capsuleGO.GetComponent<MeshFilter>().sharedMesh;
+        CubeMesh = cubeGO.GetComponent<MeshFilter>().sharedMesh;
+        GameObject.Destroy(sphereGO);
+        GameObject.Destroy(capsuleGO);
+        GameObject.Destroy(cubeGO);
+    }
 
     public RenderableObject(Color color, bool depthTest)
     {
@@ -176,7 +191,7 @@ public class RenderableObject
 
     public static Mesh CreateLineMesh<T>(List<T> vertexList) where T : IVector
     {
-        return CreateLineMesh(vertexList.Select(v => v.Vector3).ToList());
+        return CreateLineMesh(vertexList.Select(v => v.Vec3).ToList());
     }
 
     public static Mesh CreateLineMesh(List<Vector3> vertexList)
@@ -198,21 +213,18 @@ public class RenderableObject
         return CreateMesh(vertexList, meshIndices, MeshTopology.Lines);
     }
 
-    public static Mesh CreateVertexMesh<T>(List<T> vertexList, Vector3 normal, float radius, int resolution, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube) where T : IVector
+    public static Mesh CreateVertexMesh<T>(List<T> vertexList, Vector3 normal, float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube) where T : IVector
     {
-        return CreateVertexMesh(vertexList.Select(v => v.Vector3).ToList(), normal, radius, resolution, scale, meshPrimitiveType);
+        return CreateVertexMesh(vertexList.Select(v => v.Vec3).ToList(), normal, vertexSize, scale, meshPrimitiveType);
     }
 
-    public static Mesh CreateVertexMesh(List<Vector3> vertexList, Vector3 normal, float radius, int resolution, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
+    public static Mesh CreateVertexMesh(List<Vector3> vertexList, Vector3 normal, float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
     {
         if (vertexList == null) throw new System.ArgumentNullException("Vertex List cannot be null!");
         if (vertexList.Count == 0) throw new System.ArgumentException("Vertex List is empty!");
         if (normal.sqrMagnitude == 0f) throw new System.ArgumentException("Normal vector cannot be the null vector!");
-        if (radius <= 0f) throw new System.ArgumentException("Radius must be greater than zero!");
-        if (resolution < 3) throw new System.ArgumentException("Resolution must be greater than two!");
+        if (vertexSize <= 0f) throw new System.ArgumentException("Vertex Size must be greater than zero!");
         if (scale <= 0f) throw new System.ArgumentException("Scale must be greater than zero!");
-
-        resolution = Mathf.Max(3, Mathf.CeilToInt(resolution * scale));
 
         Mesh vertexMesh;
         switch (meshPrimitiveType)
@@ -232,7 +244,7 @@ public class RenderableObject
         List<int> meshIndices = new List<int>();
         for (int i = 0; i < vertexList.Count; i++)
         {
-            meshVertices.AddRange(vertices.Select(v => (v * radius * scale) + vertexList[i]));
+            meshVertices.AddRange(vertices.Select(v => (v * vertexSize * scale) + vertexList[i]));
             meshNormals.AddRange(normals);
             meshIndices.AddRange(indices.Select(index => index + vertices.Length * i));
         }
@@ -246,6 +258,7 @@ public class RenderableObject
         mesh.UploadMeshData(true);
         return mesh;
 
+        //// OLD CODE: generates circles
         //Vector3 y_ = normal.normalized;
         //Vector3 z_ = Vector3.Cross(normal, (normal - Vector3.right).sqrMagnitude < 0.1f ? Vector3.up : Vector3.right).normalized;
         //Vector3 x_ = Vector3.Cross(z_, y_).normalized;

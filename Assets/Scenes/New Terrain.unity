@@ -536,8 +536,7 @@ MonoBehaviour:
   renderMiddlePoints: 0
   renderInflectionPoints: 0
   splineSmoothness: 0.678
-  radius: 2
-  resolution: 10
+  vertexSize: 2
   splinesToRender: all
 --- !u!1 &981161112
 GameObject:

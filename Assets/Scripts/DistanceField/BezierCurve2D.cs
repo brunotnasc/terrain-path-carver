@@ -5,160 +5,46 @@ using System.Linq;
 /// <summary>
 /// 
 /// </summary>
-[System.Serializable]
-public class CubicBezierSpline2D : GenericBezierSpline<Vector2D>
+public class CubicBezierSpline2D : CubicBezierSpline
 {
-    public Color InflectionPointsColor { get => inflectionPoints.Color; set => inflectionPoints.Color = value; }
-    public bool RenderInflectionPoints { get; set; } = true;
-
-    private readonly RenderableObject inflectionPoints;
-
     public CubicBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
-    : base(curveColor, controlPointColor, smoothness, 3, continuity)
+    : base(curveColor, controlPointColor, smoothness, continuity) { }
+
+    public override float[] GetInflectionPointParameters(int curveIndex)
     {
-        inflectionPoints = new RenderableObject(VertexColor * 1f, true);
+        GetInflectionCoefficients(curveIndex, out Vector3 coefA, out Vector3 coefB, out Vector3 coefC);
+
+        List<float> infPts = new List<float>();
+        try { infPts.AddRange(GetRootsPlanar(coefA, coefB, coefC)); } catch (System.Exception) { }
+        return infPts.ToArray();
     }
 
-    public override Vector2D Evaluate(int curveIndex, float t)
+    public override void PushVertex(Vector3 vertex)
     {
-        ValidateCurveIndex(curveIndex);
-
-        Vector2 p0 = vertexList[curveIndex];
-        Vector2 p1 = handleList[curveIndex * 2];
-        Vector2 p2 = handleList[curveIndex * 2 + 1];
-        Vector2 p3 = vertexList[curveIndex + 1];
-
-        float u = (1f - t);
-        return
-            u * u * u * p0 + /// (1 - t)^3
-            3 * t * u * u * p1 + /// 3t * (1 - t)^2
-            3 * t * t * u * p2 + /// 3t^2 * (1 - t)
-            t * t * t * p3;  /// t^3
+        vertex.z = 0f;
+        base.PushVertex(vertex);
     }
 
-    public Vector2 GetInflectionPointParameter(int curveIndex)
+    public override void InsertVertex(int index, Vector3 vertex)
     {
-        ValidateCurveIndex(curveIndex);
-
-        Vector2 p0 = vertexList[curveIndex];
-        Vector2 p1 = handleList[curveIndex * 2];
-        Vector2 p2 = handleList[curveIndex * 2 + 1];
-        Vector2 p3 = vertexList[curveIndex + 1];
-
-        Vector2 a = -1 * p0 + 3 * p1 - 3 * p2 + p3;
-        Vector2 b = 3 * p0 - 6 * p1 + 3 * p2;
-        Vector2 c = -3 * p0 + 3 * p1;
-
-        float A = 6 * (a.y * b.x - a.x * b.y);
-        float B = 6 * (a.y * c.x - a.x * c.y);
-        float C = 2 * (b.y * c.x - b.x * c.y);
-
-        if (Mathf.Abs(A) < 0.000001f) throw new System.Exception("Curve doesn't have roots! (A == 0)");
-
-        float delta = B * B - 4 * A * C;
-
-        if (delta < 0) throw new System.Exception("Curve doesn't have real roots! (delta < 0)");
-
-        float deltaSqrt = Mathf.Sqrt(delta);
-        float r1 = (-1 * B - deltaSqrt) / (2 * A);
-        float r2 = (-1 * B + deltaSqrt) / (2 * A);
-        r1 = (r1 <= 0 || r1 >= 1) ? -1 : r1;
-        r2 = (r2 <= 0 || r2 >= 1) ? -1 : r2;
-
-        if (r1 < 0 && r2 < 0) throw new System.Exception("Curve doesn't have roots in the interval ]0,1[!");
-
-        return new Vector2(r1, r2);
-    }
-
-    protected override void UpdateHandles(int curveIndex)
-    {
-        ValidateCurveIndex(curveIndex);
-
-        Vector2 lineSeg = (vertexList[curveIndex + 1] - vertexList[curveIndex]);
-        Vector2 prevDir = curveIndex > 0 ? (vertexList[curveIndex] - vertexList[curveIndex - 1]) : lineSeg;
-        Vector2 nextDir = curveIndex < (vertexList.Count - 2) ? (vertexList[curveIndex + 2] - vertexList[curveIndex + 1]) : lineSeg;
-
-        float prevHandleDistance = (Continuity == GeometricContinuity.G2 && curveIndex > 0) ?
-            (vertexList[curveIndex] - vertexList[curveIndex - 1]).magnitude * Smoothness * 0.5f :
-            float.PositiveInfinity;
-        float nextHandleDistance = (Continuity == GeometricContinuity.G2 && curveIndex < (vertexList.Count - 2)) ?
-            (vertexList[curveIndex + 2] - vertexList[curveIndex + 1]).magnitude * Smoothness * 0.5f :
-            float.PositiveInfinity;
-
-        float handleDistance = lineSeg.magnitude * Smoothness * 0.5f;
-        handleList[curveIndex * 2] = vertexList[curveIndex] + (lineSeg + prevDir).normalized * Mathf.Min(prevHandleDistance, handleDistance);
-        handleList[curveIndex * 2 + 1] = vertexList[curveIndex + 1] - (lineSeg + nextDir).normalized * Mathf.Min(nextHandleDistance, handleDistance);
-    }
-
-    public override void UpdateMeshes(float radius, int resolution)
-    {
-        base.UpdateMeshes(radius, resolution);
-
-        inflectionPoints.Mesh = null;
-
-        if (vertexList.Count > 1)
-        {
-            List<Vector3> inflectionPointsVertexList = new List<Vector3>(vertexList.Count - 1);
-            for (int i = 0; i < (vertexList.Count - 1); i++)
-            {
-                try
-                {
-                    Vector2 inflections = GetInflectionPointParameter(i);
-                    if (inflections.x > 0 && inflections.x < 1)
-                        inflectionPointsVertexList.Add(Evaluate(i, inflections.x).Vector3);
-                    if ((inflections.y > 0 && inflections.y < 1) && inflections.x != inflections.y) inflectionPointsVertexList.Add(Evaluate(i, inflections.y).Vector3);
-                }
-                catch (System.Exception) { }
-            }
-
-            if (inflectionPointsVertexList.Count > 0)
-                inflectionPoints.Mesh = RenderableObject.CreateVertexMesh(inflectionPointsVertexList, CanvasPlaneNormal, radius, resolution, 0.5f, PrimitiveType.Cube);
-        }
-    }
-
-    public override void Render()
-    {
-        base.Render();
-        if (RenderInflectionPoints) inflectionPoints.RenderNow();
-    }
-
-    public override void SplitCurve(int curveIndex, float t)
-    {
-        ValidateCurveIndex(curveIndex);
-
-        Vector2 p0 = vertexList[curveIndex];
-        Vector2 p1 = handleList[curveIndex * 2];
-        Vector2 p2 = handleList[curveIndex * 2 + 1];
-        Vector2 p3 = vertexList[curveIndex + 1];
-        float u = (1 - t);
-        Vector2 q0 = p0 * u + t * p1;
-        Vector2 q1 = p2 * u + t * p3;
-        Vector2 r0 = p0 * u * u + 2 * t * u * p1 + t * t * p2;
-        Vector2 r1 = p1 * u * u + 2 * t * u * p2 + t * t * p3;
-        Vector2 s = Evaluate(curveIndex, t);
-
-        int newCurveIndex = curveIndex + 1;
-        /// Splitter vertex
-        vertexList.Insert(newCurveIndex, s);
-        /// First curve new handles
-        handleList[curveIndex * 2] = q0;
-        handleList[curveIndex * 2 + 1] = r0;
-        /// Second curve new handles
-        handleList.Insert(newCurveIndex * 2, r1);
-        handleList.Insert(newCurveIndex * 2 + 1, q1);
+        vertex.z = 0f;
+        base.InsertVertex(index, vertex);
     }
 }
 
 /// <summary>
 /// 
 /// </summary>
-[System.Serializable]
-public class QuadraticBezierSpline2D : GenericBezierSpline<Vector2D>
+public class QuadraticBezierSpline2D : QuadraticBezierSpline
 {
     public QuadraticBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
-        : base(curveColor, controlPointColor, smoothness, 2, continuity) { }
+    : base(curveColor, controlPointColor, smoothness, continuity) { }
 
-    public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline, Color curveColor, Color controlPointColor) : this(curveColor, controlPointColor, cubicSpline.Smoothness, cubicSpline.Continuity)
+    public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline, Color curveColor, Color controlPointColor) : base(cubicSpline, curveColor, controlPointColor) { }
+
+    public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline) : base(cubicSpline, cubicSpline.CurveColor, cubicSpline.VertexColor) { }
+
+    protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
         CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.CurveColor, cubicSpline.VertexColor, cubicSpline.Smoothness, cubicSpline.Continuity);
 
@@ -171,8 +57,8 @@ public class QuadraticBezierSpline2D : GenericBezierSpline<Vector2D>
             float t = 0.5f;
             try
             {
-                Vector2 p = tmpCubic.GetInflectionPointParameter(i * 2);
-                t = p.x > 0 ? p.x : p.y;
+                float[] infPts = tmpCubic.GetInflectionPointParameters(i * 2);
+                t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First(); /// Gets the most reoccurring inflection point
             }
             catch (System.Exception) { }
 
@@ -186,27 +72,49 @@ public class QuadraticBezierSpline2D : GenericBezierSpline<Vector2D>
             Vector2 p1 = tmpCubic.handleList[i * 2];
             Vector2 p2 = tmpCubic.handleList[i * 2 + 1];
             Vector2 p3 = tmpCubic.vertexList[i + 1];
-            handleList.Add(DeriveHandleFromCubicCurve(p0, p1, p2, p3));
+            try
+            {
+                handleList.Add(DeriveHandleFromPlanarCubicCurve(p0, p1, p2, p3));
+            }
+            catch (System.Exception)
+            {
+                handleList.Add((p1 + p2) * 0.5f);
+            }
         }
     }
 
-    public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline) : this(cubicSpline, cubicSpline.CurveColor, cubicSpline.VertexColor) { }
-
-    private Vector2 DeriveHandleFromCubicCurve(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)
+    public override void PushVertex(Vector3 vertex)
     {
-        Vector2 A = p0;
-        Vector2 B = p1 - p0;
-        Vector2 C = p3;
-        Vector2 D = p2 - p3;
-
-        if (Mathf.Abs(Cross2D(D, B)) < 0.000001f) throw new System.Exception("Can't derive handle from cubic curve! (D X B == 0)");
-
-        float u = (Cross2D(B, C) + Cross2D(A, B)) / Cross2D(D, B);
-
-        return C + u * D;
+        vertex.z = 0f;
+        base.PushVertex(vertex);
     }
 
-    public override Vector2D Evaluate(int curveIndex, float t)
+    public override void InsertVertex(int index, Vector3 vertex)
+    {
+        vertex.z = 0f;
+        base.InsertVertex(index, vertex);
+    }
+
+    public Vector2 GetClosestPointOnSpline(Vector2 point)
+    {
+        Vector2 closest = default;
+        float minSqrDistance = float.PositiveInfinity;
+
+        for (int i = 0; i < (vertexList.Count - 1); i++)
+        {
+            Vector2 current = Evaluate(i, GetCurveRoots(i, point)[0]);
+            float sqrDistance = (point - current).sqrMagnitude;
+            if (sqrDistance < minSqrDistance)
+            {
+                closest = current;
+                minSqrDistance = sqrDistance;
+            }
+        }
+
+        return closest;
+    }
+
+    public float[] GetCurveRoots(int curveIndex, Vector2 point)
     {
         ValidateCurveIndex(curveIndex);
 
@@ -214,45 +122,49 @@ public class QuadraticBezierSpline2D : GenericBezierSpline<Vector2D>
         Vector2 p1 = handleList[curveIndex];
         Vector2 p2 = vertexList[curveIndex + 1];
 
-        float u = (1f - t);
-        return
-            u * u * p0 + /// (1 - t)^2
-            2 * t * u * p1 + /// 2t * (1 - t)
-            t * t * p2;  /// t^2
-    }
+        Vector2 coefA = +1 * p0 - 2 * p1 + p2;
+        Vector2 coefB = -2 * p0 + 2 * p1;
+        Vector2 coefC = p0;
 
-    protected override void UpdateHandles(int curveIndex)
-    {
-        ValidateCurveIndex(curveIndex);
+        float m = coefA.sqrMagnitude;
+        float n = Vector2.Dot(coefA, coefB);
+        float o = coefB.sqrMagnitude + 2 * Vector2.Dot(coefA, coefC);
+        float p = 2 * Vector2.Dot(coefB, coefC);
+        float q = coefC.sqrMagnitude;
 
-        Vector2 lineSeg = (vertexList[curveIndex + 1] - vertexList[curveIndex]);
-        Vector2 prevDir = curveIndex > 0 ? (vertexList[curveIndex] - handleList[curveIndex - 1]) : lineSeg;
-        Vector2 nextDir = curveIndex < (vertexList.Count - 2) ? (vertexList[curveIndex + 2] - 2 * vertexList[curveIndex + 1] + vertexList[curveIndex]) : lineSeg;
+        /// Cardano's Method
 
-        float handleCollapsingFactor = Mathf.Max(0.25f, Mathf.Abs(Vector2.Dot(prevDir, nextDir)) / (prevDir.magnitude * nextDir.magnitude));
-        float handleDistance = lineSeg.magnitude * Smoothness * handleCollapsingFactor;
-        handleList[curveIndex] = vertexList[curveIndex] + (prevDir).normalized * handleDistance;
-    }
+        float R = (m * n * o - m * m * p - n * n * n) / (8 * m * m * m);
+        float Q = 0.1875f * (2 * m * o - 3 * n * n) / (m * m); /// 0.1875 = 3 / 16
 
-    public override void SplitCurve(int curveIndex, float t)
-    {
-        ValidateCurveIndex(curveIndex);
+        float phi = Mathf.Sqrt(Q * Q * Q + R * R);
 
-        Vector2 p0 = vertexList[curveIndex];
-        Vector2 p1 = handleList[curveIndex];
-        Vector2 p2 = vertexList[curveIndex + 1];
-        float u = (1 - t);
-        Vector2 q0 = p0 * u + t * p1;
-        Vector2 q1 = p1 * u + t * p2;
-        Vector2 s = Evaluate(curveIndex, t);
+        if (phi == float.NaN) throw new System.Exception("(phi == NaN)");
 
-        int newCurveIndex = curveIndex + 1;
-        /// Splitter vertex
-        vertexList.Insert(newCurveIndex, s);
-        /// First curve new handle
-        handleList[curveIndex] = q0;
-        /// Second curve new handle
-        handleList.Insert(newCurveIndex, q1);
+        float S = Mathf.Pow(R + phi, 1 / 3f);
+        float T = Mathf.Pow(R - phi, 1 / 3f);
+
+        float rho = n / (2 * m);
+
+        float realPart = -(S + T) * 0.5f - rho;
+        float imaginaryPart = 0.86602540378443864676372317075294f * (S - T); /// (3^(1/3)) / 2
+        if (imaginaryPart < 0.000001f) throw new System.Exception("Curve (" + curveIndex + ") has more tha one real root! (imaginaryPart == 0)");
+
+        float r1 = S + T - rho;
+        /// Ignoring the imaginary part, for now;
+        float r2 = realPart; /// + i * imaginaryPart;
+        float r3 = realPart; /// - i * imaginaryPart;
+
+        float SecondeDerivative(float t)
+        {
+            return 12 * m * t * t + 12 * n * t + 2 * o;
+        }
+
+        List<float> roots = new List<float>();
+        if (SecondeDerivative(r1) >= 0) roots.Add(r1);
+        if (SecondeDerivative(r2) >= 0) roots.Add(r2);
+        if (SecondeDerivative(r3) >= 0) roots.Add(r3);
+        return roots.ToArray();
     }
 }
 
@@ -295,9 +207,9 @@ public class Polyline2D : RenderableLine<Vector2D>
         vertexList.Clear();
     }
 
-    public override void UpdateMeshes(float radius, int resolution)
+    public override void UpdateMeshes(float vertexSize)
     {
         line.Mesh = RenderableObject.CreateLineMesh(vertexList);
-        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, CanvasPlaneNormal, radius, resolution, 1f, PrimitiveType.Sphere);
+        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, CanvasPlaneNormal, vertexSize, 1f, PrimitiveType.Sphere);
     }
 }

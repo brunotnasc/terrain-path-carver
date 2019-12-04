@@ -39,10 +39,8 @@ public class NewPathCreator : MonoBehaviour
     [Range(-5f, 5f)]
     public float splineSmoothness;
     [Space]
-    [Range(0.01f, 2f)]
-    public float radius = 0.5f;
-    [Range(3, 20)]
-    public int resolution = 3;
+    [Range(0.01f, 10f)]
+    public float vertexSize = 1f;
 
     //[Header("Distance Field Parameters")]
     //[Range(0, 2)]
@@ -63,11 +61,11 @@ public class NewPathCreator : MonoBehaviour
     //public bool useBlending = true;
 
     [Space]
-    public List<GenericBezierSpline<Vector3D>> splines = new List<GenericBezierSpline<Vector3D>>();
+    public List<GenericBezierSpline> splines = new List<GenericBezierSpline>();
 
     public string splinesToRender = "all";
 
-    private GenericBezierSpline<Vector3D> currentSpline;
+    private GenericBezierSpline currentSpline;
     //private RenderTexture distanceFieldTexture;
     //private ComputeBuffer splineBuffer;
     //private ComputeBuffer ctrlPtsBuffer;
@@ -125,10 +123,10 @@ public class NewPathCreator : MonoBehaviour
     {
         if (Application.isPlaying)
         {
-            foreach (GenericBezierSpline<Vector3D> s in splines)
+            foreach (GenericBezierSpline s in splines)
             {
                 //c.UpdateHandles(splineSmoothness, continuity);
-                s.UpdateMeshes(radius, resolution);
+                s.UpdateMeshes(vertexSize);
             }
             //UpdateDistanceField();
         }
@@ -179,7 +177,7 @@ public class NewPathCreator : MonoBehaviour
 
         Vector3 pos = positionSampler.SampleCursorPosition();
         currentSpline.PushVertex(pos);
-        currentSpline.UpdateMeshes(radius, resolution);
+        currentSpline.UpdateMeshes(vertexSize);
     }
 
     private void PopVertex()
@@ -192,12 +190,12 @@ public class NewPathCreator : MonoBehaviour
             return;
         }
         currentSpline.PopVertex();
-        currentSpline.UpdateMeshes(radius, resolution);
+        currentSpline.UpdateMeshes(vertexSize);
     }
 
     public void ClearAll()
     {
-        foreach (GenericBezierSpline<Vector3D> s in splines)
+        foreach (GenericBezierSpline s in splines)
         {
             s.Clear();
         }
@@ -315,7 +313,7 @@ public class NewPathCreator : MonoBehaviour
             {
                 if (indicesToRender != null && !indicesToRender.Contains(i)) continue;
 
-                GenericBezierSpline<Vector3D> c = splines[i];
+                GenericBezierSpline c = splines[i];
                 c.RenderCurve = renderCurves;
                 c.RenderLine = renderLineSegments;
                 c.RenderControlPolygon = renderContolPolygon;
@@ -350,26 +348,26 @@ public class NewPathCreator : MonoBehaviour
         if (GUILayout.Button("Update Handles"))
         {
             buttonClicked = true;
-            foreach (GenericBezierSpline<Vector3D> s in splines)
+            foreach (GenericBezierSpline s in splines)
             {
                 s.UpdateHandles(splineSmoothness, continuity);
-                s.UpdateMeshes(radius, resolution);
+                s.UpdateMeshes(vertexSize);
             }
         }
         if (GUILayout.Button("Toggle Curve Continuity"))
         {
             buttonClicked = true;
             continuity = continuity == GeometricContinuity.G1 ? GeometricContinuity.G2 : GeometricContinuity.G1;
-            foreach (GenericBezierSpline<Vector3D> s in splines)
+            foreach (GenericBezierSpline s in splines)
             {
                 s.UpdateHandles(splineSmoothness, continuity);
-                s.UpdateMeshes(radius, resolution);
+                s.UpdateMeshes(vertexSize);
             }
         }
         if (GUILayout.Button("Split Curve"))
         {
             buttonClicked = true;
-            foreach (GenericBezierSpline<Vector3D> s in splines)
+            foreach (GenericBezierSpline s in splines)
             {
                 float t = splitCurveParameter;
                 if (splitAtInflectionPoint && s is CubicBezierSpline3D)
@@ -383,22 +381,22 @@ public class NewPathCreator : MonoBehaviour
                 }
 
                 s.SplitCurve(splitCurveIndex, t);
-                s.UpdateMeshes(radius, resolution);
+                s.UpdateMeshes(vertexSize);
             }
         }
         if (GUILayout.Button("Cubic to Quadratic"))
         {
-            List<GenericBezierSpline<Vector3D>> newSplines = new List<GenericBezierSpline<Vector3D>>();
+            List<GenericBezierSpline> newSplines = new List<GenericBezierSpline>();
             buttonClicked = true;
             int index = 0;
-            foreach (GenericBezierSpline<Vector3D> s in splines)
+            foreach (GenericBezierSpline s in splines)
             {
                 if (s is CubicBezierSpline3D)
                 {
                     Color lineColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors, 1f, 1f);
                     Color vertexColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors + (0.3f / (nColors + 1)), 1f, 1f);
                     QuadraticBezierSpline3D newSpline = new QuadraticBezierSpline3D((s as CubicBezierSpline3D), lineColor, vertexColor);
-                    newSpline.UpdateMeshes(radius, resolution);
+                    newSpline.UpdateMeshes(vertexSize);
                     newSplines.Add(newSpline);
                 }
                 index++;

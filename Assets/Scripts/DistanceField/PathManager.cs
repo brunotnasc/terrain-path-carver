@@ -21,7 +21,8 @@ public class PathManager : MonoBehaviour
     public KeyCode popVertexKey = KeyCode.LeftShift;
     public KeyCode clearAllKey = KeyCode.Escape;
     public KeyCode quadraticModifierKey = KeyCode.Space;
-    public KeyCode updateDistanceField = KeyCode.D;
+    public KeyCode updateDistanceFieldKey = KeyCode.D;
+    public KeyCode distanceToQuadraticKey = KeyCode.Mouse1;
 
     //private bool modifier;
     //private bool addToEnd;
@@ -46,9 +47,7 @@ public class PathManager : MonoBehaviour
     public float splineSmoothness;
     [Space]
     [Range(0.01f, 2f)]
-    public float radius = 0.5f;
-    [Range(3, 20)]
-    public int resolution = 3;
+    public float vertexSize = 0.5f;
 
     [Header("Distance Field Parameters")]
     [Range(0, 2)]
@@ -69,11 +68,11 @@ public class PathManager : MonoBehaviour
     public bool useBlending = true;
 
     [Space]
-    public List<GenericBezierSpline<Vector2D>> splines = new List<GenericBezierSpline<Vector2D>>();
+    public List<GenericBezierSpline> splines = new List<GenericBezierSpline>();
 
     public string splinesToRender = "all";
 
-    private GenericBezierSpline<Vector2D> currentSpline;
+    private GenericBezierSpline currentSpline;
     private RenderTexture distanceFieldTexture;
     private ComputeBuffer splineBuffer;
     private ComputeBuffer ctrlPtsBuffer;
@@ -81,8 +80,16 @@ public class PathManager : MonoBehaviour
     private int distanceKernel;
     private string infoText = string.Empty;
 
+    private GameObject mark1;
+    private GameObject mark2;
+    private GameObject mark3;
+
     private void Start()
     {
+        mark1 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        mark2 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        mark3 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+
         //distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
         //distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
     }
@@ -114,9 +121,14 @@ public class PathManager : MonoBehaviour
             ClearAll();
         }
 
-        if (Input.GetKeyUp(updateDistanceField))
+        if (Input.GetKeyUp(updateDistanceFieldKey))
         {
             UpdateDistanceField();
+        }
+
+        if (currentSpline == null && Input.GetKeyUp(distanceToQuadraticKey))
+        {
+            GetDistanceToQuadraticCurve();
         }
     }
 
@@ -124,10 +136,10 @@ public class PathManager : MonoBehaviour
     {
         if (Application.isPlaying)
         {
-            foreach (GenericBezierSpline<Vector2D> c in splines)
+            foreach (GenericBezierSpline c in splines)
             {
                 //c.UpdateHandles(splineSmoothness, continuity);
-                c.UpdateMeshes(radius, resolution);
+                c.UpdateMeshes(vertexSize);
             }
             UpdateDistanceField();
         }
@@ -141,6 +153,23 @@ public class PathManager : MonoBehaviour
     //    removeLast = !addToEnd && Input.GetKey(removeLastPointKey);
     //    removeClosest = removeLast && modifier;
     //}
+
+    private Vector2 GetMousePosition()
+    {
+        Vector2 mPos = Input.mousePosition;
+        int w = Screen.width;
+        int h = Screen.height;
+
+        if (mPos.x < 0 || mPos.x > w || mPos.y < 0 || mPos.y > h) /// Out of screen bounds
+            throw new System.Exception("Mouse cursor out of screen bounds!");
+
+        float projSize = 2f * Camera.main.orthographicSize;
+        Vector2 canvasSize = new Vector2(projSize * ((float)w / h), projSize);
+        float x = (mPos.x / w) * canvasSize.x - canvasSize.x * 0.5f;
+        float y = (mPos.y / h) * canvasSize.y - canvasSize.y * 0.5f;
+
+        return new Vector2(x, y);
+    }
 
     private void PushVertex()
     {
@@ -161,20 +190,8 @@ public class PathManager : MonoBehaviour
             splines.Add(currentSpline);
         }
 
-        Vector2 mPos = Input.mousePosition;
-        int w = Screen.width;
-        int h = Screen.height;
-
-        if (mPos.x < 0 || mPos.x > w || mPos.y < 0 || mPos.y > h) /// Out of screen bounds
-            return;
-
-        float projSize = 2f * Camera.main.orthographicSize;
-        Vector2 canvasSize = new Vector2(projSize * ((float)w / h), projSize);
-        float x = (mPos.x / w) * canvasSize.x - canvasSize.x * 0.5f;
-        float y = (mPos.y / h) * canvasSize.y - canvasSize.y * 0.5f;
-
-        currentSpline.PushVertex(new Vector2(x, y));
-        currentSpline.UpdateMeshes(radius, resolution);
+        currentSpline.PushVertex(GetMousePosition());
+        currentSpline.UpdateMeshes(vertexSize);
     }
 
     private void PopVertex()
@@ -187,12 +204,12 @@ public class PathManager : MonoBehaviour
             return;
         }
         currentSpline.PopVertex();
-        currentSpline.UpdateMeshes(radius, resolution);
+        currentSpline.UpdateMeshes(vertexSize);
     }
 
     public void ClearAll()
     {
-        foreach (GenericBezierSpline<Vector2D> c in splines)
+        foreach (GenericBezierSpline c in splines)
         {
             c.Clear();
         }
@@ -213,7 +230,7 @@ public class PathManager : MonoBehaviour
         List<Vector2> ctrlPts = new List<Vector2>();
         List<SplineData> splineData = new List<SplineData>();
 
-        foreach (GenericBezierSpline<Vector2D> c in this.splines)
+        foreach (GenericBezierSpline c in this.splines)
         {
             if (c.vertexList.Count == 0) continue;
 
@@ -310,7 +327,7 @@ public class PathManager : MonoBehaviour
             {
                 if (indicesToRender != null && !indicesToRender.Contains(i)) continue;
 
-                GenericBezierSpline<Vector2D> c = splines[i];
+                GenericBezierSpline c = splines[i];
                 c.RenderCurve = renderCurves;
                 c.RenderLine = renderLineSegments;
                 c.RenderControlPolygon = renderContolPolygon;
@@ -320,6 +337,25 @@ public class PathManager : MonoBehaviour
                 if (c is CubicBezierSpline2D)
                     (c as CubicBezierSpline2D).RenderInflectionPoints = renderInflectionPoints;
                 c.Render();
+            }
+        }
+    }
+
+    private void GetDistanceToQuadraticCurve()
+    {
+        foreach (GenericBezierSpline c in splines)
+        {
+            float t = splitCurveParameter;
+            if (splitAtInflectionPoint && c is QuadraticBezierSpline2D)
+            {
+                //try
+                {
+                    Vector2 mousePos = GetMousePosition();
+                    Vector2 point = (c as QuadraticBezierSpline2D).GetClosestPointOnSpline(mousePos);
+
+                    mark1.transform.position = point;
+                }
+                //catch (System.Exception) { }
             }
         }
     }
@@ -345,55 +381,55 @@ public class PathManager : MonoBehaviour
         if (GUILayout.Button("Update Handles"))
         {
             buttonClicked = true;
-            foreach (GenericBezierSpline<Vector2D> c in splines)
+            foreach (GenericBezierSpline c in splines)
             {
                 c.UpdateHandles(splineSmoothness, continuity);
-                c.UpdateMeshes(radius, resolution);
+                c.UpdateMeshes(vertexSize);
             }
         }
         if (GUILayout.Button("Toggle Curve Continuity"))
         {
             buttonClicked = true;
             continuity = continuity == GeometricContinuity.G1 ? GeometricContinuity.G2 : GeometricContinuity.G1;
-            foreach (GenericBezierSpline<Vector2D> c in splines)
+            foreach (GenericBezierSpline c in splines)
             {
                 c.UpdateHandles(splineSmoothness, continuity);
-                c.UpdateMeshes(radius, resolution);
+                c.UpdateMeshes(vertexSize);
             }
         }
         if (GUILayout.Button("Split Curve"))
         {
             buttonClicked = true;
-            foreach (GenericBezierSpline<Vector2D> c in splines)
+            foreach (GenericBezierSpline c in splines)
             {
                 float t = splitCurveParameter;
                 if (splitAtInflectionPoint && c is CubicBezierSpline2D)
                 {
                     try
                     {
-                        Vector2 p = (c as CubicBezierSpline2D).GetInflectionPointParameter(splitCurveIndex);
-                        t = p.x > 0 ? p.x : p.y;
+                        float[] infPts = (c as CubicBezierSpline2D).GetInflectionPointParameters(splitCurveIndex);
+                        t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First(); /// Gets the most reoccurring inflection point
                     }
                     catch (System.Exception) { }
                 }
 
                 c.SplitCurve(splitCurveIndex, t);
-                c.UpdateMeshes(radius, resolution);
+                c.UpdateMeshes(vertexSize);
             }
         }
         if (GUILayout.Button("Cubic to Quadratic"))
         {
-            List<GenericBezierSpline<Vector2D>> newSplines = new List<GenericBezierSpline<Vector2D>>();
+            List<GenericBezierSpline> newSplines = new List<GenericBezierSpline>();
             buttonClicked = true;
             int index = 0;
-            foreach (GenericBezierSpline<Vector2D> c in splines)
+            foreach (GenericBezierSpline c in splines)
             {
                 if (c is CubicBezierSpline2D)
                 {
                     Color lineColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors, 1f, 1f);
                     Color vertexColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors + (0.3f / (nColors + 1)), 1f, 1f);
                     QuadraticBezierSpline2D newSpline = new QuadraticBezierSpline2D((c as CubicBezierSpline2D), lineColor, vertexColor);
-                    newSpline.UpdateMeshes(radius, resolution);
+                    newSpline.UpdateMeshes(vertexSize);
                     newSplines.Add(newSpline);
                 }
                 index++;

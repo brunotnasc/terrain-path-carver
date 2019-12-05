@@ -94,11 +94,6 @@ public static class GeometryExtensions
     {
         return new Vector2(vec.y, vec.z);
     }
-
-    public static IVector ToVector3D(this Vector3 vec)
-    {
-        return (Vector3D)vec;
-    }
 }
 
 

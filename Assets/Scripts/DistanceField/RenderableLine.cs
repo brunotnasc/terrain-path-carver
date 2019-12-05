@@ -2,82 +2,82 @@
 using UnityEngine;
 using System.Linq;
 
-public interface IVector
-{
-    float X { get; set; }
-    float Y { get; set; }
-    float Z { get; set; }
+//public interface IVector
+//{
+//    float X { get; set; }
+//    float Y { get; set; }
+//    float Z { get; set; }
 
-    Vector2 XY { get; }
-    Vector2 XZ { get; }
-    Vector2 YZ { get; }
+//    Vector2 XY { get; }
+//    Vector2 XZ { get; }
+//    Vector2 YZ { get; }
 
-    Vector2 Vec2 { get; }
-    Vector3 Vec3 { get; }
-}
+//    Vector2 Vec2 { get; }
+//    Vector3 Vec3 { get; }
+//}
 
-public struct Vector3D : IVector
-{
-    public Vector3 Value { get; set; }
+//public struct Vector3D : IVector
+//{
+//    public Vector3 Value { get; set; }
 
-    public float X { get => Value.x; set => Value = new Vector3(value, Value.y, Value.z); }
-    public float Y { get => Value.y; set => Value = new Vector3(Value.x, value, Value.z); }
-    public float Z { get => Value.z; set => Value = new Vector3(Value.x, Value.y, value); }
+//    public float X { get => Value.x; set => Value = new Vector3(value, Value.y, Value.z); }
+//    public float Y { get => Value.y; set => Value = new Vector3(Value.x, value, Value.z); }
+//    public float Z { get => Value.z; set => Value = new Vector3(Value.x, Value.y, value); }
 
-    public Vector2 XY => new Vector2(Value.x, Value.y);
-    public Vector2 XZ => new Vector2(Value.x, Value.z);
-    public Vector2 YZ => new Vector2(Value.y, Value.z);
+//    public Vector2 XY => new Vector2(Value.x, Value.y);
+//    public Vector2 XZ => new Vector2(Value.x, Value.z);
+//    public Vector2 YZ => new Vector2(Value.y, Value.z);
 
-    public Vector2 Vec2 => Value;
-    public Vector3 Vec3 => Value;
+//    public Vector2 Vec2 => Value;
+//    public Vector3 Vec3 => Value;
 
-    public static implicit operator Vector3(Vector3D vec3d) { return vec3d.Vec3; }
-    public static implicit operator Vector3D(Vector3 vec3) { return new Vector3D() { Value = vec3 }; }
-    public static implicit operator Vector3D(Vector2D vec2d) { return new Vector3D() { Value = vec2d.Value }; }
+//    public static implicit operator Vector3(Vector3D vec3d) { return vec3d.Vec3; }
+//    public static implicit operator Vector3D(Vector3 vec3) { return new Vector3D() { Value = vec3 }; }
+//    public static implicit operator Vector3D(Vector2D vec2d) { return new Vector3D() { Value = vec2d.Value }; }
 
-    public static Vector3 operator +(Vector3D lhs, Vector3D rhs) { return lhs.Value + rhs.Value; }
-    public static Vector3 operator +(Vector3 lhs, Vector3D rhs) { return lhs + rhs.Value; }
-    public static Vector3 operator +(Vector3D lhs, Vector3 rhs) { return lhs.Value + rhs; }
-    public static Vector3 operator -(Vector3D lhs, Vector3D rhs) { return lhs.Value - rhs.Value; }
-    public static Vector3 operator -(Vector3 lhs, Vector3D rhs) { return lhs - rhs.Value; }
-    public static Vector3 operator -(Vector3D lhs, Vector3 rhs) { return lhs.Value - rhs; }
-    public static Vector3 operator *(Vector3D lhs, float rhs) { return lhs.Value * rhs; }
-    public static Vector3 operator *(float lhs, Vector3D rhs) { return lhs * rhs.Value; }
-    public static Vector3 operator *(Vector3D lhs, int rhs) { return lhs.Value * rhs; }
-    public static Vector3 operator *(int lhs, Vector3D rhs) { return lhs * rhs.Value; }
-}
+//    public static Vector3 operator +(Vector3D lhs, Vector3D rhs) { return lhs.Value + rhs.Value; }
+//    public static Vector3 operator +(Vector3 lhs, Vector3D rhs) { return lhs + rhs.Value; }
+//    public static Vector3 operator +(Vector3D lhs, Vector3 rhs) { return lhs.Value + rhs; }
+//    public static Vector3 operator -(Vector3D lhs, Vector3D rhs) { return lhs.Value - rhs.Value; }
+//    public static Vector3 operator -(Vector3 lhs, Vector3D rhs) { return lhs - rhs.Value; }
+//    public static Vector3 operator -(Vector3D lhs, Vector3 rhs) { return lhs.Value - rhs; }
+//    public static Vector3 operator *(Vector3D lhs, float rhs) { return lhs.Value * rhs; }
+//    public static Vector3 operator *(float lhs, Vector3D rhs) { return lhs * rhs.Value; }
+//    public static Vector3 operator *(Vector3D lhs, int rhs) { return lhs.Value * rhs; }
+//    public static Vector3 operator *(int lhs, Vector3D rhs) { return lhs * rhs.Value; }
+//}
 
-public struct Vector2D : IVector
-{
-    public Vector2 Value { get; set; }
+//public struct Vector2D : IVector
+//{
+//    public Vector2 Value { get; set; }
 
-    public float X { get => Value.x; set => Value = new Vector2(value, Value.y); }
-    public float Y { get => Value.y; set => Value = new Vector2(Value.x, value); }
-    public float Z { get => 0f; set => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); }
-    //public float Z { get => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); set => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); }
+//    public float X { get => Value.x; set => Value = new Vector2(value, Value.y); }
+//    public float Y { get => Value.y; set => Value = new Vector2(Value.x, value); }
+//    public float Z { get => 0f; set => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); }
+//    //public float Z { get => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); set => throw new System.InvalidOperationException("Vector2D doesn't have a Z element!"); }
 
-    public Vector2 XY => new Vector2(Value.x, Value.y);
-    public Vector2 XZ => new Vector2(Value.x, Z);
-    public Vector2 YZ => new Vector2(Value.y, Z);
+//    public Vector2 XY => new Vector2(Value.x, Value.y);
+//    public Vector2 XZ => new Vector2(Value.x, Z);
+//    public Vector2 YZ => new Vector2(Value.y, Z);
 
-    public Vector2 Vec2 => Value;
-    public Vector3 Vec3 => Value;
+//    public Vector2 Vec2 => Value;
+//    public Vector3 Vec3 => Value;
 
-    public static implicit operator Vector2(Vector2D vec2d) { return vec2d.Vec2; }
-    public static implicit operator Vector2D(Vector2 vec2) { return new Vector2D() { Value = vec2 }; }
-    public static implicit operator Vector2D(Vector3D vec3d) { return new Vector2D() { Value = vec3d.Value }; }
+//    public static implicit operator Vector2(Vector2D vec2d) { return vec2d.Vec2; }
+//    public static implicit operator Vector2D(Vector2 vec2) { return new Vector2D() { Value = vec2 }; }
+//    public static implicit operator Vector2D(Vector3D vec3d) { return new Vector2D() { Value = vec3d.Value }; }
 
-    public static Vector2 operator +(Vector2D lhs, Vector2D rhs) { return lhs.Value + rhs.Value; }
-    public static Vector2 operator +(Vector2 lhs, Vector2D rhs) { return lhs + rhs.Value; }
-    public static Vector2 operator +(Vector2D lhs, Vector2 rhs) { return lhs.Value + rhs; }
-    public static Vector2 operator -(Vector2D lhs, Vector2D rhs) { return lhs.Value - rhs.Value; }
-    public static Vector2 operator -(Vector2 lhs, Vector2D rhs) { return lhs - rhs.Value; }
-    public static Vector2 operator -(Vector2D lhs, Vector2 rhs) { return lhs.Value - rhs; }
-    public static Vector2 operator *(Vector2D lhs, float rhs) { return lhs.Value * rhs; }
-    public static Vector2 operator *(float lhs, Vector2D rhs) { return lhs * rhs.Value; }
-    public static Vector2 operator *(Vector2D lhs, int rhs) { return lhs.Value * rhs; }
-    public static Vector2 operator *(int lhs, Vector2D rhs) { return lhs * rhs.Value; }
-}
+//    public static Vector2 operator +(Vector2D lhs, Vector2D rhs) { return lhs.Value + rhs.Value; }
+//    public static Vector2 operator +(Vector2 lhs, Vector2D rhs) { return lhs + rhs.Value; }
+//    public static Vector2 operator +(Vector2D lhs, Vector2 rhs) { return lhs.Value + rhs; }
+//    public static Vector2 operator -(Vector2D lhs, Vector2D rhs) { return lhs.Value - rhs.Value; }
+//    public static Vector2 operator -(Vector2 lhs, Vector2D rhs) { return lhs - rhs.Value; }
+//    public static Vector2 operator -(Vector2D lhs, Vector2 rhs) { return lhs.Value - rhs; }
+//    public static Vector2 operator *(Vector2D lhs, float rhs) { return lhs.Value * rhs; }
+//    public static Vector2 operator *(float lhs, Vector2D rhs) { return lhs * rhs.Value; }
+//    public static Vector2 operator *(Vector2D lhs, int rhs) { return lhs.Value * rhs; }
+//    public static Vector2 operator *(int lhs, Vector2D rhs) { return lhs * rhs.Value; }
+//}
 
 /// <summary>
 /// 
@@ -189,9 +189,9 @@ public class RenderableObject
         return mesh;
     }
 
-    public static Mesh CreateLineMesh<T>(List<T> vertexList) where T : IVector
+    public static Mesh CreateLineMesh(List<Vector2> vertexList)
     {
-        return CreateLineMesh(vertexList.Select(v => v.Vec3).ToList());
+        return CreateLineMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList());
     }
 
     public static Mesh CreateLineMesh(List<Vector3> vertexList)
@@ -213,9 +213,9 @@ public class RenderableObject
         return CreateMesh(vertexList, meshIndices, MeshTopology.Lines);
     }
 
-    public static Mesh CreateVertexMesh<T>(List<T> vertexList, Vector3 normal, float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube) where T : IVector
+    public static Mesh CreateVertexMesh(List<Vector2> vertexList, Vector3 normal, float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
     {
-        return CreateVertexMesh(vertexList.Select(v => v.Vec3).ToList(), normal, vertexSize, scale, meshPrimitiveType);
+        return CreateVertexMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), normal, vertexSize, scale, meshPrimitiveType);
     }
 
     public static Mesh CreateVertexMesh(List<Vector3> vertexList, Vector3 normal, float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)

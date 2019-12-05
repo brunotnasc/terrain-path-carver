@@ -103,29 +103,29 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
 /// 
 /// </summary>
 [System.Serializable]
-public class Polyline3D : RenderableLine<Vector3D>
+public class Polyline3D : RenderableLine<Vector3>
 {
     public Polyline3D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
 
-    public override void PushVertex(Vector3D vertex)
+    public override void PushVertex(Vector3 vertex)
     {
         vertexList.Add(vertex);
     }
 
-    public override void InsertVertex(int index, Vector3D vertex)
+    public override void InsertVertex(int index, Vector3 vertex)
     {
         vertexList.Insert(index, vertex);
     }
 
-    public override Vector3D PopVertex()
+    public override Vector3 PopVertex()
     {
         return RemoveVertex(vertexList.Count - 1);
     }
 
-    public override Vector3D RemoveVertex(int index)
+    public override Vector3 RemoveVertex(int index)
     {
         if (vertexList.Count == 0) throw new System.InvalidOperationException("Vertex List is empty!");
-        Vector3D vertex = vertexList.Last();
+        Vector3 vertex = vertexList.Last();
         vertexList.RemoveAt(vertexList.Count - 1);
         return vertex;
     }

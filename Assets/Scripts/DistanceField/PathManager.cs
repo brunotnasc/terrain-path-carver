@@ -346,12 +346,14 @@ public class PathManager : MonoBehaviour
         foreach (GenericBezierSpline c in splines)
         {
             float t = splitCurveParameter;
-            if (splitAtInflectionPoint && c is QuadraticBezierSpline2D)
+            if (splitAtInflectionPoint && c is CubicBezierSpline)
             {
                 //try
                 {
+                    QuadraticBezierSpline2D quad = new QuadraticBezierSpline2D(c as CubicBezierSpline2D);
+
                     Vector2 mousePos = GetMousePosition();
-                    Vector2 point = (c as QuadraticBezierSpline2D).GetClosestPointOnSpline(mousePos);
+                    Vector2 point = quad.GetClosestPointOnSpline(mousePos);
 
                     mark1.transform.position = point;
                 }

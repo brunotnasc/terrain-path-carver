@@ -126,45 +126,51 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         Vector2 coefB = -2 * p0 + 2 * p1;
         Vector2 coefC = p0;
 
-        float m = coefA.sqrMagnitude;
-        float n = Vector2.Dot(coefA, coefB);
-        float o = coefB.sqrMagnitude + 2 * Vector2.Dot(coefA, coefC);
-        float p = 2 * Vector2.Dot(coefB, coefC);
-        float q = coefC.sqrMagnitude;
+        double m = coefA.sqrMagnitude;
+        double n = Vector2.Dot(coefA, coefB);
+        double o = coefB.sqrMagnitude + 2 * Vector2.Dot(coefA, coefC) - Vector2.Dot(coefA, point);
+        double p = 2 * Vector2.Dot(coefB, coefC) - Vector2.Dot(coefB, point);
+        //double q = coefC.sqrMagnitude + point.sqrMagnitude - Vector2.Dot(coefC, point);
 
         /// Cardano's Method
 
-        float R = (m * n * o - m * m * p - n * n * n) / (8 * m * m * m);
-        float Q = 0.1875f * (2 * m * o - 3 * n * n) / (m * m); /// 0.1875 = 3 / 16
+        double R = (m * n * o - m * m * p - n * n * n) / (8 * m * m * m);
+        double Q = (2 * m * o - 3 * n * n) / (12 * m * m);
 
-        float phi = Mathf.Sqrt(Q * Q * Q + R * R);
+        double phi = System.Math.Sqrt(Q * Q * Q + R * R);
 
         if (phi == float.NaN) throw new System.Exception("(phi == NaN)");
 
-        float S = Mathf.Pow(R + phi, 1 / 3f);
-        float T = Mathf.Pow(R - phi, 1 / 3f);
+        double S = Cbrt(R + phi);
+        double T = Cbrt(R - phi);
 
-        float rho = n / (2 * m);
+        double rho = n / (2 * m);
 
-        float realPart = -(S + T) * 0.5f - rho;
-        float imaginaryPart = 0.86602540378443864676372317075294f * (S - T); /// (3^(1/3)) / 2
+        double realPart = -(S + T) * 0.5 - rho;
+        double imaginaryPart = 0.86602540378443864676372317075294f * (S - T); /// (3^(1/3)) / 2
         if (imaginaryPart < 0.000001f) throw new System.Exception("Curve (" + curveIndex + ") has more tha one real root! (imaginaryPart == 0)");
 
-        float r1 = S + T - rho;
+        double r1 = S + T - rho;
         /// Ignoring the imaginary part, for now;
-        float r2 = realPart; /// + i * imaginaryPart;
-        float r3 = realPart; /// - i * imaginaryPart;
+        double r2 = realPart; /// + i * imaginaryPart;
+        double r3 = realPart; /// - i * imaginaryPart;
 
-        float SecondeDerivative(float t)
+        double SecondeDerivative(double t)
         {
             return 12 * m * t * t + 12 * n * t + 2 * o;
         }
 
         List<float> roots = new List<float>();
-        if (SecondeDerivative(r1) >= 0) roots.Add(r1);
-        if (SecondeDerivative(r2) >= 0) roots.Add(r2);
-        if (SecondeDerivative(r3) >= 0) roots.Add(r3);
+        if (r1 >= 0 && r1 <= 1 && SecondeDerivative(r1) >= 0) roots.Add((float)r1);
+        if (r2 >= 0 && r2 <= 1 && SecondeDerivative(r2) >= 0) roots.Add((float)r2);
+        if (r3 >= 0 && r3 <= 1 && SecondeDerivative(r3) >= 0) roots.Add((float)r3);
         return roots.ToArray();
+    }
+
+    public static double Cbrt(double n)
+    {
+        if (n < 0) return -System.Math.Pow(-n, 1.0 / 3.0);
+        else return System.Math.Pow(n, 1.0 / 3.0);
     }
 }
 
@@ -172,29 +178,29 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
 /// 
 /// </summary>
 [System.Serializable]
-public class Polyline2D : RenderableLine<Vector2D>
+public class Polyline2D : RenderableLine<Vector2>
 {
-    public Polyline2D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor)
-    {
-        CanvasPlaneNormal = -Vector3.forward; /// Camera looking at the forward (+Z) axis. Points laid in the XY plane.
-    }
+    public Polyline2D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
+    //{
+    //    CanvasPlaneNormal = -Vector3.forward; /// Camera looking at the forward (+Z) axis. Points laid in the XY plane.
+    //}
 
-    public override void PushVertex(Vector2D vertex)
+    public override void PushVertex(Vector2 vertex)
     {
         vertexList.Add(vertex);
     }
 
-    public override void InsertVertex(int index, Vector2D vertex)
+    public override void InsertVertex(int index, Vector2 vertex)
     {
         vertexList.Insert(index, vertex);
     }
 
-    public override Vector2D PopVertex()
+    public override Vector2 PopVertex()
     {
         return RemoveVertex(vertexList.Count - 1);
     }
 
-    public override Vector2D RemoveVertex(int index)
+    public override Vector2 RemoveVertex(int index)
     {
         if (vertexList.Count == 0) throw new System.InvalidOperationException("Vertex List is empty!");
         Vector2 vertex = vertexList.Last();

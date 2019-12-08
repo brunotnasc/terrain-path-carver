@@ -90,7 +90,7 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
     //    Vector2 C = p3.XZ();
     //    Vector2 D = (p2 - p3).XZ();
 
-    //    if (Mathf.Abs(Cross2D(D, B)) < 0.000001f) throw new System.Exception("Can't derive handle from cubic curve! (D X B == 0)");
+    //    if (Mathf.Abs(Cross2D(D, B)) < MY_EPSILON) throw new System.Exception("Can't derive handle from cubic curve! (D X B == 0)");
 
     //    float u = (Cross2D(B, C) + Cross2D(A, B)) / Cross2D(D, B);
     //    Vector2 xz = C + u * D;
@@ -138,6 +138,6 @@ public class Polyline3D : RenderableLine<Vector3>
     public override void UpdateMeshes(float vertexSize)
     {
         line.Mesh = RenderableObject.CreateLineMesh(vertexList);
-        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, CanvasPlaneNormal, vertexSize, 1f, PrimitiveType.Sphere);
+        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
     }
 }

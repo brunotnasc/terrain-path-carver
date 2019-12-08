@@ -138,7 +138,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &573234860
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -328,7 +328,8 @@ MonoBehaviour:
   popVertexKey: 304
   clearAllKey: 286
   quadraticModifierKey: 32
-  updateDistanceField: 100
+  updateDistanceFieldKey: 100
+  distanceToQuadraticKey: 324
   nColors: 3
   continuity: 0
   renderSplines: 1

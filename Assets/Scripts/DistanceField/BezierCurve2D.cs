@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
 using UnityEngine;
 using System.Linq;
+using System;
 
 /// <summary>
 /// 
@@ -102,26 +103,125 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
 
         for (int i = 0; i < (vertexList.Count - 1); i++)
         {
-            Vector2 current = Evaluate(i, GetCurveRoots(i, point)[0]);
-            float sqrDistance = (point - current).sqrMagnitude;
-            if (sqrDistance < minSqrDistance)
+            float[] roots = GetCurveRoots(i, point);
+            foreach (float r in roots)
             {
-                closest = current;
-                minSqrDistance = sqrDistance;
+                Vector2 current = Evaluate(i, r);
+                float sqrDistance = (point - current).sqrMagnitude;
+                if (sqrDistance < minSqrDistance)
+                {
+                    closest = current;
+                    minSqrDistance = sqrDistance;
+                }
             }
         }
 
         return closest;
     }
 
+    /// <summary>
+    /// https://www.mathemania.com/lesson/cardanos-formula-solving-cubic-equations/
+    /// https://brilliant.org/wiki/cardano-method/#cardanos-formula
+    /// https://www.youtube.com/watch?v=N-KXStupwsc
+    /// https://iquilezles.org/www/articles/distfunctions2d/distfunctions2d.htm
+    /// </summary>
+    /// <returns></returns>
     public float[] GetCurveRoots(int curveIndex, Vector2 point)
     {
+        const double By_3 = 0.33333333333333333333333333333333; /// 1/3
+        const double By_54 = 0.01851851851851851851851851851852; /// 1/54
+        const double TwoPI_3 = 2.0943951023931954923084289221863; /// 2PI/3
+        const double FourPI_3 = 4.1887902047863909846168578443727; /// 4PI/3
+
         ValidateCurveIndex(curveIndex);
 
         Vector2 p0 = vertexList[curveIndex];
         Vector2 p1 = handleList[curveIndex];
         Vector2 p2 = vertexList[curveIndex + 1];
 
+        Vector2 coefA = +1 * p0 - 2 * p1 + p2;
+        Vector2 coefB = -2 * p0 + 2 * p1;
+        Vector2 coefC = p0 - point;
+
+        //float aa = Vector2.Dot(coefA, coefA);
+        float l = Math.Abs(Cross2D(p1 - p0, p2 - p0));
+        if (l < MY_EPSILON) /// Check if the curve is a line
+        {
+            Polyline2D.DistancePointToLineSegment(p0, p2, point, out float tLine, out _);
+
+            Vector2 lineSeg = p2 - p0;
+            double uu = coefB.magnitude * Math.Sign(Vector2.Dot(coefB, lineSeg));
+            double vv = coefA.magnitude * Math.Sign(Vector2.Dot(coefA, lineSeg));
+
+            double dd = uu * uu + 4.0 * vv * tLine * lineSeg.magnitude;
+
+            if (dd < 0) throw new Exception("Out of bounds!");
+
+            double ra = (-uu + Math.Sqrt(dd)) / (2.0 * vv);
+            double rb = (-uu - Math.Sqrt(dd)) / (2.0 * vv);
+            return new float[] { (float)ra, (float)rb };
+        }
+
+        double k = 1.0 / (4.0 * Vector2.Dot(coefA, coefA));
+        double a = 6.0 * k * Vector2.Dot(coefA, coefB);
+        double b = 2.0 * k * (2 * Vector2.Dot(coefA, coefC) + Vector2.Dot(coefB, coefB));
+        double c = 2.0 * k * Vector2.Dot(coefB, coefC);
+        double offset = -a * By_3;
+
+        double p = (3.0 * b - a * a) * By_3;
+        double s = (2.0 * a * a * a - 9.0 * a * b + 27 * c) * By_54;
+        double t = p * By_3;
+        double delta = s * s + t * t * t;
+
+        double SecondeDerivative(double x)
+        {
+            //x = (x < 0) ? 0.0 : ((x > 1) ? 1.0 : x);
+            return 3.0 * x * x + 2.0 * a * x + b;
+        }
+
+        List<float> roots = new List<float>();
+        double r1, r2, r3;
+
+        double Cbrt(double v)
+        {
+            double sign = Math.Sign(v);
+            return sign * Math.Pow(Math.Abs(v), By_3);
+        }
+
+        if (delta >= 0.0)
+        {
+            delta = Math.Sqrt(delta);
+            double t1 = -s + delta;
+            double t2 = -s - delta;
+            r1 = Cbrt(t1) + Cbrt(t2) + offset;
+            //r1 = r1 < 0 ? 0 : r1 > 1 ? 1 : r1;
+            double d1 = SecondeDerivative(r1);
+            if (d1 >= 0) roots.Add((float)r1);
+        }
+        else
+        {
+            double r = Math.Sqrt(s * s - delta);
+            double tau = 2 * Math.Pow(r, 1.0 / 3.0);
+            double omega = Math.Atan(Math.Tan(-Math.Sqrt(-delta) / s)) * By_3;
+            r1 = tau * Math.Cos(omega) + offset;
+            r2 = tau * Math.Cos(omega + TwoPI_3) + offset;
+            r3 = tau * Math.Cos(omega + FourPI_3) + offset;
+
+            //r1 = r1 < 0 ? 0 : r1 > 1 ? 1 : r1;
+            //r2 = r2 < 0 ? 0 : r2 > 1 ? 1 : r2;
+            //r3 = r3 < 0 ? 0 : r3 > 1 ? 1 : r3;
+
+            double d1 = SecondeDerivative(r1);
+            double d2 = SecondeDerivative(r2);
+            double d3 = SecondeDerivative(r3);
+            if (d1 >= 0) roots.Add((float)r1);
+            if (d2 >= 0) roots.Add((float)r2);
+            if (d3 >= 0) roots.Add((float)r3);
+        }
+
+        return roots.ToArray();
+
+        /*
         Vector2 coefA = +1 * p0 - 2 * p1 + p2;
         Vector2 coefB = -2 * p0 + 2 * p1;
         Vector2 coefC = p0;
@@ -148,7 +248,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
 
         double realPart = -(S + T) * 0.5 - rho;
         double imaginaryPart = 0.86602540378443864676372317075294f * (S - T); /// (3^(1/3)) / 2
-        if (imaginaryPart < 0.000001f) throw new System.Exception("Curve (" + curveIndex + ") has more tha one real root! (imaginaryPart == 0)");
+        if (imaginaryPart < MY_EPSILON) throw new System.Exception("Curve (" + curveIndex + ") has more tha one real root! (imaginaryPart == 0)");
 
         double r1 = S + T - rho;
         /// Ignoring the imaginary part, for now;
@@ -165,6 +265,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         if (r2 >= 0 && r2 <= 1 && SecondeDerivative(r2) >= 0) roots.Add((float)r2);
         if (r3 >= 0 && r3 <= 1 && SecondeDerivative(r3) >= 0) roots.Add((float)r3);
         return roots.ToArray();
+        */
     }
 
     public static double Cbrt(double n)
@@ -216,6 +317,16 @@ public class Polyline2D : RenderableLine<Vector2>
     public override void UpdateMeshes(float vertexSize)
     {
         line.Mesh = RenderableObject.CreateLineMesh(vertexList);
-        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, CanvasPlaneNormal, vertexSize, 1f, PrimitiveType.Sphere);
+        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
+    }
+
+    public static float DistancePointToLineSegment(Vector2 a, Vector2 b, Vector2 p, out float t, out float side)
+    {
+        Vector2 pa = p - a;
+        Vector2 ba = b - a;
+        side = pa.x * ba.y - pa.y * ba.x;
+        side = side < 0 ? -1 : 1;
+        t = Mathf.Clamp01(Vector2.Dot(pa, ba) / Vector2.Dot(ba, ba));
+        return (pa - ba * t).magnitude;
     }
 }

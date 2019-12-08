@@ -213,16 +213,16 @@ public class RenderableObject
         return CreateMesh(vertexList, meshIndices, MeshTopology.Lines);
     }
 
-    public static Mesh CreateVertexMesh(List<Vector2> vertexList, Vector3 normal, float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
+    public static Mesh CreateVertexMesh(List<Vector2> vertexList, /*Vector3 normal,*/ float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
     {
-        return CreateVertexMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), normal, vertexSize, scale, meshPrimitiveType);
+        return CreateVertexMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), /*normal,*/ vertexSize, scale, meshPrimitiveType);
     }
 
-    public static Mesh CreateVertexMesh(List<Vector3> vertexList, Vector3 normal, float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
+    public static Mesh CreateVertexMesh(List<Vector3> vertexList,/* Vector3 normal,*/ float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
     {
         if (vertexList == null) throw new System.ArgumentNullException("Vertex List cannot be null!");
         if (vertexList.Count == 0) throw new System.ArgumentException("Vertex List is empty!");
-        if (normal.sqrMagnitude == 0f) throw new System.ArgumentException("Normal vector cannot be the null vector!");
+        //if (normal.sqrMagnitude == 0f) throw new System.ArgumentException("Normal vector cannot be the null vector!");
         if (vertexSize <= 0f) throw new System.ArgumentException("Vertex Size must be greater than zero!");
         if (scale <= 0f) throw new System.ArgumentException("Scale must be greater than zero!");
 

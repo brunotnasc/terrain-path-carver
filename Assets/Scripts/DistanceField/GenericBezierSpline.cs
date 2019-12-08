@@ -8,6 +8,8 @@ using System.Linq;
 [System.Serializable]
 public abstract class GenericBezierSpline : RenderableLine<Vector3>
 {
+    protected const float MY_EPSILON = 0.000001f;
+
     public readonly int Degree;
 
     public Color CurveColor { get => curve.Color; set => curve.Color = value; }
@@ -142,7 +144,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
 
         if (vertexList.Count == 0) return;
 
-        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, CanvasPlaneNormal, vertexSize, 1f, PrimitiveType.Sphere);
+        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
 
         if (vertexList.Count > 1)
         {
@@ -174,8 +176,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
             line.Mesh = RenderableObject.CreateLineMesh(vertexList);
             curve.Mesh = RenderableObject.CreateLineMesh(curveVertexList);
             controlPolygon.Mesh = RenderableObject.CreateLineMesh(ctrlPolyVertexList);
-            handles.Mesh = RenderableObject.CreateVertexMesh(handleList, CanvasPlaneNormal, vertexSize, 0.8f, PrimitiveType.Sphere);
-            middlePoints.Mesh = RenderableObject.CreateVertexMesh(middlePointsVertexList, CanvasPlaneNormal, vertexSize, 0.35f, PrimitiveType.Capsule);
+            handles.Mesh = RenderableObject.CreateVertexMesh(handleList, /*CanvasPlaneNormal,*/ vertexSize, 0.8f, PrimitiveType.Sphere);
+            middlePoints.Mesh = RenderableObject.CreateVertexMesh(middlePointsVertexList, /*CanvasPlaneNormal,*/ vertexSize, 0.35f, PrimitiveType.Capsule);
 
             /// Create handle lines mesh
             {
@@ -262,7 +264,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         float B = 6 * Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
         float C = 2 * Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
 
-        if (Mathf.Abs(A) < 0.000001f) throw new System.Exception("Curve doesn't have roots! (A == 0)");
+        if (Mathf.Abs(A) < MY_EPSILON) throw new System.Exception("Curve doesn't have roots! (A == 0)");
 
         float delta = B * B - 4 * A * C;
 
@@ -348,7 +350,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
             }
 
             if (inflectionPointsVertexList.Count > 0)
-                inflectionPoints.Mesh = RenderableObject.CreateVertexMesh(inflectionPointsVertexList, CanvasPlaneNormal, vertexSize, 0.5f, PrimitiveType.Cube);
+                inflectionPoints.Mesh = RenderableObject.CreateVertexMesh(inflectionPointsVertexList, /*CanvasPlaneNormal,*/ vertexSize, 0.5f, PrimitiveType.Cube);
         }
     }
 
@@ -408,7 +410,7 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         Vector2 C = p3;
         Vector2 D = p2 - p3;
 
-        if (Mathf.Abs(Cross2D(D, B)) < 0.000001f) throw new System.Exception("Can't derive handle from cubic curve! (D X B == 0)");
+        if (Mathf.Abs(Cross2D(D, B)) < MY_EPSILON) throw new System.Exception("Can't derive handle from cubic curve! (D X B == 0)");
 
         float u = (Cross2D(B, C) + Cross2D(A, B)) / Cross2D(D, B);
         return C + u * D;

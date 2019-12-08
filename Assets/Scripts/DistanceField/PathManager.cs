@@ -81,14 +81,26 @@ public class PathManager : MonoBehaviour
     private string infoText = string.Empty;
 
     private GameObject mark1;
-    private GameObject mark2;
-    private GameObject mark3;
+    //private GameObject mark2;
+    //private GameObject mark3;
 
     private void Start()
     {
-        mark1 = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        mark2 = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        mark3 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        mark1 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        //mark2 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        //mark3 = GameObject.CreatePrimitive(PrimitiveType.Cube);
+
+        mark1.transform.localScale *= 0.1f;
+        //mark2.transform.localScale *= 0.1f;
+        //mark3.transform.localScale *= 0.1f;
+
+        mark1.transform.position = Vector3.one * 20f;
+        //mark2.transform.position = Vector3.one * 20f;
+        //mark3.transform.position = Vector3.one * 20f;
+
+        mark1.GetComponent<MeshRenderer>().material = RenderableObject.CreateMaterial(Color.white, false);
+        //mark2.GetComponent<MeshRenderer>().material = RenderableObject.CreateMaterial(Color.blue, false);
+        //mark3.GetComponent<MeshRenderer>().material = RenderableObject.CreateMaterial(Color.green, false);
 
         //distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
         //distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
@@ -171,12 +183,17 @@ public class PathManager : MonoBehaviour
         return new Vector2(x, y);
     }
 
+    private static Color GetColor(int index, int numColors, float offset = 0f)
+    {
+        return Color.HSVToRGB((float)(index % (numColors + 1)) / numColors + (offset / (numColors + 1)), 1f, 1f);
+    }
+
     private void PushVertex()
     {
         if (currentSpline == null)
         {
-            Color lineColor = Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors, 1f, 1f);
-            Color vertexColor = Color.HSVToRGB((float)(splines.Count % (nColors + 1)) / nColors + (0.3f / (nColors + 1)), 1f, 1f);
+            Color lineColor = GetColor(splines.Count, nColors);
+            Color vertexColor = GetColor(splines.Count, nColors, 0.3f);
             if (Input.GetKey(quadraticModifierKey))
             {
                 currentSpline = new QuadraticBezierSpline2D(lineColor, vertexColor, splineSmoothness, continuity);
@@ -341,21 +358,70 @@ public class PathManager : MonoBehaviour
         }
     }
 
+    private float GetClosestRoot(float[] roots, int curveIndex, GenericBezierSpline spline, Vector3 point)
+    {
+        if (roots.Length == 0) return -1f;// throw new System.Exception("There are no roots!");
+
+        float minDistance = float.PositiveInfinity;
+        float t = -1;
+
+        for (int i = 0; i < roots.Length; i++)
+        {
+            float distance = (spline.Evaluate(curveIndex, Mathf.Clamp01(roots[i])) - point).sqrMagnitude;
+            if (distance < minDistance)
+            {
+                minDistance = distance;
+                t = roots[i];
+            }
+        }
+
+        return t;
+    }
+
     private void GetDistanceToQuadraticCurve()
     {
-        foreach (GenericBezierSpline c in splines)
+        foreach (GenericBezierSpline s in splines)
         {
             float t = splitCurveParameter;
-            if (splitAtInflectionPoint && c is CubicBezierSpline)
+            if (splitAtInflectionPoint && s is QuadraticBezierSpline2D)
             {
                 //try
                 {
-                    QuadraticBezierSpline2D quad = new QuadraticBezierSpline2D(c as CubicBezierSpline2D);
-
                     Vector2 mousePos = GetMousePosition();
-                    Vector2 point = quad.GetClosestPointOnSpline(mousePos);
 
-                    mark1.transform.position = point;
+                    mark1.transform.position = mousePos;
+
+                    List<(int, float, Color)> roots = new List<(int, float, Color)>();
+                    for (int i = 0; i < (s.vertexList.Count - 1); i++)
+                    {
+                        float[] r = (s as QuadraticBezierSpline2D).GetCurveRoots(i, mousePos);
+
+                        roots.Add((
+                            i,
+                            GetClosestRoot(r, i, s, mousePos),
+                            GetColor(i, s.vertexList.Count - 1)));
+
+
+                        //for (int j = 0; j < r.Length; j++)
+                        //{
+                        //    roots.Add((i, r[j], GetColor(j + 1, nColors, splitCurveParameter * (float)i / (s.vertexList.Count - 1))));
+                        //}
+                    }
+
+                    //for (int i = 0; i < roots.Count; i++)
+                    //{
+                    //    Debug.Log(i + " :: " + roots[i]);
+                    //}
+
+                    foreach ((int i, float r, Color col) in roots)
+                    {
+                        Vector2 p = (s as QuadraticBezierSpline2D).Evaluate(i, Mathf.Clamp01(r));
+                        Debug.DrawRay(mousePos, p - mousePos, col, 1); /// Gizmos must be activated in the Game window
+                    }
+
+                    //mark1.transform.position = roots.Length > 0 ?  : Vector3.one * 20f;
+                    //mark2.transform.position = roots.Length > 1 ? (c as QuadraticBezierSpline2D).Evaluate(index, roots[1]) : Vector3.one * 20f;
+                    //mark3.transform.position = roots.Length > 2 ? (c as QuadraticBezierSpline2D).Evaluate(index, roots[2]) : Vector3.one * 20f;
                 }
                 //catch (System.Exception) { }
             }

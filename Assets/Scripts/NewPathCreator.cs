@@ -380,7 +380,7 @@ public class NewPathCreator : MonoBehaviour
                     catch (System.Exception) { }
                 }
 
-                s.SplitCurve(splitCurveIndex, t);
+                s.SplitCurveAt(splitCurveIndex, t);
                 s.UpdateMeshes(vertexSize);
             }
         }

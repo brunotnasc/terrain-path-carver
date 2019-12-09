@@ -31,6 +31,14 @@ public class CubicBezierSpline2D : CubicBezierSpline
         vertex.z = 0f;
         base.InsertVertex(index, vertex);
     }
+
+    public override void SplitCurveAtInflectionPoint(int curveIndex)
+    {
+        float[] infPts = GetInflectionPointParameters(curveIndex);
+        /// Gets the most reoccurring inflection point
+        float t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First();
+        SplitCurveAt(curveIndex, t);
+    }
 }
 
 /// <summary>
@@ -55,15 +63,10 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         int curveCount = tmpCubic.vertexList.Count - 1;
         for (int i = 0; i < curveCount; i++)
         {
-            float t = 0.5f;
-            try
-            {
-                float[] infPts = tmpCubic.GetInflectionPointParameters(i * 2);
-                t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First(); /// Gets the most reoccurring inflection point
-            }
-            catch (System.Exception) { }
-
-            tmpCubic.SplitCurve(i * 2, t); /// times 2 because the curves are being split in two, so the curve index is actually higher
+            /// Times 2 because the curves are being split in two, so the curve index is actually higher
+            try { tmpCubic.SplitCurveAtInflectionPoint(i * 2); }
+            /// If there are no inflection points, split at the middle
+            catch (System.Exception) { tmpCubic.SplitCurveAt(i * 2, 0.5f); }
         }
 
         vertexList.AddRange(tmpCubic.vertexList);
@@ -128,10 +131,17 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
     /// <returns></returns>
     public float[] GetCurveRoots(int curveIndex, Vector2 point)
     {
-        const double By_3 = 0.33333333333333333333333333333333; /// 1/3
-        const double By_54 = 0.01851851851851851851851851851852; /// 1/54
-        const double TwoPI_3 = 2.0943951023931954923084289221863; /// 2PI/3
-        const double FourPI_3 = 4.1887902047863909846168578443727; /// 4PI/3
+        Vector3 sdRoots = SdBezier(vertexList[curveIndex], handleList[curveIndex], vertexList[curveIndex + 1], point);
+        List<float> roots = new List<float>() { sdRoots.x };
+        if (sdRoots.y > float.NegativeInfinity) roots.Add(sdRoots.y);
+        if (sdRoots.z > float.NegativeInfinity) roots.Add(sdRoots.z);
+        return roots.ToArray();
+
+        /*
+        const float By_3 = 0.33333333333333333333333333333333f; /// 1/3
+        const float By_54 = 0.01851851851851851851851851851852f; /// 1/54
+        const float TwoPI_3 = 2.0943951023931954923084289221863f; /// 2PI/3
+        const float FourPI_3 = 4.1887902047863909846168578443727f; /// 4PI/3
 
         ValidateCurveIndex(curveIndex);
 
@@ -143,135 +153,131 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         Vector2 coefB = -2 * p0 + 2 * p1;
         Vector2 coefC = p0 - point;
 
-        //float aa = Vector2.Dot(coefA, coefA);
         float l = Math.Abs(Cross2D(p1 - p0, p2 - p0));
         if (l < MY_EPSILON) /// Check if the curve is a line
         {
             Polyline2D.DistancePointToLineSegment(p0, p2, point, out float tLine, out _);
 
             Vector2 lineSeg = p2 - p0;
-            double uu = coefB.magnitude * Math.Sign(Vector2.Dot(coefB, lineSeg));
-            double vv = coefA.magnitude * Math.Sign(Vector2.Dot(coefA, lineSeg));
+            float uu = coefB.magnitude * Math.Sign(Vector2.Dot(coefB, lineSeg));
+            float vv = coefA.magnitude * Math.Sign(Vector2.Dot(coefA, lineSeg));
 
-            double dd = uu * uu + 4.0 * vv * tLine * lineSeg.magnitude;
+            float dd = uu * uu + 4.0f * vv * tLine * lineSeg.magnitude;
 
             if (dd < 0) throw new Exception("Out of bounds!");
 
-            double ra = (-uu + Math.Sqrt(dd)) / (2.0 * vv);
-            double rb = (-uu - Math.Sqrt(dd)) / (2.0 * vv);
-            return new float[] { (float)ra, (float)rb };
+            float ra = (-uu + (float)Math.Sqrt(dd)) / (2.0f * vv);
+            float rb = (-uu - (float)Math.Sqrt(dd)) / (2.0f * vv);
+            return new float[] { ra, rb };
         }
 
-        double k = 1.0 / (4.0 * Vector2.Dot(coefA, coefA));
-        double a = 6.0 * k * Vector2.Dot(coefA, coefB);
-        double b = 2.0 * k * (2 * Vector2.Dot(coefA, coefC) + Vector2.Dot(coefB, coefB));
-        double c = 2.0 * k * Vector2.Dot(coefB, coefC);
-        double offset = -a * By_3;
+        float k = 1.0f / (4.0f * Vector2.Dot(coefA, coefA));
+        float a = 6.0f * k * Vector2.Dot(coefA, coefB);
+        float b = 2.0f * k * (2 * Vector2.Dot(coefA, coefC) + Vector2.Dot(coefB, coefB));
+        float c = 2.0f * k * Vector2.Dot(coefB, coefC);
+        float offset = -a * By_3;
 
-        double p = (3.0 * b - a * a) * By_3;
-        double s = (2.0 * a * a * a - 9.0 * a * b + 27 * c) * By_54;
-        double t = p * By_3;
-        double delta = s * s + t * t * t;
+        float p = (3.0f * b - a * a) * By_3;
+        float s = (2.0f * a * a * a - 9.0f * a * b + 27f * c) * By_54;
+        float t = p * By_3;
+        float delta = s * s + t * t * t;
 
-        double SecondeDerivative(double x)
+        float SecondeDerivative(float x)
         {
             //x = (x < 0) ? 0.0 : ((x > 1) ? 1.0 : x);
-            return 3.0 * x * x + 2.0 * a * x + b;
+            return 1.0f;// 3.0f * x * x + 2.0f * a * x + b;
         }
 
         List<float> roots = new List<float>();
-        double r1, r2, r3;
+        float r1, r2, r3;
 
-        double Cbrt(double v)
+        float Cbrt(float v)
         {
-            double sign = Math.Sign(v);
-            return sign * Math.Pow(Math.Abs(v), By_3);
+            float sign = Math.Sign(v);
+            return sign * (float)Math.Pow(Math.Abs(v), By_3);
         }
 
         if (delta >= 0.0)
         {
-            delta = Math.Sqrt(delta);
-            double t1 = -s + delta;
-            double t2 = -s - delta;
+            delta = (float)Math.Sqrt(delta);
+            float t1 = -s + delta;
+            float t2 = -s - delta;
             r1 = Cbrt(t1) + Cbrt(t2) + offset;
-            //r1 = r1 < 0 ? 0 : r1 > 1 ? 1 : r1;
-            double d1 = SecondeDerivative(r1);
-            if (d1 >= 0) roots.Add((float)r1);
+            float d1 = SecondeDerivative(r1);
+            if (d1 >= 0) roots.Add(r1);
         }
         else
         {
-            double r = Math.Sqrt(s * s - delta);
-            double tau = 2 * Math.Pow(r, 1.0 / 3.0);
-            double omega = Math.Atan(Math.Tan(-Math.Sqrt(-delta) / s)) * By_3;
-            r1 = tau * Math.Cos(omega) + offset;
-            r2 = tau * Math.Cos(omega + TwoPI_3) + offset;
-            r3 = tau * Math.Cos(omega + FourPI_3) + offset;
+            float r = (float)Math.Sqrt(s * s - delta);
+            float tau = 2.0f * (float)Math.Pow(r, 1.0 / 3.0);
+            float omega = (float)Math.Atan(Math.Tan(-Math.Sqrt(-delta) / s)) * By_3;
+            r1 = tau * (float)Math.Cos(omega) + offset;
+            r2 = tau * (float)Math.Cos(omega + TwoPI_3) + offset;
+            r3 = tau * (float)Math.Cos(omega + FourPI_3) + offset;
 
-            //r1 = r1 < 0 ? 0 : r1 > 1 ? 1 : r1;
-            //r2 = r2 < 0 ? 0 : r2 > 1 ? 1 : r2;
-            //r3 = r3 < 0 ? 0 : r3 > 1 ? 1 : r3;
-
-            double d1 = SecondeDerivative(r1);
-            double d2 = SecondeDerivative(r2);
-            double d3 = SecondeDerivative(r3);
-            if (d1 >= 0) roots.Add((float)r1);
-            if (d2 >= 0) roots.Add((float)r2);
-            if (d3 >= 0) roots.Add((float)r3);
+            float d1 = SecondeDerivative(r1);
+            float d2 = SecondeDerivative(r2);
+            float d3 = SecondeDerivative(r3);
+            if (d1 >= 0) roots.Add(r1);
+            if (d2 >= 0) roots.Add(r2);
+            if (d3 >= 0) roots.Add(r3);
         }
 
-        return roots.ToArray();
+        Vector3 sdRoots = SdBezier(p0, p1, p2, point);
 
-        /*
-        Vector2 coefA = +1 * p0 - 2 * p1 + p2;
-        Vector2 coefB = -2 * p0 + 2 * p1;
-        Vector2 coefC = p0;
+        roots.Clear();
+        roots.Add(sdRoots.x);
+        if (sdRoots.y > float.NegativeInfinity) roots.Add(sdRoots.y);
+        if (sdRoots.z > float.NegativeInfinity) roots.Add(sdRoots.z);
 
-        double m = coefA.sqrMagnitude;
-        double n = Vector2.Dot(coefA, coefB);
-        double o = coefB.sqrMagnitude + 2 * Vector2.Dot(coefA, coefC) - Vector2.Dot(coefA, point);
-        double p = 2 * Vector2.Dot(coefB, coefC) - Vector2.Dot(coefB, point);
-        //double q = coefC.sqrMagnitude + point.sqrMagnitude - Vector2.Dot(coefC, point);
-
-        /// Cardano's Method
-
-        double R = (m * n * o - m * m * p - n * n * n) / (8 * m * m * m);
-        double Q = (2 * m * o - 3 * n * n) / (12 * m * m);
-
-        double phi = System.Math.Sqrt(Q * Q * Q + R * R);
-
-        if (phi == float.NaN) throw new System.Exception("(phi == NaN)");
-
-        double S = Cbrt(R + phi);
-        double T = Cbrt(R - phi);
-
-        double rho = n / (2 * m);
-
-        double realPart = -(S + T) * 0.5 - rho;
-        double imaginaryPart = 0.86602540378443864676372317075294f * (S - T); /// (3^(1/3)) / 2
-        if (imaginaryPart < MY_EPSILON) throw new System.Exception("Curve (" + curveIndex + ") has more tha one real root! (imaginaryPart == 0)");
-
-        double r1 = S + T - rho;
-        /// Ignoring the imaginary part, for now;
-        double r2 = realPart; /// + i * imaginaryPart;
-        double r3 = realPart; /// - i * imaginaryPart;
-
-        double SecondeDerivative(double t)
+        foreach (float r in roots)
         {
-            return 12 * m * t * t + 12 * n * t + 2 * o;
+            Debug.Assert(SecondeDerivative(r) >= 0f);
         }
 
-        List<float> roots = new List<float>();
-        if (r1 >= 0 && r1 <= 1 && SecondeDerivative(r1) >= 0) roots.Add((float)r1);
-        if (r2 >= 0 && r2 <= 1 && SecondeDerivative(r2) >= 0) roots.Add((float)r2);
-        if (r3 >= 0 && r3 <= 1 && SecondeDerivative(r3) >= 0) roots.Add((float)r3);
         return roots.ToArray();
         */
     }
 
-    public static double Cbrt(double n)
+    /// <summary>
+    /// https://iquilezles.org/www/articles/distfunctions2d/distfunctions2d.htm
+    /// </summary>
+    /// <returns></returns>
+    Vector3 SdBezier(Vector2 A, Vector2 B, Vector2 C, Vector2 point)
     {
-        if (n < 0) return -System.Math.Pow(-n, 1.0 / 3.0);
-        else return System.Math.Pow(n, 1.0 / 3.0);
+        Vector2 a = B - A;
+        Vector2 b = A - 2.0f * B + C;
+        Vector2 d = A - point;
+        float kk = 1.0f / Vector2.Dot(b, b);
+        float kx = kk * Vector2.Dot(a, b);
+        float ky = kk * (2.0f * Vector2.Dot(a, a) + Vector2.Dot(d, b)) / 3.0f;
+        float kz = kk * Vector2.Dot(d, a);
+        float p = ky - kx * kx;
+        float p3 = p * p * p;
+        float q = kx * (2.0f * kx * kx - 3.0f * ky) + kz;
+        float h = q * q + 4.0f * p3;
+        if (h >= 0.0)
+        {
+            h = (float)Math.Sqrt(h);
+            Vector2 x = new Vector2(h - q, -h - q) / 2.0f;
+            Vector2 uv = new Vector2((float)(Math.Sign(x.x) * Math.Pow(Math.Abs(x.x), 1.0 / 3.0)), (float)(Math.Sign(x.y) * Math.Pow(Math.Abs(x.y), 1.0 / 3.0)));
+            float t = uv.x + uv.y - kx;
+
+            float r1 = t;
+            return new Vector3(r1, float.NegativeInfinity, float.NegativeInfinity);
+        }
+        else
+        {
+            float z = (float)Math.Sqrt(-p);
+            float v = (float)Math.Acos(q / (p * z * 2.0f)) / 3.0f;
+            float m = (float)Math.Cos(v);
+            float n = (float)Math.Sin(v) * 1.732050808f;
+
+            float r1 = (m + m) * z - kx;
+            float r2 = (-n - m) * z - kx;
+            float r3 = (n - m) * z - kx;
+            return new Vector3(r1, r2, r3);
+        }
     }
 }
 

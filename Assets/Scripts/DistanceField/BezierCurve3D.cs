@@ -29,6 +29,14 @@ public class CubicBezierSpline3D : CubicBezierSpline
         try { infPts.AddRange(GetRootsPlanar(coefA.XZ(), coefB.XZ(), coefC.XZ())); } catch (System.Exception) { }
         return infPts.ToArray();
     }
+
+    public override void SplitCurveAtInflectionPoint(int curveIndex)
+    {
+        float[] infPts = GetInflectionPointParametersXZOnly(curveIndex);
+        /// Gets the most reoccurring inflection point
+        float t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First();
+        SplitCurveAt(curveIndex, t);
+    }
 }
 
 /// <summary>
@@ -53,15 +61,10 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
         int curveCount = tmpCubic.vertexList.Count - 1;
         for (int i = 0; i < curveCount; i++)
         {
-            float t = 0.5f;
-            try
-            {
-                float[] infPts = tmpCubic.GetInflectionPointParametersXZOnly(i * 2);
-                t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First(); /// Gets the most reoccurring inflection point
-            }
-            catch (System.Exception) { }
-
-            tmpCubic.SplitCurve(i * 2, t); /// times 2 because the curves are being split in two, so the curve index is actually higher
+            /// Times 2 because the curves are being split in two, so the curve index is actually higher
+            try { tmpCubic.SplitCurveAtInflectionPoint(i * 2); }
+            /// If there are no inflection points, split at the middle
+            catch (System.Exception) { tmpCubic.SplitCurveAt(i * 2, 0.5f); }
         }
 
         vertexList.AddRange(tmpCubic.vertexList);

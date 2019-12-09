@@ -189,7 +189,7 @@ Material:
     - _BumpScale2: 0.8
     - _BumpScaleRoad: 1
     - _Carving: 1
-    - _CarvingEnabled: 1
+    - _CarvingEnabled: 0
     - _ContourFade: 1
     - _ContourFadeDistance: 1000
     - _ContourThickness: 3

@@ -251,26 +251,37 @@ public class PathManager : MonoBehaviour
         {
             if (c.vertexList.Count == 0) continue;
 
+            GenericBezierSpline s;
+
+            if (c is QuadraticBezierSpline2D)
+            {
+                s = c;
+            }
+            else
+            {
+                s = new QuadraticBezierSpline2D(c as CubicBezierSpline2D);
+            }
+
             splineData.Add(
                 new SplineData
                 {
-                    col = c.LineColor,
-                    pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * c.Degree + 1),
-                    degree = c.Degree
+                    col = s.LineColor,
+                    pivot = new Vector2(ctrlPts.Count, (s.vertexList.Count - 1) * s.Degree + 1),
+                    degree = s.Degree
                 });
 
-            for (int i = 0; i < (c.vertexList.Count - 1); i++)
+            for (int i = 0; i < (s.vertexList.Count - 1); i++)
             {
-                ctrlPts.Add(c.vertexList[i]);
-                ctrlPts.Add(c.handleList[i * (c.Degree - 1)]);
-                if (c.Degree == 3) ctrlPts.Add(c.handleList[i * (c.Degree - 1) + 1]);
+                ctrlPts.Add(s.vertexList[i]);
+                ctrlPts.Add(s.handleList[i * (s.Degree - 1)]);
+                if (s.Degree == 3) ctrlPts.Add(s.handleList[i * (s.Degree - 1) + 1]);
             }
 
-            ctrlPts.Add(c.vertexList.Last());
+            ctrlPts.Add(s.vertexList.Last());
         }
 
         distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
-        distanceKernel = useBlending ? 0 : 1;// distanceShader.FindKernel("PaintCurveDistance");
+        distanceKernel = useBlending ? 1 : 0;// distanceShader.FindKernel("PaintCurveDistance");
 
         if (splineBuffer == null || splineBuffer.count != this.splines.Count)
         {
@@ -470,18 +481,17 @@ public class PathManager : MonoBehaviour
             buttonClicked = true;
             foreach (GenericBezierSpline c in splines)
             {
-                float t = splitCurveParameter;
                 if (splitAtInflectionPoint && c is CubicBezierSpline2D)
                 {
-                    try
-                    {
-                        float[] infPts = (c as CubicBezierSpline2D).GetInflectionPointParameters(splitCurveIndex);
-                        t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First(); /// Gets the most reoccurring inflection point
-                    }
-                    catch (System.Exception) { }
+                    /// Times 2 because the curves are being split in two, so the curve index is actually higher
+                    try { (c as CubicBezierSpline2D).SplitCurveAtInflectionPoint(splitCurveIndex); }
+                    /// If there are no inflection points, split at the middle
+                    catch (System.Exception) { c.SplitCurveAt(splitCurveIndex, 0.5f); }
                 }
-
-                c.SplitCurve(splitCurveIndex, t);
+                else
+                {
+                    c.SplitCurveAt(splitCurveIndex, splitCurveParameter);
+                }
                 c.UpdateMeshes(vertexSize);
             }
         }

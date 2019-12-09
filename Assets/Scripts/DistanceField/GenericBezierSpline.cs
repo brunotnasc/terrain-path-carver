@@ -56,7 +56,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
 
     public abstract Vector3 Evaluate(int curveIndex, float t);
 
-    public abstract void SplitCurve(int curveIndex, float t);
+    public abstract void SplitCurveAt(int curveIndex, float t);
 
     protected abstract void UpdateHandles(int curveIndex);
 
@@ -360,7 +360,9 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         if (RenderInflectionPoints) inflectionPoints.RenderNow();
     }
 
-    public override void SplitCurve(int curveIndex, float t)
+    public abstract void SplitCurveAtInflectionPoint(int curveIndex);
+
+    public override void SplitCurveAt(int curveIndex, float t)
     {
         ValidateCurveIndex(curveIndex);
 
@@ -448,7 +450,7 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         handleList[curveIndex] = first + prevDir.normalized * handleDistance;
     }
 
-    public override void SplitCurve(int curveIndex, float t)
+    public override void SplitCurveAt(int curveIndex, float t)
     {
         ValidateCurveIndex(curveIndex);
 

@@ -66,11 +66,13 @@ public class PathManager : MonoBehaviour
     public int iterations = 20;
     [Space]
     public bool useBlending = true;
+    public bool isCubic = true;
+    public bool analyticalDistance = true;
 
     [Space]
     public List<GenericBezierSpline> splines = new List<GenericBezierSpline>();
 
-    public string splinesToRender = "all";
+    public string activeSplines = "all";
 
     private GenericBezierSpline currentSpline;
     private RenderTexture distanceFieldTexture;
@@ -153,7 +155,7 @@ public class PathManager : MonoBehaviour
                 //c.UpdateHandles(splineSmoothness, continuity);
                 c.UpdateMeshes(vertexSize);
             }
-            UpdateDistanceField();
+            //UpdateDistanceField();
         }
     }
 
@@ -246,21 +248,19 @@ public class PathManager : MonoBehaviour
 
         List<Vector2> ctrlPts = new List<Vector2>();
         List<SplineData> splineData = new List<SplineData>();
-
-        foreach (GenericBezierSpline c in this.splines)
+        List<GenericBezierSpline> activeSplines = GetActiveSplines();
+        foreach (GenericBezierSpline s in activeSplines)
         {
-            if (c.vertexList.Count == 0) continue;
+            if (s.vertexList.Count == 0) continue;
 
-            GenericBezierSpline s;
-
-            if (c is QuadraticBezierSpline2D)
-            {
-                s = c;
-            }
-            else
-            {
-                s = new QuadraticBezierSpline2D(c as CubicBezierSpline2D);
-            }
+            //if (c is QuadraticBezierSpline2D)
+            //{
+            //    s = c;
+            //}
+            //else
+            //{
+            //    s = new QuadraticBezierSpline2D(c as CubicBezierSpline2D);
+            //}
 
             splineData.Add(
                 new SplineData
@@ -281,12 +281,19 @@ public class PathManager : MonoBehaviour
         }
 
         distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
-        distanceKernel = useBlending ? 1 : 0;// distanceShader.FindKernel("PaintCurveDistance");
+        //distanceKernel = useBlending ? 1 : 0;// distanceShader.FindKernel("PaintCurveDistance");
 
-        if (splineBuffer == null || splineBuffer.count != this.splines.Count)
+        distanceKernel =
+            (useBlending ? 1 : 0) |
+            ((!isCubic && analyticalDistance) ? 2 : 0) |
+            (isCubic ? 4 : 0);
+
+        Debug.Log("Kernel: " + distanceKernel);
+
+        if (splineBuffer == null || splineBuffer.count != activeSplines.Count)
         {
             splineBuffer?.Release();
-            splineBuffer = new ComputeBuffer(this.splines.Count, 7 * sizeof(float));
+            splineBuffer = new ComputeBuffer(activeSplines.Count, 7 * sizeof(float));
             Debug.Log("SplineBuffer updated.");
         }
 
@@ -319,7 +326,7 @@ public class PathManager : MonoBehaviour
         distanceShader.SetTexture(distanceKernel, "_DistanceTexture", distanceFieldTexture);
         distanceShader.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
         distanceShader.SetVector("_CanvasSize", new Vector2(Camera.main.orthographicSize * 2f * Camera.main.aspect, Camera.main.orthographicSize * 2f));
-        distanceShader.SetInt("_SplineCount", splines.Count);
+        distanceShader.SetInt("_SplineCount", activeSplines.Count);
         distanceShader.SetFloat("_Width", dfWidth);
         distanceShader.SetFloat("_Smoothing", dfSmoothingDistance);
         distanceShader.SetFloat("_PolyBlendFactor", curvePolyBlendFactor);
@@ -330,32 +337,49 @@ public class PathManager : MonoBehaviour
         int gx = Mathf.CeilToInt((float)Screen.width / 8);
         int gy = Mathf.CeilToInt((float)Screen.height / 8);
 
-        distanceShader.Dispatch(distanceKernel, gx, gy, 1);
+        ComputeBuffer done = new ComputeBuffer(1, sizeof(float));
+        distanceShader.SetBuffer(distanceKernel, "_Done", done);
+        float[] ddd = new float[1];
+        UnityEngine.Profiling.Profiler.BeginSample("Bezier");
+        for (int i = 0; i < 1000; i++)
+        {
+            distanceShader.Dispatch(distanceKernel, gx, gy, 1);
+            done.GetData(ddd);
+        }
+        UnityEngine.Profiling.Profiler.EndSample();
+        done.Release();
+    }
+
+    private List<GenericBezierSpline> GetActiveSplines()
+    {
+        List<int> activeIndices = null;
+        if (!activeSplines.Trim().ToLower().Equals("all"))
+        {
+            try
+            {
+                activeIndices = activeSplines.Split(',').Select(s => s.Trim().ToLower()).Where(s => !string.IsNullOrEmpty(s)).Select(s => int.Parse(s)).ToList();
+            }
+            catch (System.Exception)
+            {
+                Debug.LogError("Invalid active splines string!");
+                return splines;
+            }
+            return splines.Where((s, i) => activeIndices.Contains(i)).ToList();
+        }
+        else
+        {
+            return splines;
+        }
     }
 
     private void OnRenderObject()
     {
-        if (renderSplines && !string.IsNullOrEmpty(splinesToRender))
+        if (renderSplines && !string.IsNullOrEmpty(activeSplines))
         {
-            List<int> indicesToRender = null;
-
-            if (!splinesToRender.Trim().ToLower().Equals("all"))
+            List<GenericBezierSpline> activeSplines = GetActiveSplines();
+            for (int i = 0; i < activeSplines.Count; i++)
             {
-                try
-                {
-                    indicesToRender = splinesToRender.Split(',').Select(s => s.Trim().ToLower()).TakeWhile(s => !string.IsNullOrEmpty(s)).Select(s => int.Parse(s)).ToList();
-                }
-                catch (System.Exception)
-                {
-                    //Debug.LogError("Invalid string!");
-                }
-            }
-
-            for (int i = 0; i < splines.Count; i++)
-            {
-                if (indicesToRender != null && !indicesToRender.Contains(i)) continue;
-
-                GenericBezierSpline c = splines[i];
+                GenericBezierSpline c = activeSplines[i];
                 c.RenderCurve = renderCurves;
                 c.RenderLine = renderLineSegments;
                 c.RenderControlPolygon = renderContolPolygon;
@@ -447,7 +471,7 @@ public class PathManager : MonoBehaviour
 
     private void OnApplicationFocus(bool focus)
     {
-        if (focus) UpdateDistanceField();
+        //if (focus) UpdateDistanceField();
     }
 
     private void OnGUI()

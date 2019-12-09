@@ -1,12 +1,22 @@
 ﻿// Each #kernel tells which function to compile; you can have many kernels
-#pragma kernel PaintCurveDistance
-//#pragma kernel PaintCurveDistance CUBIC_CURVE
-#pragma kernel PaintCurveDistance USE_BLENDING
-//#pragma kernel PaintCurveDistance CUBIC_CURVE USE_BLENDING
+#pragma kernel PaintCurveDistance QUADRATIC_ITERATIVE
+#pragma kernel PaintCurveDistance USE_BLENDING QUADRATIC_ITERATIVE
+#pragma kernel PaintCurveDistance QUADRATIC_ANALYTICAL
+#pragma kernel PaintCurveDistance USE_BLENDING QUADRATIC_ANALYTICAL
+#pragma kernel PaintCurveDistance CUBIC_ITERATIVE
+#pragma kernel PaintCurveDistance USE_BLENDING CUBIC_ITERATIVE
 
 #include "UnityCG.cginc"
 
 #define MAX_FLOAT 3.4e38 /// NEAR max float value
+
+//#define READ_BACK
+
+#if defined(USE_BLENDING)
+    #define BLEND_FUNCTION(a, b, f) (sminPolyCubic(a, b, f))
+#else
+    #define BLEND_FUNCTION(a, b, f) (min(a, b))
+#endif
 
 struct Spline
 {
@@ -28,35 +38,33 @@ float _PolyBlendFactor;
 float _ExpBlendFactor;
 float _Cutoff;
 int _Iterations;
+#if defined(READ_BACK)
+    RWStructuredBuffer<float> _Done;
+#endif
 
 float2 EvalCubicBezier(float2 p0, float2 p1, float2 p2, float2 p3, float t)
 {
-    float c = (1 - t);
-    float2 p =
-    c * c * c * p0 + /// (1 - t)^3
-    3 * t * c * c * p1 + /// 3t * (1 - t)^2
-    3 * t * t * c * p2 + /// 3t^2 * (1 - t)
-    t * t * t * p3;  /// t^3
-
-    return p;
+    float c = (1 - t);    
+    return c*c*c*p0 + 3*t*c*c*p1 + 3*t*t*c*p2 + t*t*t*p3;
+    // float2 A = 3 * (p1 - p2) + p3 - p0;
+    // float2 B = 3 * (p0 - 2 * p1 + p2);
+    // float2 C = 3 * (p1 - p0);
+    // return p0 + t * ( C + t * (B + (t * A)));
 }
 
 float2 EvalQuadraticBezier(float2 p0, float2 p1, float2 p2, float t)
 {
     float c = (1 - t);
-    float2 p =
-    c * c * p0 + /// (1 - t)^2
-    2 * t * c * p1 + /// 2t * (1 - t)
-    t * t * p2;  /// t^2
-
-    return p;
+    return c*c*p0 + 2*t*c*p1 + t*t*p2;
+    // float2 A = p0 - 2 * p1 + p2;
+    // float2 B = 2 * (p1 - p0);
+    // return p0 + t * ( B + (t * A));
 }
 
-float DistancePointToLineSegment(float2 a, float2 b, float2 p, out float t)
+float DistLineSeg(float2 a, float2 b, float2 p)
 {
-    float2 pa = p - a;
-    float2 ba = b - a;
-    t = saturate( dot(pa, ba) / dot(ba, ba) );
+    float2 pa = p - a, ba = b - a;
+    float t = saturate( dot(pa, ba) / dot(ba, ba) );
     return length( pa - ba * t );
 }
 
@@ -65,9 +73,6 @@ float Smootherstep(float a, float b, float x)
     x = saturate((x - a) / (b - a));
     return x * x * x * (x * (x * 6 - 15) + 10);
 }
-
-#define ITERATIONS 20
-#define GET_INLFUENCE(dist) Smootherstep(_Width * 0.5 + _Smoothing + 0.00001, _Width * 0.5, dist)
 
 // polynomial smooth min (k = 0.1);
 float sminPolyCubic( float a, float b, float k )
@@ -83,7 +88,7 @@ float sminExp( float a, float b, float k )
 }
 
 /// https://iquilezles.org/www/articles/distfunctions2d/distfunctions2d.htm
-float GetClosest(float2 A, float2 B, float2 C, float2 pos)
+float2 DistBezierQuadratic(float2 A, float2 B, float2 C, float2 pos)
 {    
     float2 a = B - A;
     float2 b = A - 2.0*B + C;
@@ -102,8 +107,9 @@ float GetClosest(float2 A, float2 B, float2 C, float2 pos)
         h = sqrt(h);
         float2 x = (float2(h, -h) - q) / 2.0;
         float2 uv = sign(x)*pow(abs(x), 1.0/3.0);
-        float t = uv.x + uv.y - kx;
-        return saturate(t);
+        float t = saturate(uv.x + uv.y - kx);
+        float2 qos = d + (c + b*t)*t;
+        return float2(sqrt(dot(qos, qos)), t);
     }
     else
     {
@@ -115,34 +121,31 @@ float GetClosest(float2 A, float2 B, float2 C, float2 pos)
         t = saturate(t);
         float2 qos1 = d + (c + b*t.x)*t.x; /// point at 1st root
         float2 qos2 = d + (c + b*t.y)*t.y; /// point at 2nd root
+        float d1 = dot(qos1, qos1);
+        float d2 = dot(qos2, qos2);
         /// 3rd root can be ignored
         /// returns the closest root
-        return dot(qos1, qos1) < dot(qos2, qos2) ? t.x : t.y;
+        return d1 < d2 ? float2(sqrt(d1), t.x) : float2(sqrt(d2), t.y);
     }
 }
 
-float GetMinDistance_OLD(float2 pos)
+float DistSplineCubic(float2 pos) /// Iterative
 {
-    float4 infCol = float4(0,0,0,0);
-    float accInf = 0;
     float minDistance = MAX_FLOAT;
 
     /// foreach spline
     for(int i = 0; i < _SplineCount; i++)
     {
         Spline s = _SplineBuffer[i];
-        float splineAccInf = 0;
         float minSplineDistance = MAX_FLOAT;
 
         /// foreach Bézier curve
-        for(int j = s.index; j < (s.index + s.size - s.degree); j += s.degree)
+        for(int j = s.index; j < (s.index + s.size - 3); j += 3)
         {
             float2 p0 = _CtrlPtsBuffer[j];
             float2 p1 = _CtrlPtsBuffer[j+1];
-            float2 p2 = _CtrlPtsBuffer[j+2];            
-            float2 p3;
-            if(s.degree == 3) p3 = _CtrlPtsBuffer[j+3];
-
+            float2 p2 = _CtrlPtsBuffer[j+2];
+            float2 p3 = _CtrlPtsBuffer[j+3];
             float minCurveDistance = MAX_FLOAT;
 
             /// foreach line segment
@@ -150,68 +153,26 @@ float GetMinDistance_OLD(float2 pos)
             {
                 float ta = float(k) / float(_Iterations);
                 float tb = float(k + 1) / float(_Iterations);
-
-                float2 pa, pb;
-                if(s.degree == 3)
-                {
-                    pa = EvalCubicBezier(p0, p1, p2, p3, ta);
-                    pb = EvalCubicBezier(p0, p1, p2, p3, tb);
-                }
-                else
-                {
-                    pa = EvalQuadraticBezier(p0, p1, p2, ta);
-                    pb = EvalQuadraticBezier(p0, p1, p2, tb);
-                }
-
-                float t;
-                float id = DistancePointToLineSegment(pa, pb, pos, t);
-                
-                minCurveDistance = min(id, minCurveDistance);
+                float2 pa = EvalCubicBezier(p0, p1, p2, p3, ta);
+                float2 pb = EvalCubicBezier(p0, p1, p2, p3, tb);
+                minCurveDistance = min(minCurveDistance, DistLineSeg(pa, pb, pos));
             }
-
-            #if defined(USE_BLENDING)
-                minSplineDistance = sminPolyCubic(minCurveDistance, minSplineDistance, _PolyBlendFactor);
-            #else
-                minSplineDistance = min(minCurveDistance, minSplineDistance);
-                //minSplineDistance = sminExp(minCurveDistance, minSplineDistance, _ExpBlendFactor);
-            #endif
-
-            //float curveInf = GET_INLFUENCE(minCurveDistance);
-            //splineAccInf += curveInf;
-        }
-        
-        #if defined(USE_BLENDING)
-            minDistance = sminPolyCubic(minSplineDistance, minDistance, _PolyBlendFactor);
-            //minDistance = min(minSplineDistance, minDistance);
-        #else
-            minDistance = sminExp(minSplineDistance, minDistance, _ExpBlendFactor);
-        #endif
-        
-        float splineInf = GET_INLFUENCE(minSplineDistance);
-        float finalInf = splineInf;
-        infCol += s.color * finalInf;
-        accInf +=  finalInf;
+            minSplineDistance = BLEND_FUNCTION(minCurveDistance, minSplineDistance, _PolyBlendFactor);
+        }        
+        minDistance = BLEND_FUNCTION(minSplineDistance, minDistance, _PolyBlendFactor);
     }
-
-    infCol.rgb /= max(1, accInf);
-    infCol = saturate(infCol);
-    //infCol.rgb *= (infCol.rgb < _Cutoff);
-    //infCol.rgb *= ((infCol.r + infCol.g + infCol.b) < _Cutoff);
-
+    
     return minDistance;
 }
 
-float GetMinDistance(float2 pos)
+float DistSplineQuadratic(float2 pos)
 {
-    float4 infCol = float4(0,0,0,0);
-    float accInf = 0;
     float minDistance = MAX_FLOAT;
 
     /// foreach spline
     for(int i = 0; i < _SplineCount; i++)
     {
         Spline s = _SplineBuffer[i];
-        float splineAccInf = 0;
         float minSplineDistance = MAX_FLOAT;
 
         /// foreach Bézier curve
@@ -220,37 +181,27 @@ float GetMinDistance(float2 pos)
             float2 p0 = _CtrlPtsBuffer[j];
             float2 p1 = _CtrlPtsBuffer[j+1];
             float2 p2 = _CtrlPtsBuffer[j+2];
-            float minCurveDistance = length(EvalQuadraticBezier(p0, p1, p2, GetClosest(p0, p1, p2, pos)) - pos);
+            float minCurveDistance;
 
-            #if defined(USE_BLENDING)
-                minSplineDistance = sminPolyCubic(minCurveDistance, minSplineDistance, _PolyBlendFactor);
+            #if defined(QUADRATIC_ANALYTICAL)
+                minCurveDistance = DistBezierQuadratic(p0, p1, p2, pos).x;
+            #elif defined(QUADRATIC_ITERATIVE)
+                minCurveDistance = MAX_FLOAT;
+                /// foreach line segment
+                for(int k = 0; k < _Iterations; k++) 
+                {
+                    float ta = float(k) / float(_Iterations);
+                    float tb = float(k + 1) / float(_Iterations);
+                    float2 pa = EvalQuadraticBezier(p0, p1, p2, ta);
+                    float2 pb = EvalQuadraticBezier(p0, p1, p2, tb);
+                    minCurveDistance = min(minCurveDistance, DistLineSeg(pa, pb, pos));
+                }
             #else
-                minSplineDistance = min(minCurveDistance, minSplineDistance);
-                //minSplineDistance = sminExp(minCurveDistance, minSplineDistance, _ExpBlendFactor);
             #endif
-
-            //float curveInf = GET_INLFUENCE(minCurveDistance);
-            //splineAccInf += curveInf;
+            minSplineDistance = BLEND_FUNCTION(minCurveDistance, minSplineDistance, _PolyBlendFactor);
         }
-        
-        #if defined(USE_BLENDING)
-            minDistance = sminPolyCubic(minSplineDistance, minDistance, _PolyBlendFactor);
-            //minDistance = min(minSplineDistance, minDistance);
-        #else
-            minDistance = sminExp(minSplineDistance, minDistance, _ExpBlendFactor);
-        #endif
-        
-        float splineInf = GET_INLFUENCE(minSplineDistance);
-        float finalInf = splineInf;
-        infCol += s.color * finalInf;
-        accInf +=  finalInf;
+        minDistance = BLEND_FUNCTION(minSplineDistance, minDistance, _PolyBlendFactor);
     }
-
-    infCol.rgb /= max(1, accInf);
-    infCol = saturate(infCol);
-    //infCol.rgb *= (infCol.rgb < _Cutoff);
-    //infCol.rgb *= ((infCol.r + infCol.g + infCol.b) < _Cutoff);
-
     return minDistance;
 }
 
@@ -261,8 +212,12 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
 
     float2 pos = (float2(id.xy) / _Resolution) * _CanvasSize - (_CanvasSize * 0.5);
     
-    //float d = GetMinDistance_OLD(pos);
-    float d = GetMinDistance(pos);
+    #if defined(CUBIC_ITERATIVE)
+        float d = DistSplineCubic
+        (pos);
+    #else
+        float d = DistSplineQuadratic(pos);
+    #endif
 
     /// Countour Lines
     float3 dfCol = float3(1.0, 1.0, 1.0) - sign(d)*float3(0.1,0.4,0.7);
@@ -271,4 +226,8 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
     dfCol = lerp( dfCol, float3(1.0, 1.0, 1.0), 1.0-smoothstep(0.0,0.015,abs(d)) );
 
     _DistanceTexture[id.xy] = float4(dfCol, 1.0);//float4(dfCol * infCol, 1.0);
+
+    #if defined(READ_BACK)
+        _Done[0] = id.x;
+    #endif
 }

@@ -347,8 +347,10 @@ MonoBehaviour:
   curvePolyBlendFactor: 0.2
   curveExpBlendFactor: 32
   cutoffValue: 1
-  iterations: 20
+  iterations: 10
   useBlending: 1
+  isCubic: 1
+  analyticalDistance: 1
   splinesToRender: all
 --- !u!20 &1347376113
 Camera:

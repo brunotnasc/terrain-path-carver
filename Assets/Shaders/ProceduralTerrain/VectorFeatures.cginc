@@ -5,184 +5,220 @@
 
 #if !defined(MY_VECTOR_FEATURES_INCLUDED)
     #define MY_VECTOR_FEATURES_INCLUDED
-    
-    StructuredBuffer<float3> _BezierPoints;
-    uint _BezierPointsCount;
 
-    StructuredBuffer<float4> _BezierLUTPoints;
-    uint _BezierLUTPointsCount;
+    #define MAX_FLOAT 3.4e38 /// NEAR max float value
 
-    StructuredBuffer<int2> _BezierLUTHash;
-    uint _BezierLUTHashDim;
+    #if defined(USE_BLENDING)
+        #define BLEND_FUNCTION(a, b, f) (SmoothMinPolyCubic(a, b, f))
+    #else /// NO BLENDING
+        #define BLEND_FUNCTION(a, b, f) (min(a, b))
+    #endif
 
-    StructuredBuffer<int> _BezierLUTIndices;
-    uint _BezierLUTIndicesCount;
+    #if defined(CUBIC)
+        #define DEGREE 3
+        #define DIST_FUNCTION(k, p, i) DistCubicIterative(_CtrlPts[k], _CtrlPts[k+1], _CtrlPts[k+2], _CtrlPts[k+3], p, i);
+    #else /// QUADRATIC
+        #define DEGREE 2
+        #if defined(ANALYTICAL)
+            #define DIST_FUNCTION(k, p, i) DistQuadraticAnalytical(_CtrlPts[k], _CtrlPts[k+1], _CtrlPts[k+2], p);
+        #else /// ITERATIVE
+            #define DIST_FUNCTION(k, p, i) DistQuadraticIterative(_CtrlPts[k], _CtrlPts[k+1], _CtrlPts[k+2], p, i);
+        #endif
+    #endif
 
-    uint _PatchLUTSize;
-    uint _RefinementSteps;
+    StructuredBuffer<int2> _Hash;
+    StructuredBuffer<int> _HashTable;
+    StructuredBuffer<float3> _CtrlPts;
+    int _HashDim;
 
-    //float2 _MinMaxPointsHeight;
-    
-    float4 _CarvingTransition;
-    float _Carving;
-    float _LateralSmoothing;
-    float _CarvingEnabled;
+    // float4 _CarvingTransition;
+    // float _Carving;
+    // float _LateralSmoothing;
+    // float _CarvingEnabled;
+
+    float _BlendFactor;
+    int _Iterations;
 
     ////////////////////////////////////////////////////////////////////////
 
-    float DistancePointToLineSegment(float2 a, float2 b, float2 p, out float t, out float side)
+    /////////////// AUX FUNCTIONS
+
+    /// https://iquilezles.org/www/articles/smin/smin.htm
+    float SmoothMinPolyCubic(float a, float b, float k)
     {
-        float2 pa = p - a;
-        float2 ba = b - a;
-        side = pa.x * ba.y - pa.y * ba.x;
-        side = side < 0 ? -1 : 1;
-        t = saturate( dot(pa, ba) / dot(ba, ba) );
+        float h = max(k - abs(a-b), 0.0 ) / k;
+        return min(a, b) - h*h*h*k* (1.0/6.0);
+    }
+
+    /// https://iquilezles.org/www/articles/smin/smin.htm
+    float SmoothMinExp(float a, float b, float k)
+    {
+        float res = exp2(-k*a) + exp2(-k*b);
+        return -log2(res) / k;
+    }
+
+    float DistLineSeg(float2 a, float2 b, float2 p)
+    {
+        float2 pa = p - a, ba = b - a;
+        float t = saturate(dot(pa, ba) / dot(ba, ba));
+        return length(pa - ba * t);
+    }
+
+    float DistLineSeg(float2 a, float2 b, float2 p, out float t, out float side)
+    {
+        float2 pa = p - a, ba = b - a;
+        side = (pa.x * ba.y - pa.y * ba.x) < 0 ? -1 : 1;
+        t = saturate(dot(pa, ba) / dot(ba, ba));
         return length( pa - ba * t );
     }
 
-    float3 EvalCubicBezier(float3 p0, float3 p1, float3 p2, float3 p3, float t)
-    {
-        float c = (1 - t);
-        return
-        c * c * c * p0 + /// (1 - t)^3
-        3 * t * c * c * p1 + /// 3t * (1 - t)^2
-        3 * t * t * c * p2 + /// 3t^2 * (1 - t)
-        t * t * t * p3;  /// t^3
-    }
+    /////////////////////////////
 
-    float3 EvalCubicBezier(int index, float t)
-    {
-        float3 p0 = _BezierPoints[index];
-        float3 p1 = _BezierPoints[index + 1];
-        float3 p2 = _BezierPoints[index + 2];
-        float3 p3 = _BezierPoints[index + 3];
-        
-        return EvalCubicBezier(p0, p1, p2, p3, t);
-    }
+    /////////////// BÉZIER FUNCTIONS
 
-    uint2 GetHashIndexRange(float2 worldXZPos)
-    {
-        int2 hash = worldXZPos / (_TerrainSize.xz / (float)_BezierLUTHashDim);
-        uint2 hashInfo = (uint2)_BezierLUTHash[hash.y * _BezierLUTHashDim + hash.x];
-        return hashInfo;
-    }
+    #define EVAL_CUBIC(type, name) type name(type p0, type p1, type p2, type p3, float t) { \
+    float u = (1 - t); return u*u*u*p0 + 3*t*u*u*p1 + 3*t*t*u*p2 + t*t*t*p3; }
 
-    float4 GetLUTPoint(int hashIndex)
-    {
-        return _BezierLUTPoints[ _BezierLUTIndices[ hashIndex ] ];
-    }
+    #define EVAL_QUADRATIC(type, name) type name(type p0, type p1, type p2, float t) { \
+    float u = (1 - t); return u*u*p0 + 2*t*u*p1 + t*t*p2; }
 
-    float4 GetInfo(float2 worldXZPos)
-    {
-        float4 info = float4(MAX_DISTANCE, -1, -1, -1);
+    /// Overloads
+    EVAL_CUBIC(float, EvalCubic1D)
+    EVAL_CUBIC(float2, EvalCubic2D)
+    EVAL_CUBIC(float3, EvalCubic3D)
+    EVAL_QUADRATIC(float, EvalQuadratic1D)
+    EVAL_QUADRATIC(float2, EvalQuadratic2D)
+    EVAL_QUADRATIC(float3, EvalQuadratic3D)
 
-        /// Find LUT Point
-        uint2 hashInfo = GetHashIndexRange(worldXZPos);
+    // float3 EvalCubicBezier(float3 p0, float3 p1, float3 p2, float3 p3, float t)
+    // {
+        //     float u = (1 - t);    
+        //     return u*u*u*p0 + 3*t*u*u*p1 + 3*t*t*u*p2 + t*t*t*p3;
+    // }
 
-        UNITY_BRANCH
-        if(hashInfo.y <= 0 || _BezierPointsCount < 4) return info;
+    // float3 EvalQuadraticBezier(float3 p0, float3 p1, float3 p2, float t)
+    // {
+        //     float u = (1 - t);
+        //     return u*u*p0 + 2*t*u*p1 + t*t*p2;
+    // }
 
-        for(uint i = hashInfo.x; i < (hashInfo.x + hashInfo.y); i++)
-        {
-            uint index = (uint)_BezierLUTIndices[i];
-            float4 p = _BezierLUTPoints[index];
-            float dist = distance(worldXZPos, p.xz);
-            if(dist < info.x)
-            {
-                info.x = dist;
-                info.y = (float)index;
-                info.z = 0;
-                info.w = p.w; // t
-            }
+    /// https://iquilezles.org/www/articles/distfunctions2d/distfunctions2d.htm
+    float DistQuadraticAnalytical(float2 A, float2 B, float2 C, float2 pos)
+    {    
+        float2 a = B - A;
+        float2 b = A - 2.0*B + C;
+        float2 c = a * 2.0;
+        float2 d = A - pos;
+        float kk = 1.0 / dot(b,b);
+        float kx = kk * dot(a,b);
+        float ky = kk * (2.0*dot(a,a)+dot(d,b)) / 3.0;
+        float kz = kk * dot(d,a);
+        float p = ky - kx*kx;
+        float p3 = p*p*p;
+        float q = kx*(2.0*kx*kx - 3.0*ky) + kz;
+        float h = q*q + 4.0*p3;
+        if( h >= 0.0) 
+        { 
+            h = sqrt(h);
+            float2 x = (float2(h, -h) - q) / 2.0;
+            float2 uv = sign(x)*pow(abs(x), 1.0/3.0);
+            float t = saturate(uv.x + uv.y - kx);
+            float2 qos = d + (c + b*t)*t;
+            return sqrt(dot(qos, qos));
+            //return float2(sqrt(dot(qos, qos)), t);
         }
-
-        /// Refinement
-        float offset = 0.5 / (float)(_PatchLUTSize);
-        float t1 = info.w - offset;
-        float t2 = info.w + offset;
-
-        int patch = (int)info.y / _PatchLUTSize;
-
-        if(info.w == 1) /// last point
+        else
         {
-            patch -= 1;
+            float z = sqrt(-p);
+            float v = acos( q/(p*z*2.0) ) / 3.0;
+            float m = cos(v);
+            float n = sin(v)*1.732050808;
+            float3 t = float3(m + m, -n - m, n - m) * z - kx;
+            t = saturate(t);
+            float2 qos1 = d + (c + b*t.x)*t.x; /// point at 1st root
+            float2 qos2 = d + (c + b*t.y)*t.y; /// point at 2nd root
+            float d1 = dot(qos1, qos1);
+            float d2 = dot(qos2, qos2);
+            /// 3rd root can be ignored
+            /// returns the closest root
+            return d1 < d2 ? sqrt(d1) : sqrt(d2);
+            //return d1 < d2 ? float2(sqrt(d1), t.x) : float2(sqrt(d2), t.y);
         }
-        
-        info = float4(MAX_DISTANCE, -1, -1, -1);
-        
-        for(uint k = 0; k < _RefinementSteps; k++)
-        {
-            float ta = lerp(t1, t2, saturate( k    / (float)_RefinementSteps));
-            float tb = lerp(t1, t2, saturate((k+1) / (float)_RefinementSteps));
-            int patchIndexA = patch;
-            int patchIndexB = patch;
-
-            if ( ta < 0 && patchIndexA > 0)
-            {
-                patchIndexA -= 1;
-                ta = 1 + ta;
-            }
-            ta = saturate(ta);
-
-            if ( tb <= 0 && patchIndexB > 0)
-            {
-                patchIndexB -= 1;
-                tb = 1 + tb;
-            }
-            tb = saturate(tb);
-
-            float3 p1 = EvalCubicBezier(patchIndexA * 3, ta);
-            float3 p2 = EvalCubicBezier(patchIndexB * 3, tb);
-                        
-            float t;
-            float side;
-            float dist = DistancePointToLineSegment(p1.xz, p2.xz, worldXZPos, t, side);
-            if(dist < info.x)
-            {
-                info = float4(dist, side, patchIndexA, ta + (tb - ta) * t);
-            }
-        }
-
-        return info;
     }
 
-    float2 GetRoadUV(float4 roadInfo, float roadContrib, float3 worldPos)
+    /// Brute force
+    float DistQuadraticIterative(float2 p0, float2 p1, float2 p2, float2 pos, int iterations)
     {
-        return float2(0, 0);
-        // //float2 roadUV = float2(0, 0);
-        // float uvY = (roadInfo.x / _RoadTransition.x) * 0.5 + 0.5;
+        float distance = MAX_FLOAT;
+        for(int k = 0; k < iterations; k++) 
+        {
+            float ta = float(k) / float(iterations);
+            float tb = float(k + 1) / float(iterations);
+            float2 pa = EvalQuadratic2D(p0, p1, p2, ta);
+            float2 pb = EvalQuadratic2D(p0, p1, p2, tb);
+            distance = min(distance, DistLineSeg(pa, pb, pos));
+        }
+        return distance;
+    }
 
-        // float3 p1 = EvalCubicBezier(roadInfo.z, 0);
-        // float3 p2 = EvalCubicBezier(roadInfo.z, 1);
-        // float myt;
-        // float dist = DistancePointToLineSegment(p1.xz, p2.xz, worldPos.xz, myt);
+    /// Brute force
+    float DistCubicIterative(float2 p0, float2 p1, float2 p2, float p3, float2 pos, int iterations)
+    {
+        float distance = MAX_FLOAT;
+        for(int k = 0; k < iterations; k++)
+        {
+            float ta = float(k) / float(iterations);
+            float tb = float(k + 1) / float(iterations);
+            float2 pa = EvalCubic2D(p0, p1, p2, p3, ta);
+            float2 pb = EvalCubic2D(p0, p1, p2, p3, tb);
+            distance = min(distance, DistLineSeg(pa, pb, pos));
+        }
+        return distance;
+    }
 
-        // float uvX = frac(distance(p1, p2) * roadInfo.w / 8);
+    /////////////////////////////
+    
+    int2 GetHashCell(float2 worldXZPos)
+    {
+        int2 cell = worldXZPos * _HashDim / _TerrainSize.xz;
+        return _Hash[cell.x + cell.y * _HashDim];
+    }
 
-        // float2 roadUV = float2(uvX, uvY);
-        // roadUV = TRANSFORM_TEX(roadUV, _RoadAlbedo);
+    float GetDistanceInCell(float2 worldXZPos, int2 hashCell)
+    {
+        float distance = MAX_FLOAT;
+        /// For each Bézier curve
+        for(int i = hashCell.x; i < hashCell.y; i++)
+        {
+            int k = _HashTable[i] * DEGREE;
+            float d = DIST_FUNCTION(k, worldXZPos, _Iterations);
+            distance = BLEND_FUNCTION(distance, d, _BlendFactor);
+        }
+        return distance;
     }
 
     float GetRoadDisplacement(float2 worldXZPos, float terrainHeight, out float4 roadInfo)
     {
-            UNITY_BRANCH
-            if(!_CarvingEnabled || _BezierPointsCount < 4)
-            {
-                roadInfo = float4(MAX_DISTANCE, -1, -1, -1);
-                return 0;
-            }
+        roadInfo = float4(0,0,0,0);
+        return 0;
+        //     UNITY_BRANCH
+        //     if(!_CarvingEnabled || _BezierPointsCount < 4)
+        //     {
+            //         roadInfo = float4(MAX_DISTANCE, -1, -1, -1);
+            //         return 0;
+        //     }
 
-            roadInfo = GetInfo(worldXZPos);
-            float3 bezierPoint = EvalCubicBezier(roadInfo.z * 3, roadInfo.w);
-            float bezierHeight = (bezierPoint.y / _TerrainSize.y - 0.5) * 2;
-            
-            float roadContrib = smoothstep(
-                    _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 
-                    _CarvingTransition.x, 
-                    pow(roadInfo.x, _CarvingTransition.w) );
+        //     roadInfo = GetInfo(worldXZPos);
+        //     float3 bezierPoint = EvalCubicBezier(roadInfo.z * 3, roadInfo.w);
+        //     float bezierHeight = (bezierPoint.y / _TerrainSize.y - 0.5) * 2;
+        
+        //     float roadContrib = smoothstep(
+        //     _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 
+        //     _CarvingTransition.x, 
+        //     pow(roadInfo.x, _CarvingTransition.w) );
 
-            float roadDisplacement = (bezierHeight - terrainHeight) * roadContrib;
-            return clamp(roadDisplacement, -1, 1);
+        //     float roadDisplacement = (bezierHeight - terrainHeight) * roadContrib;
+        //     return clamp(roadDisplacement, -1, 1);
     }
 
 #endif

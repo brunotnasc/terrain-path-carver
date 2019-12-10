@@ -82,30 +82,14 @@ public class PathManager : MonoBehaviour
     private int distanceKernel;
     private string infoText = string.Empty;
 
-    private GameObject mark1;
-    //private GameObject mark2;
-    //private GameObject mark3;
+    private GameObject mark;
 
     private void Start()
     {
-        mark1 = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        //mark2 = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        //mark3 = GameObject.CreatePrimitive(PrimitiveType.Cube);
-
-        mark1.transform.localScale *= 0.1f;
-        //mark2.transform.localScale *= 0.1f;
-        //mark3.transform.localScale *= 0.1f;
-
-        mark1.transform.position = Vector3.one * 20f;
-        //mark2.transform.position = Vector3.one * 20f;
-        //mark3.transform.position = Vector3.one * 20f;
-
-        mark1.GetComponent<MeshRenderer>().material = RenderableObject.CreateMaterial(Color.white, false);
-        //mark2.GetComponent<MeshRenderer>().material = RenderableObject.CreateMaterial(Color.blue, false);
-        //mark3.GetComponent<MeshRenderer>().material = RenderableObject.CreateMaterial(Color.green, false);
-
-        //distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
-        //distanceKernel = distanceShader.FindKernel("PaintCurveDistance");
+        mark = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        mark.transform.localScale *= 0.1f;
+        mark.transform.position = Vector3.one * 20f;
+        mark.GetComponent<MeshRenderer>().material = RenderableObject.CreateMaterial(Color.white, false);
     }
 
     void Update()
@@ -158,15 +142,6 @@ public class PathManager : MonoBehaviour
             //UpdateDistanceField();
         }
     }
-
-    //private void UpdateKeyboardInput()
-    //{
-    //    modifier = Input.GetKey(modifierKey);
-    //    addToEnd = Input.GetKey(addPointToEndKey);
-    //    addToMiddle = addToEnd && modifier;
-    //    removeLast = !addToEnd && Input.GetKey(removeLastPointKey);
-    //    removeClosest = removeLast && modifier;
-    //}
 
     private Vector2 GetMousePosition()
     {
@@ -253,15 +228,6 @@ public class PathManager : MonoBehaviour
         {
             if (s.vertexList.Count == 0) continue;
 
-            //if (c is QuadraticBezierSpline2D)
-            //{
-            //    s = c;
-            //}
-            //else
-            //{
-            //    s = new QuadraticBezierSpline2D(c as CubicBezierSpline2D);
-            //}
-
             splineData.Add(
                 new SplineData
                 {
@@ -281,14 +247,11 @@ public class PathManager : MonoBehaviour
         }
 
         distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
-        //distanceKernel = useBlending ? 1 : 0;// distanceShader.FindKernel("PaintCurveDistance");
-
         distanceKernel =
             (useBlending ? 1 : 0) |
             ((!isCubic && analyticalDistance) ? 2 : 0) |
             (isCubic ? 4 : 0);
-
-        Debug.Log("Kernel: " + distanceKernel);
+        //Debug.Log("Kernel: " + distanceKernel);
 
         if (splineBuffer == null || splineBuffer.count != activeSplines.Count)
         {
@@ -337,17 +300,17 @@ public class PathManager : MonoBehaviour
         int gx = Mathf.CeilToInt((float)Screen.width / 8);
         int gy = Mathf.CeilToInt((float)Screen.height / 8);
 
-        ComputeBuffer done = new ComputeBuffer(1, sizeof(float));
-        distanceShader.SetBuffer(distanceKernel, "_Done", done);
-        float[] ddd = new float[1];
-        UnityEngine.Profiling.Profiler.BeginSample("Bezier");
-        for (int i = 0; i < 1000; i++)
-        {
-            distanceShader.Dispatch(distanceKernel, gx, gy, 1);
-            done.GetData(ddd);
-        }
-        UnityEngine.Profiling.Profiler.EndSample();
-        done.Release();
+        //ComputeBuffer done = new ComputeBuffer(1, sizeof(float));
+        //distanceShader.SetBuffer(distanceKernel, "_Done", done);
+        //float[] ddd = new float[1];
+        //UnityEngine.Profiling.Profiler.BeginSample("Bezier");
+        //for (int i = 0; i < 1000; i++)
+        //{
+        distanceShader.Dispatch(distanceKernel, gx, gy, 1);
+        //    done.GetData(ddd);
+        //}
+        //UnityEngine.Profiling.Profiler.EndSample();
+        //done.Release();
     }
 
     private List<GenericBezierSpline> GetActiveSplines()
@@ -395,7 +358,7 @@ public class PathManager : MonoBehaviour
 
     private float GetClosestRoot(float[] roots, int curveIndex, GenericBezierSpline spline, Vector3 point)
     {
-        if (roots.Length == 0) return -1f;// throw new System.Exception("There are no roots!");
+        if (roots.Length == 0) throw new System.Exception("There are no roots!");
 
         float minDistance = float.PositiveInfinity;
         float t = -1;
@@ -417,48 +380,20 @@ public class PathManager : MonoBehaviour
     {
         foreach (GenericBezierSpline s in splines)
         {
-            float t = splitCurveParameter;
-            if (splitAtInflectionPoint && s is QuadraticBezierSpline2D)
+            if (s is QuadraticBezierSpline2D)
             {
-                //try
+                Vector2 mousePos = GetMousePosition();
+                mark.transform.position = mousePos;
+
+                for (int i = 0; i < (s.vertexList.Count - 1); i++)
                 {
-                    Vector2 mousePos = GetMousePosition();
+                    float[] r = (s as QuadraticBezierSpline2D).GetCurveRoots(i, mousePos);
+                    float closest = GetClosestRoot(r, i, s, mousePos);
+                    Vector2 p = (s as QuadraticBezierSpline2D).Evaluate(i, Mathf.Clamp01(closest));
+                    /// Gizmos must be activated in the Game window
+                    Debug.DrawRay(mousePos, p - mousePos, GetColor(i, s.vertexList.Count - 1), 1);
 
-                    mark1.transform.position = mousePos;
-
-                    List<(int, float, Color)> roots = new List<(int, float, Color)>();
-                    for (int i = 0; i < (s.vertexList.Count - 1); i++)
-                    {
-                        float[] r = (s as QuadraticBezierSpline2D).GetCurveRoots(i, mousePos);
-
-                        roots.Add((
-                            i,
-                            GetClosestRoot(r, i, s, mousePos),
-                            GetColor(i, s.vertexList.Count - 1)));
-
-
-                        //for (int j = 0; j < r.Length; j++)
-                        //{
-                        //    roots.Add((i, r[j], GetColor(j + 1, nColors, splitCurveParameter * (float)i / (s.vertexList.Count - 1))));
-                        //}
-                    }
-
-                    //for (int i = 0; i < roots.Count; i++)
-                    //{
-                    //    Debug.Log(i + " :: " + roots[i]);
-                    //}
-
-                    foreach ((int i, float r, Color col) in roots)
-                    {
-                        Vector2 p = (s as QuadraticBezierSpline2D).Evaluate(i, Mathf.Clamp01(r));
-                        Debug.DrawRay(mousePos, p - mousePos, col, 1); /// Gizmos must be activated in the Game window
-                    }
-
-                    //mark1.transform.position = roots.Length > 0 ?  : Vector3.one * 20f;
-                    //mark2.transform.position = roots.Length > 1 ? (c as QuadraticBezierSpline2D).Evaluate(index, roots[1]) : Vector3.one * 20f;
-                    //mark3.transform.position = roots.Length > 2 ? (c as QuadraticBezierSpline2D).Evaluate(index, roots[2]) : Vector3.one * 20f;
                 }
-                //catch (System.Exception) { }
             }
         }
     }
@@ -476,14 +411,13 @@ public class PathManager : MonoBehaviour
 
     private void OnGUI()
     {
-        bool buttonClicked = false;
-
+        //bool buttonClicked = false;
         GUILayout.BeginArea(new Rect(10, 10, 150, 140));
         GUILayout.Label(infoText);
         GUILayout.Space(10);
         if (GUILayout.Button("Update Handles"))
         {
-            buttonClicked = true;
+            //buttonClicked = true;
             foreach (GenericBezierSpline c in splines)
             {
                 c.UpdateHandles(splineSmoothness, continuity);
@@ -492,7 +426,7 @@ public class PathManager : MonoBehaviour
         }
         if (GUILayout.Button("Toggle Curve Continuity"))
         {
-            buttonClicked = true;
+            //buttonClicked = true;
             continuity = continuity == GeometricContinuity.G1 ? GeometricContinuity.G2 : GeometricContinuity.G1;
             foreach (GenericBezierSpline c in splines)
             {
@@ -502,7 +436,7 @@ public class PathManager : MonoBehaviour
         }
         if (GUILayout.Button("Split Curve"))
         {
-            buttonClicked = true;
+            //buttonClicked = true;
             foreach (GenericBezierSpline c in splines)
             {
                 if (splitAtInflectionPoint && c is CubicBezierSpline2D)
@@ -522,7 +456,7 @@ public class PathManager : MonoBehaviour
         if (GUILayout.Button("Cubic to Quadratic"))
         {
             List<GenericBezierSpline> newSplines = new List<GenericBezierSpline>();
-            buttonClicked = true;
+            //buttonClicked = true;
             int index = 0;
             foreach (GenericBezierSpline c in splines)
             {

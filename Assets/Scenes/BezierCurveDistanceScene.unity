@@ -189,7 +189,7 @@ Canvas:
   serializedVersion: 3
   m_RenderMode: 1
   m_Camera: {fileID: 1347376113}
-  m_PlaneDistance: 5
+  m_PlaneDistance: 6
   m_PixelPerfect: 0
   m_ReceivesEvents: 1
   m_OverrideSorting: 0
@@ -351,7 +351,7 @@ MonoBehaviour:
   useBlending: 1
   isCubic: 1
   analyticalDistance: 1
-  splinesToRender: all
+  activeSplines: all
 --- !u!20 &1347376113
 Camera:
   m_ObjectHideFlags: 0

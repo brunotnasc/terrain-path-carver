@@ -270,7 +270,7 @@
         float height = GetTerrainHeight(heightmapUV, uvOffset);
 
         /////////////// ROAD
-        float roadDisplacement = GetDisplacementValue(heightmapUV, uvOffset) * _CarvingEnabled;
+        float roadDisplacement = GetDisplacementValue(heightmapUV, uvOffset);// * _CarvingEnabled;
 
         return height * _HeightStrength + roadDisplacement * _DisplacementStrength;
     }

@@ -85,21 +85,6 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
             }
         }
     }
-
-    //private Vector3 DeriveHandleFromCubicCurve(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
-    //{
-    //    Vector2 A = p0.XZ();
-    //    Vector2 B = (p1 - p0).XZ();
-    //    Vector2 C = p3.XZ();
-    //    Vector2 D = (p2 - p3).XZ();
-
-    //    if (Mathf.Abs(Cross2D(D, B)) < MY_EPSILON) throw new System.Exception("Can't derive handle from cubic curve! (D X B == 0)");
-
-    //    float u = (Cross2D(B, C) + Cross2D(A, B)) / Cross2D(D, B);
-    //    Vector2 xz = C + u * D;
-
-    //    return new Vector3(xz.x, (p1.y + p2.y) * 0.5f, xz.y);
-    //}
 }
 
 /// <summary>

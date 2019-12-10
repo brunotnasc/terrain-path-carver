@@ -131,10 +131,9 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
     /// <returns></returns>
     public float[] GetCurveRoots(int curveIndex, Vector2 point)
     {
-        Vector3 sdRoots = SdBezier(vertexList[curveIndex], handleList[curveIndex], vertexList[curveIndex + 1], point);
+        Vector2 sdRoots = SdBezier2D(vertexList[curveIndex], handleList[curveIndex], vertexList[curveIndex + 1], point);
         List<float> roots = new List<float>() { sdRoots.x };
         if (sdRoots.y > float.NegativeInfinity) roots.Add(sdRoots.y);
-        if (sdRoots.z > float.NegativeInfinity) roots.Add(sdRoots.z);
         return roots.ToArray();
 
         /*
@@ -243,7 +242,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
     /// https://iquilezles.org/www/articles/distfunctions2d/distfunctions2d.htm
     /// </summary>
     /// <returns></returns>
-    Vector3 SdBezier(Vector2 A, Vector2 B, Vector2 C, Vector2 point)
+    Vector2 SdBezier2D(Vector2 A, Vector2 B, Vector2 C, Vector2 point)
     {
         Vector2 a = B - A;
         Vector2 b = A - 2.0f * B + C;
@@ -261,10 +260,8 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
             h = (float)Math.Sqrt(h);
             Vector2 x = new Vector2(h - q, -h - q) / 2.0f;
             Vector2 uv = new Vector2((float)(Math.Sign(x.x) * Math.Pow(Math.Abs(x.x), 1.0 / 3.0)), (float)(Math.Sign(x.y) * Math.Pow(Math.Abs(x.y), 1.0 / 3.0)));
-            float t = uv.x + uv.y - kx;
-
-            float r1 = t;
-            return new Vector3(r1, float.NegativeInfinity, float.NegativeInfinity);
+            float r1 = uv.x + uv.y - kx;
+            return new Vector2(r1, float.NegativeInfinity);
         }
         else
         {
@@ -272,11 +269,10 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
             float v = (float)Math.Acos(q / (p * z * 2.0f)) / 3.0f;
             float m = (float)Math.Cos(v);
             float n = (float)Math.Sin(v) * 1.732050808f;
-
             float r1 = (m + m) * z - kx;
             float r2 = (-n - m) * z - kx;
-            float r3 = (n - m) * z - kx;
-            return new Vector3(r1, r2, r3);
+            //float r3 = (n - m) * z - kx; /// Can be ignored (local maximum)
+            return new Vector2(r1, r2);
         }
     }
 }

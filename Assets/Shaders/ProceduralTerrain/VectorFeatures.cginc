@@ -1,7 +1,7 @@
-// // *************************************** //
-// // Author: Bruno Torres do Nascimento
-// // Date: 18 Jan 19
-// // *************************************** //
+// *************************************** //
+// Author: Bruno Torres do Nascimento
+// Last Modified: Dec 12 2019
+// *************************************** //
 
 #if !defined(MY_VECTOR_FEATURES_INCLUDED)
     #define MY_VECTOR_FEATURES_INCLUDED
@@ -31,10 +31,10 @@
     StructuredBuffer<float3> _CtrlPts;
     int _HashDim;
 
-    // float4 _CarvingTransition;
-    // float _Carving;
-    // float _LateralSmoothing;
-    // float _CarvingEnabled;
+    float4 _CarvingTransition;
+    float _Carving;
+    float _LateralSmoothing;
+    float _CarvingEnabled;
 
     float _BlendFactor;
     int _Iterations;
@@ -57,11 +57,17 @@
         return -log2(res) / k;
     }
 
-    float DistLineSeg(float2 a, float2 b, float2 p)
+    float DistLineSeg(float2 a, float2 b, float2 p, out float t)
     {
         float2 pa = p - a, ba = b - a;
-        float t = saturate(dot(pa, ba) / dot(ba, ba));
+        t = saturate(dot(pa, ba) / dot(ba, ba));
         return length(pa - ba * t);
+    }
+
+    float DistLineSeg(float2 a, float2 b, float2 p)
+    {
+        float t;
+        return DistLineSeg(a, b, p, t);
     }
 
     float DistLineSeg(float2 a, float2 b, float2 p, out float t, out float side)
@@ -69,7 +75,7 @@
         float2 pa = p - a, ba = b - a;
         side = (pa.x * ba.y - pa.y * ba.x) < 0 ? -1 : 1;
         t = saturate(dot(pa, ba) / dot(ba, ba));
-        return length( pa - ba * t );
+        return length(pa - ba * t);
     }
 
     /////////////////////////////
@@ -103,12 +109,12 @@
     // }
 
     /// https://iquilezles.org/www/articles/distfunctions2d/distfunctions2d.htm
-    float DistQuadraticAnalytical(float2 A, float2 B, float2 C, float2 pos)
+    float4 DistQuadraticAnalytical(float3 A, float3 B, float3 C, float2 pos)
     {    
-        float2 a = B - A;
-        float2 b = A - 2.0*B + C;
+        float2 a = B.xz - A.xz;
+        float2 b = A.xz - 2.0*B.xz + C.xz;
         float2 c = a * 2.0;
-        float2 d = A - pos;
+        float2 d = A.xz - pos;
         float kk = 1.0 / dot(b,b);
         float kx = kk * dot(a,b);
         float ky = kk * (2.0*dot(a,a)+dot(d,b)) / 3.0;
@@ -124,8 +130,8 @@
             float2 uv = sign(x)*pow(abs(x), 1.0/3.0);
             float t = saturate(uv.x + uv.y - kx);
             float2 qos = d + (c + b*t)*t;
-            return sqrt(dot(qos, qos));
-            //return float2(sqrt(dot(qos, qos)), t);
+            return float4(EvalQuadratic3D(A, B, C, t), sqrt(dot(qos, qos)));
+            //return sqrt(dot(qos, qos));
         }
         else
         {
@@ -141,37 +147,41 @@
             float d2 = dot(qos2, qos2);
             /// 3rd root can be ignored
             /// returns the closest root
-            return d1 < d2 ? sqrt(d1) : sqrt(d2);
-            //return d1 < d2 ? float2(sqrt(d1), t.x) : float2(sqrt(d2), t.y);
+            return d1 < d2 ? float4(EvalQuadratic3D(A, B, C, t.x), sqrt(d1)) : float2(EvalQuadratic3D(A, B, C, t.y), sqrt(d2));
+            //return d1 < d2 ? sqrt(d1) : sqrt(d2);
         }
     }
 
     /// Brute force
-    float DistQuadraticIterative(float2 p0, float2 p1, float2 p2, float2 pos, int iterations)
+    float4 DistQuadraticIterative(float3 p0, float3 p1, float3 p2, float2 pos, int iterations)
     {
-        float distance = MAX_FLOAT;
+        float4 res = float2(0,0,0, MAX_FLOAT);
         for(int k = 0; k < iterations; k++) 
         {
             float ta = float(k) / float(iterations);
             float tb = float(k + 1) / float(iterations);
-            float2 pa = EvalQuadratic2D(p0, p1, p2, ta);
-            float2 pb = EvalQuadratic2D(p0, p1, p2, tb);
-            distance = min(distance, DistLineSeg(pa, pb, pos));
+            float3 pa = EvalQuadratic3D(p0, p1, p2, ta);
+            float3 pb = EvalQuadratic3D(p0, p1, p2, tb);
+            float t;
+            float d = DistLineSeg(pa.xz, pb.xz, pos, t); /// XZ plane
+            if(d < res.w) res = float4(pa+t*(pb-pa), d);
         }
         return distance;
     }
 
     /// Brute force
-    float DistCubicIterative(float2 p0, float2 p1, float2 p2, float p3, float2 pos, int iterations)
+    float4 DistCubicIterative(float3 p0, float3 p1, float3 p2, float3 p3, float2 pos, int iterations)
     {
-        float distance = MAX_FLOAT;
+        float4 res = float2(0,0,0, MAX_FLOAT);
         for(int k = 0; k < iterations; k++)
         {
             float ta = float(k) / float(iterations);
             float tb = float(k + 1) / float(iterations);
-            float2 pa = EvalCubic2D(p0, p1, p2, p3, ta);
-            float2 pb = EvalCubic2D(p0, p1, p2, p3, tb);
-            distance = min(distance, DistLineSeg(pa, pb, pos));
+            float3 pa = EvalCubic3D(p0, p1, p2, p3, ta);
+            float3 pb = EvalCubic3D(p0, p1, p2, p3, tb);
+            float t;
+            float d = DistLineSeg(pa.xz, pb.xz, pos, t); /// XZ plane
+            if(d < res.w) res = float4(pa+t*(pb-pa), d);
         }
         return distance;
     }
@@ -191,7 +201,7 @@
         for(int i = hashCell.x; i < hashCell.y; i++)
         {
             int k = _HashTable[i] * DEGREE;
-            float d = DIST_FUNCTION(k, worldXZPos, _Iterations);
+            float4 res = DIST_FUNCTION(k, worldXZPos, _Iterations);
             distance = BLEND_FUNCTION(distance, d, _BlendFactor);
         }
         return distance;

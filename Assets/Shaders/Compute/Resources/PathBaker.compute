@@ -42,10 +42,7 @@ void BakePath(uint3 id : SV_DispatchThreadID)
 [numthreads(8, 8, 1)]
 void NewBakePath(uint3 id : SV_DispatchThreadID)
 {
-	if (id.x >= _TexResolution || id.y >= _TexResolution)
-	{
-		return;
-	}
+	if (id.x >= _TexResolution || id.y >= _TexResolution) return;
     
     float2 heightmapUV = ((float2)id.xy + 0.5) * _TexelSize;
     float2 worldXZPos = ((float2)id.xy / (_TexResolution - 1)) * _TerrainSize.xz;

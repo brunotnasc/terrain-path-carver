@@ -11,15 +11,6 @@ public class CubicBezierSpline2D : CubicBezierSpline
     public CubicBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
     : base(curveColor, controlPointColor, smoothness, continuity) { }
 
-    public override float[] GetInflectionPointParameters(int curveIndex)
-    {
-        GetInflectionCoefficients(curveIndex, out Vector3 coefA, out Vector3 coefB, out Vector3 coefC);
-
-        List<float> infPts = new List<float>();
-        try { infPts.AddRange(GetRootsPlanar(coefA, coefB, coefC)); } catch (System.Exception) { }
-        return infPts.ToArray();
-    }
-
     public override void PushVertex(Vector3 vertex)
     {
         vertex.z = 0f;
@@ -32,11 +23,20 @@ public class CubicBezierSpline2D : CubicBezierSpline
         base.InsertVertex(index, vertex);
     }
 
+    public override float[] GetInflectionPoints(int curveIndex)
+    {
+        try
+        {
+            Vector3[] coefs = GetCoefficients(curveIndex);
+            return GetInflectionPoints(coefs[0], coefs[1], coefs[2]);
+        }
+        catch (System.Exception) { return new float[0]; }
+    }
+
     public override void SplitCurveAtInflectionPoint(int curveIndex)
     {
-        float[] infPts = GetInflectionPointParameters(curveIndex);
-        /// Gets the most reoccurring inflection point
-        float t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First();
+        float[] infPts = GetInflectionPoints(curveIndex);
+        float t = infPts.Length > 1 ? ((infPts[0] + infPts[1]) * 0.5f) : infPts[0];
         SplitCurveAt(curveIndex, t);
     }
 }
@@ -80,8 +80,9 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
             {
                 handleList.Add(DeriveHandleFromPlanarCubicCurve(p0, p1, p2, p3));
             }
-            catch (System.Exception)
+            catch (System.Exception e)
             {
+                Debug.LogError(string.Format("Error converting curve {0}! {1}", i, e.Message));
                 handleList.Add((p1 + p2) * 0.5f);
             }
         }

@@ -147,7 +147,7 @@
             float d2 = dot(qos2, qos2);
             /// 3rd root can be ignored
             /// returns the closest root
-            return d1 < d2 ? float4(EvalQuadratic3D(A, B, C, t.x), sqrt(d1)) : float2(EvalQuadratic3D(A, B, C, t.y), sqrt(d2));
+            return d1 < d2 ? float4(EvalQuadratic3D(A, B, C, t.x), sqrt(d1)) : float4(EvalQuadratic3D(A, B, C, t.y), sqrt(d2));
             //return d1 < d2 ? sqrt(d1) : sqrt(d2);
         }
     }
@@ -155,7 +155,7 @@
     /// Brute force
     float4 DistQuadraticIterative(float3 p0, float3 p1, float3 p2, float2 pos, int iterations)
     {
-        float4 res = float2(0,0,0, MAX_FLOAT);
+        float4 res = float4(0,0,0, MAX_FLOAT);
         for(int k = 0; k < iterations; k++) 
         {
             float ta = float(k) / float(iterations);
@@ -166,13 +166,13 @@
             float d = DistLineSeg(pa.xz, pb.xz, pos, t); /// XZ plane
             if(d < res.w) res = float4(pa+t*(pb-pa), d);
         }
-        return distance;
+        return res;
     }
 
     /// Brute force
     float4 DistCubicIterative(float3 p0, float3 p1, float3 p2, float3 p3, float2 pos, int iterations)
     {
-        float4 res = float2(0,0,0, MAX_FLOAT);
+        float4 res = float4(0,0,0, MAX_FLOAT);
         for(int k = 0; k < iterations; k++)
         {
             float ta = float(k) / float(iterations);
@@ -183,7 +183,7 @@
             float d = DistLineSeg(pa.xz, pb.xz, pos, t); /// XZ plane
             if(d < res.w) res = float4(pa+t*(pb-pa), d);
         }
-        return distance;
+        return res;
     }
 
     /////////////////////////////
@@ -194,41 +194,54 @@
         return _Hash[cell.x + cell.y * _HashDim];
     }
 
-    float GetDistanceInCell(float2 worldXZPos, int2 hashCell)
+    float2 GetDistanceInCell(float2 worldXZPos, int2 hashCell)
     {
         float distance = MAX_FLOAT;
+        float height = 0;
         /// For each Bézier curve
         for(int i = hashCell.x; i < hashCell.y; i++)
         {
             int k = _HashTable[i] * DEGREE;
             float4 res = DIST_FUNCTION(k, worldXZPos, _Iterations);
-            distance = BLEND_FUNCTION(distance, d, _BlendFactor);
+            float2 h = float2(height, res.y);
+            float2 d = float2(res.w, distance);
+            height = dot(h, d*d) / dot(d, d);
+            distance = BLEND_FUNCTION(distance, res.w, _BlendFactor);
         }
-        return distance;
+        return float2(distance, height);
     }
 
-    float GetRoadDisplacement(float2 worldXZPos, float terrainHeight, out float4 roadInfo)
+    float GetRoadDisplacement(float2 worldXZPos, float terrainHeight, out float2 dh)
     {
-        roadInfo = float4(0,0,0,0);
-        return 0;
-        //     UNITY_BRANCH
-        //     if(!_CarvingEnabled || _BezierPointsCount < 4)
-        //     {
-            //         roadInfo = float4(MAX_DISTANCE, -1, -1, -1);
-            //         return 0;
-        //     }
+        // roadInfo = float4(0,0,0,0);
+        // return 0;
+        // UNITY_BRANCH
+        if(!_CarvingEnabled)
+        {
+            dh = float2(MAX_DISTANCE, 0);
+            return 0;
+        }
 
-        //     roadInfo = GetInfo(worldXZPos);
-        //     float3 bezierPoint = EvalCubicBezier(roadInfo.z * 3, roadInfo.w);
-        //     float bezierHeight = (bezierPoint.y / _TerrainSize.y - 0.5) * 2;
+        // roadInfo = GetInfo(worldXZPos);
+        // float3 bezierPoint = EvalCubicBezier(roadInfo.z * 3, roadInfo.w);
+        // float bezierHeight = (bezierPoint.y / _TerrainSize.y - 0.5) * 2;
         
-        //     float roadContrib = smoothstep(
-        //     _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 
-        //     _CarvingTransition.x, 
-        //     pow(roadInfo.x, _CarvingTransition.w) );
+        // float roadContrib = smoothstep(
+        // _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 
+        // _CarvingTransition.x, 
+        // pow(roadInfo.x, _CarvingTransition.w) );
 
-        //     float roadDisplacement = (bezierHeight - terrainHeight) * roadContrib;
-        //     return clamp(roadDisplacement, -1, 1);
+        dh = GetDistanceInCell(worldXZPos, GetHashCell(worldXZPos));
+        dh.y = (dh.y / _TerrainSize.y - 0.5) * 2; /// normalized height
+
+        float roadContrib = smoothstep(
+            _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 
+            _CarvingTransition.x, 
+            pow(dh.x, _CarvingTransition.w));
+
+        float roadDisplacement = (dh.y - terrainHeight) * roadContrib;
+        return clamp(roadDisplacement, -1, 1);
+        //return roadDisplacement;
     }
 
 #endif

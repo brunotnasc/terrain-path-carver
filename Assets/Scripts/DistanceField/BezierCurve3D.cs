@@ -10,31 +10,31 @@ public class CubicBezierSpline3D : CubicBezierSpline
     public CubicBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
     : base(curveColor, controlPointColor, smoothness, continuity) { }
 
-    public override float[] GetInflectionPointParameters(int curveIndex)
+    public float[] GetInflectionPointsXZOnly(int curveIndex)
     {
-        GetInflectionCoefficients(curveIndex, out Vector3 coefA, out Vector3 coefB, out Vector3 coefC);
-
-        List<float> infPts = new List<float>();
-        try { infPts.AddRange(GetRootsPlanar(coefA.XY(), coefB.XY(), coefC.XY())); } catch (System.Exception) { }
-        try { infPts.AddRange(GetRootsPlanar(coefA.XZ(), coefB.XZ(), coefC.XZ())); } catch (System.Exception) { }
-        try { infPts.AddRange(GetRootsPlanar(coefA.YZ(), coefB.YZ(), coefC.YZ())); } catch (System.Exception) { }
-        return infPts.ToArray();
+        try
+        {
+            Vector3[] coefs = GetCoefficients(curveIndex);
+            return GetInflectionPoints(coefs[0].XZ(), coefs[1].XZ(), coefs[2].XZ());
+        }
+        catch (System.Exception) { return new float[0]; }
     }
 
-    public float[] GetInflectionPointParametersXZOnly(int curveIndex)
+    public override float[] GetInflectionPoints(int curveIndex)
     {
-        GetInflectionCoefficients(curveIndex, out Vector3 coefA, out Vector3 coefB, out Vector3 coefC);
-
+        Vector3[] coefs = GetCoefficients(curveIndex);
         List<float> infPts = new List<float>();
-        try { infPts.AddRange(GetRootsPlanar(coefA.XZ(), coefB.XZ(), coefC.XZ())); } catch (System.Exception) { }
+        try { infPts.AddRange(GetInflectionPoints(coefs[0].XY(), coefs[1].XY(), coefs[2].XY())); } catch (System.Exception) { }
+        try { infPts.AddRange(GetInflectionPoints(coefs[0].XZ(), coefs[1].XZ(), coefs[2].XZ())); } catch (System.Exception) { }
+        try { infPts.AddRange(GetInflectionPoints(coefs[0].YZ(), coefs[1].YZ(), coefs[2].YZ())); } catch (System.Exception) { }
         return infPts.ToArray();
     }
 
     public override void SplitCurveAtInflectionPoint(int curveIndex)
     {
-        float[] infPts = GetInflectionPointParametersXZOnly(curveIndex);
-        /// Gets the most reoccurring inflection point
-        float t = infPts.GroupBy(v => v).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First();
+        /// 3D curve are split in the XZ plane by default, because all the inflection points (XZ, XY, YZ) would rarely coincide, anyway.
+        float[] infPts = GetInflectionPointsXZOnly(curveIndex);
+        float t = infPts.Length > 1 ? ((infPts[0] + infPts[1]) * 0.5f) : infPts[0];
         SplitCurveAt(curveIndex, t);
     }
 }

@@ -374,7 +374,7 @@ public class NewPathCreator : MonoBehaviour
                 {
                     try
                     {
-                        float[] infPts = (s as CubicBezierSpline3D).GetInflectionPointParameters(splitCurveIndex);
+                        float[] infPts = (s as CubicBezierSpline3D).GetInflectionPoints(splitCurveIndex);
                         t = infPts.GroupBy(i => i).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First(); /// Gets the most reoccurring inflection point
                     }
                     catch (System.Exception) { }

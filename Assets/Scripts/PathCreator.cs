@@ -5,7 +5,7 @@ using UnityEditor;
 using Newtonsoft.Json;
 
 
-[RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
+//[RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
 public class PathCreator : MonoBehaviour
 {
     public int measurementIterations = 1;

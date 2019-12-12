@@ -4,7 +4,6 @@
 // *************************************** //
 
 #pragma kernel BakePath
-#pragma kernel NewBakePath
 #pragma kernel ResetTexture
 
 #include "Assets/Shaders/ProceduralTerrain/TerrainInput.cginc"
@@ -18,6 +17,7 @@ RWStructuredBuffer<float> _CheckEndBuffer;
 
 ///////////////////////// FUNCTIONS //////////
 
+/*
 [numthreads(8, 8, 1)]
 void BakePath(uint3 id : SV_DispatchThreadID)
 {
@@ -38,22 +38,24 @@ void BakePath(uint3 id : SV_DispatchThreadID)
     _TargetTex[id.xy] = float3(displacement, dist, roadInfo.y);
     //_TargetTex[id.xy] = float3(displacement, displacement, displacement);
 }
+*/
 
 [numthreads(8, 8, 1)]
-void NewBakePath(uint3 id : SV_DispatchThreadID)
+void BakePath(uint3 id : SV_DispatchThreadID)
 {
 	if (id.x >= _TexResolution || id.y >= _TexResolution) return;
     
     float2 heightmapUV = ((float2)id.xy + 0.5) * _TexelSize;
     float2 worldXZPos = ((float2)id.xy / (_TexResolution - 1)) * _TerrainSize.xz;
 
-    float4 roadInfo;
     float terrainHeight = GetTerrainHeight(heightmapUV, float2(0, 0));
-    float displacement = (GetRoadDisplacement(worldXZPos, terrainHeight, roadInfo) + 1) * 0.5;
 
-    float dist = saturate(roadInfo.x / MAX_DISTANCE);
+    float2 dh;
+    float displacement = (GetRoadDisplacement(worldXZPos, terrainHeight, dh) + 1) * 0.5;
 
-    _TargetTex[id.xy] = float3(displacement, dist, roadInfo.y);
+    float dist = saturate(dh.x / MAX_DISTANCE);
+
+    _TargetTex[id.xy] = float3(displacement, dist, dh.y);
     //_TargetTex[id.xy] = float3(displacement, displacement, displacement);
 }
 

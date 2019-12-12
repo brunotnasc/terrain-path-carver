@@ -56,6 +56,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
 
     public abstract Vector3 Evaluate(int curveIndex, float t);
 
+    protected abstract Vector3[] GetCoefficients(int curveIndex);
+
     public abstract void SplitCurveAt(int curveIndex, float t);
 
     protected abstract void UpdateHandles(int curveIndex);
@@ -218,6 +220,12 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
             throw new System.ArgumentException(string.Format("Curve Index ({0}) out of the range [{1}, {2}]!", curveIndex, 0, (vertexList.Count - 1)));
     }
 
+    protected void ValidateParameterValue(float t)
+    {
+        if (t < 0 || t > 1)
+            throw new System.ArgumentException(string.Format("Curve Parameter ({0}) out of the range [0, 1]!", t));
+    }
+
     public static float Cross2D(Vector2 a, Vector2 b)
     {
         return a.x * b.y - a.y * b.x;
@@ -258,8 +266,28 @@ public abstract class CubicBezierSpline : GenericBezierSpline
             t * t * t * p3;  /// t^3
     }
 
-    protected float[] GetRootsPlanar(Vector2 coefA, Vector2 coefB, Vector2 coefC)
+    protected override Vector3[] GetCoefficients(int curveIndex)
     {
+        ValidateCurveIndex(curveIndex);
+
+        Vector3 p0 = vertexList[curveIndex];
+        Vector3 p1 = handleList[curveIndex * 2];
+        Vector3 p2 = handleList[curveIndex * 2 + 1];
+        Vector3 p3 = vertexList[curveIndex + 1];
+
+        Vector3 coefA = 3 * (p1 - p2) + p3 - p0;
+        Vector3 coefB = 3 * (p0 - 2 * p1 + p2);
+        Vector3 coefC = 3 * (p1 - p0);
+
+        return new Vector3[] { coefA, coefB, coefC, p0 };
+    }
+
+    /// <summary>
+    /// http://www.caffeineowl.com/graphics/2d/vectorial/cubic-inflexion.html
+    /// </summary>
+    protected float[] GetInflectionPoints(Vector2 coefA, Vector2 coefB, Vector2 coefC)
+    {
+        /// f'(t) X f''(t) = 0   =>   At^2 + Bt + C = 0
         float A = 6 * Cross2D(coefB, coefA); ///(coefA.y * coefB.x - coefA.x * coefB.y);
         float B = 6 * Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
         float C = 2 * Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
@@ -269,6 +297,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         float delta = B * B - 4 * A * C;
 
         if (delta < 0) throw new System.Exception("Curve doesn't have real roots! (delta < 0)");
+        /// if delta == 0, the curve forms a cusp/corner
 
         float deltaSqrt = Mathf.Sqrt(delta);
         float r1 = (-1 * B - deltaSqrt) / (2 * A);
@@ -280,28 +309,11 @@ public abstract class CubicBezierSpline : GenericBezierSpline
 
         List<float> infPts = new List<float>();
         if (r1 > 0) infPts.Add(r1);
-        if (r2 > 0) infPts.Add(r2);
+        if (r2 > 0 && delta > MY_EPSILON) infPts.Add(r2); /// Excludes a repeated root
         return infPts.ToArray();
     }
 
-    /// <summary>
-    /// http://www.caffeineowl.com/graphics/2d/vectorial/cubic-inflexion.html
-    /// </summary>
-    protected void GetInflectionCoefficients(int curveIndex, out Vector3 coefA, out Vector3 coefB, out Vector3 coefC)
-    {
-        ValidateCurveIndex(curveIndex);
-
-        Vector3 p0 = vertexList[curveIndex];
-        Vector3 p1 = handleList[curveIndex * 2];
-        Vector3 p2 = handleList[curveIndex * 2 + 1];
-        Vector3 p3 = vertexList[curveIndex + 1];
-
-        coefA = -1 * p0 + 3 * p1 - 3 * p2 + p3;
-        coefB = +3 * p0 - 6 * p1 + 3 * p2;
-        coefC = -3 * p0 + 3 * p1;
-    }
-
-    public abstract float[] GetInflectionPointParameters(int curveIndex);
+    public abstract float[] GetInflectionPoints(int curveIndex);
 
     protected override void UpdateHandles(int curveIndex)
     {
@@ -341,7 +353,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
             {
                 try
                 {
-                    foreach (float infPt in GetInflectionPointParameters(i).Distinct())
+                    foreach (float infPt in GetInflectionPoints(i).Distinct())
                     {
                         inflectionPointsVertexList.Add(Evaluate(i, infPt));
                     }
@@ -360,11 +372,22 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         if (RenderInflectionPoints) inflectionPoints.RenderNow();
     }
 
+    /// <summary>
+    /// Splits the curve at its inflection point. If the curve has two inflection points, their average is used.
+    /// NOTE: for 3D curves, only the inflection points in the XZ plane are considered.
+    /// </summary>
+    /// <param name="curveIndex">Index of the curve to be split.</param>
     public abstract void SplitCurveAtInflectionPoint(int curveIndex);
 
+    /// <summary>
+    /// Splits the curve at the position defined by the parameter <paramref name="t"/>, with <paramref name="t"/> in the range [0, 1]. Creates one new anchor/vertex and two new handles.
+    /// </summary>
+    /// <param name="curveIndex">Index of the curve to be split.</param>
+    /// <param name="t">Parameter where the curve will be split.</param>
     public override void SplitCurveAt(int curveIndex, float t)
     {
         ValidateCurveIndex(curveIndex);
+        ValidateParameterValue(t);
 
         Vector3 p0 = vertexList[curveIndex];
         Vector3 p1 = handleList[curveIndex * 2];
@@ -407,15 +430,20 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
 
     protected Vector2 DeriveHandleFromPlanarCubicCurve(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)
     {
-        Vector2 A = p0;
-        Vector2 B = p1 - p0;
-        Vector2 C = p3;
-        Vector2 D = p2 - p3;
+        Vector2 A = p1 - p0;
+        Vector2 B = p2 - p3;
+        float determinant = Cross2D(A, B);
 
-        if (Mathf.Abs(Cross2D(D, B)) < MY_EPSILON) throw new System.Exception("Can't derive handle from cubic curve! (D X B == 0)");
+        if (Mathf.Abs(determinant) < MY_EPSILON)
+            throw new System.Exception("Can't derive handle from cubic curve! Tangents are parallel.");
 
-        float u = (Cross2D(B, C) + Cross2D(A, B)) / Cross2D(D, B);
-        return C + u * D;
+        float u = (Cross2D(B, p3) + Cross2D(p0, B)) / -determinant;
+        float v = (p0.x - p3.x + u * A.x) / B.x;
+
+        if (!(u > MY_EPSILON && v > MY_EPSILON))
+            throw new System.Exception("Can't derive handle from cubic curve! Tangents don't intersect.");
+
+        return p0 + u * A; /// Intersection between A and B.
     }
 
     public override Vector3 Evaluate(int curveIndex, float t)
@@ -431,6 +459,20 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
             u * u * p0 + /// (1 - t)^2
             2 * t * u * p1 + /// 2t * (1 - t)
             t * t * p2;  /// t^2
+    }
+
+    protected override Vector3[] GetCoefficients(int curveIndex)
+    {
+        ValidateCurveIndex(curveIndex);
+
+        Vector3 p0 = vertexList[curveIndex];
+        Vector3 p1 = handleList[curveIndex];
+        Vector3 p2 = vertexList[curveIndex + 1];
+
+        Vector3 coefA = p0 - 2 * p1 + p2;
+        Vector3 coefB = 2 * (p1 - p0);
+
+        return new Vector3[] { coefA, coefB, p0 };
     }
 
     protected override void UpdateHandles(int curveIndex)

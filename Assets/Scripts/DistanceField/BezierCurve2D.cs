@@ -78,7 +78,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
             Vector2 p3 = tmpCubic.vertexList[i + 1];
             try
             {
-                handleList.Add(DeriveHandleFromPlanarCubicCurve(p0, p1, p2, p3));
+                handleList.Add(DeriveHandleFromCubicCurve2D(p0, p1, p2, p3));
             }
             catch (System.Exception e)
             {

@@ -296,4 +296,4 @@ public class RenderableObject
     }
 }
 
-public enum GeometricContinuity { G1, G2 };
+public enum GeometricContinuity { G0, G1, G2 };

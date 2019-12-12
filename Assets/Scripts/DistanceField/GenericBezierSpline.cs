@@ -428,22 +428,54 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
 
     protected abstract void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline);
 
-    protected Vector2 DeriveHandleFromPlanarCubicCurve(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)
+    /// <summary>
+    /// Calculates and returns a new handle position that maintains the direction and orientation of both tangents. If that is not possible, an Exception is thrown.
+    /// </summary>
+    /// <param name="p0">First anchor.</param>
+    /// <param name="p1">First handle.</param>
+    /// <param name="p2">Second handle.</param>
+    /// <param name="p3">Second anchor.</param>
+    /// <returns>New handle.</returns>
+    protected Vector2 DeriveHandleFromCubicCurve2D(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)
     {
-        Vector2 A = p1 - p0;
-        Vector2 B = p2 - p3;
-        float determinant = Cross2D(A, B);
+        Vector2 A = p1 - p0; /// First tangent
+        Vector2 B = p3 - p2; /// Second tangent
+        Vector2 C = p3 - p0; /// Line segment between anchors
+        float AxB = Cross2D(A, B);
+        float AxC = Cross2D(A, C);
 
-        if (Mathf.Abs(determinant) < MY_EPSILON)
-            throw new System.Exception("Can't derive handle from cubic curve! Tangents are parallel.");
+        if (Mathf.Abs(AxB) < MY_EPSILON) /// Tangents are parallel
+        {
+            if (Mathf.Abs(AxC) > MY_EPSILON) /// And NOT coincident
+                throw new System.Exception("Can't derive handle from cubic curve! Tagents are parallel and not coincident.");
 
-        float u = (Cross2D(B, p3) + Cross2D(p0, B)) / -determinant;
-        float v = (p0.x - p3.x + u * A.x) / B.x;
+            /// If AdC > 0, A points towards the last control point (p3). Basically, this tells us if the second tangent is "in front or behind" the first.
+            float AdC = Vector2.Dot(A, C);
+            /// If AdB > 0, A and B have the same orientation
+            float AdB = Vector2.Dot(A, B);
 
-        if (!(u > MY_EPSILON && v > MY_EPSILON))
-            throw new System.Exception("Can't derive handle from cubic curve! Tangents don't intersect.");
+            if (AdC < 0 && AdB > 0)
+                /// In this case, the tangents have the same orientation, but, since p3 is behind the first tangent, we can't derive a new handle without reversing at least one of the tangents, what would break the curve continuity.
+                throw new System.Exception("Can't derive handle from cubic curve! Some tagent would be reversed.");
 
-        return p0 + u * A; /// Intersection between A and B.
+            if (AdB > 0) return p0 + 0.5f * C; /// Same orientation; B in front of A.
+            if (AdC > 0) return p2; /// Opposite orientation; B in front of A.
+            if (AdC > 0) return p1; /// Opposite orientation; B behind A.
+
+            throw new System.Exception("Something went wrong!");
+        }
+        else
+        {
+            float v = AxC / AxB;
+            float u = (C.x - v * B.x) / A.x;
+
+            const float Threshold = MY_EPSILON; /// Use values >= 0
+            if (u < Threshold || v < Threshold)
+                /// Accepting values near zero may result in null tangents. Increasing the Threshold value will prevent that, but the method may fail more often.
+                throw new System.Exception("Can't derive handle from cubic curve! Tangents don't intersect.");
+
+            return p0 + u * A; /// Intersection between A and B.
+        }
     }
 
     public override Vector3 Evaluate(int curveIndex, float t)

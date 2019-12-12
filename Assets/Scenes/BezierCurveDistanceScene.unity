@@ -331,7 +331,7 @@ MonoBehaviour:
   updateDistanceFieldKey: 100
   distanceToQuadraticKey: 324
   nColors: 3
-  continuity: 0
+  continuity: 2
   renderSplines: 1
   renderCurves: 1
   renderLineSegments: 0

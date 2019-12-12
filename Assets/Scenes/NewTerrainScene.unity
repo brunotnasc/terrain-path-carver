@@ -96,7 +96,7 @@ LightmapSettings:
     m_PVRFilteringAtrousPositionSigmaAO: 1
     m_ExportTrainingData: 0
     m_TrainingDataDestination: TrainingData
-  m_LightingDataAsset: {fileID: 112000000, guid: a9ec183e8e7e80c488e90afc0a96696e,
+  m_LightingDataAsset: {fileID: 112000000, guid: a3eb782d043e09c44a31e727dbfba145,
     type: 2}
   m_UseShadowmask: 1
 --- !u!196 &4
@@ -270,7 +270,7 @@ GameObject:
   - component: {fileID: 583488193}
   - component: {fileID: 583488191}
   - component: {fileID: 583488190}
-  - component: {fileID: 583488196}
+  - component: {fileID: 583488195}
   m_Layer: 8
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -387,7 +387,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8b9a305e18de0c04dbd257a21cd47087, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  sharedProfile: {fileID: 11400000, guid: c57cffccddf7f7c4fa713316986fdf57, type: 2}
+  sharedProfile: {fileID: 0}
   isGlobal: 1
   blendDistance: 0
   weight: 1
@@ -452,7 +452,7 @@ MonoBehaviour:
   m_BeforeTransparentBundles: []
   m_BeforeStackBundles: []
   m_AfterStackBundles: []
---- !u!114 &583488196
+--- !u!114 &583488195
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -461,7 +461,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 583488189}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5488d29871ef48d4d99e77bc184556af, type: 3}
+  m_Script: {fileID: 11500000, guid: e5407f5e2829fb44d9865f4a9a54d1cf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!1 &817396426
@@ -473,8 +473,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 817396429}
-  - component: {fileID: 817396428}
   - component: {fileID: 817396427}
+  - component: {fileID: 817396428}
   m_Layer: 0
   m_Name: PathManager
   m_TagString: Untagged
@@ -489,7 +489,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 817396426}
-  m_Enabled: 0
+  m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 6f64c94568c9b6249b340b29de51dbd1, type: 3}
   m_Name: 
@@ -532,7 +532,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b783ac144dc7e2e41be3cab7c04cdfa8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  ll: 040000000500000006000000
   splitCurveIndex: 0
   splitCurveParameter: 0.5
   splitAtInflectionPoint: 1

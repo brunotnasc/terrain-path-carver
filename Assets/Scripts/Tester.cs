@@ -4,6 +4,7 @@ using System.Collections.Generic;
 
 public class Tester : MonoBehaviour
 {
+    /*
     [Header("Terrain Mesh")]
     public int meshResolution = 8;
 
@@ -18,9 +19,9 @@ public class Tester : MonoBehaviour
     [System.NonSerialized]
     private HeightmapGenerator heightmapGenerator;
     [System.NonSerialized]
-    private WorldSpacePositionSampler posSampler;
+    private WorldPositionSampler posSampler;
     [System.NonSerialized]
-    private PathCreator roadCreator;
+    private PathManager roadCreator;
 
     public Material TerrainMaterial { get; private set; }
 
@@ -39,9 +40,9 @@ public class Tester : MonoBehaviour
         //heightmapGenerator.OnTextureUpdated += UpdateMaterialTexture;
         //heightmapGenerator.detailTexNoise.OnValuesUpdated += UpdateDetailParameters;
 
-        posSampler = FindObjectOfType<WorldSpacePositionSampler>();
+        posSampler = FindObjectOfType<WorldPositionSampler>();
 
-        roadCreator = FindObjectOfType<PathCreator>();
+        roadCreator = FindObjectOfType<PathManager>();
         //roadCreator.OnPointsListChanged += SendPointsToGPU;
         roadCreator.OnBezierUpdated += SendBezierToGPU;
     }
@@ -90,7 +91,7 @@ public class Tester : MonoBehaviour
 
             if (marker != null)
             {
-                marker.transform.position = posSampler.LastWorldPosition;
+                marker.transform.position = posSampler.LastSampledPosition;
             }
         }
 
@@ -164,4 +165,5 @@ public class Tester : MonoBehaviour
             SendBezierToGPU();
         }
     }
+    */
 }

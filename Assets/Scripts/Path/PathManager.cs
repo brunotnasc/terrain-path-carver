@@ -4,9 +4,7 @@ using UnityEngine;
 using UnityEditor;
 using Newtonsoft.Json;
 
-
-//[RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
-public class PathCreator : MonoBehaviour
+public class PathManager : MonoBehaviour
 {
     public int measurementIterations = 1;
     [Space]
@@ -165,7 +163,7 @@ public class PathCreator : MonoBehaviour
     private GameObject pointPrefab;
     private Bounds boundingBox;
 
-    private WorldSpacePositionSampler posSampler;
+    private WorldPositionSampler posSampler;
 
     private bool modifier;
     private bool addToEnd;
@@ -195,7 +193,7 @@ public class PathCreator : MonoBehaviour
         BezierLUTIndices = new List<int>();
         pointsObjects = new Dictionary<Vector3, GameObject>();
         pointsParent = new GameObject("Points");
-        posSampler = GetComponent<WorldSpacePositionSampler>();
+        posSampler = GetComponent<WorldPositionSampler>();
 
         pointPrefab = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         pointPrefab.transform.localScale = new Vector3(pointSize, pointSize, pointSize);

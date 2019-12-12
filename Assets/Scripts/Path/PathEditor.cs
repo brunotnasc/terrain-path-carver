@@ -4,12 +4,8 @@ using UnityEngine;
 using UnityEditor;
 using Newtonsoft.Json;
 
-
-public class NewPathCreator : MonoBehaviour
+public class PathEditor : MonoBehaviour
 {
-    public List<int> ll = new List<int> { 4, 5, 6 };
-    public List<List<int>> lll = new List<List<int>> { new List<int> { 1, 2, 3 }, new List<int> { 11, 22, 33 } };
-
     [Header("Split Curve")]
     public int splitCurveIndex;
     [Range(0, 1)]
@@ -73,11 +69,11 @@ public class NewPathCreator : MonoBehaviour
     //private int distanceKernel;
     private string infoText = string.Empty;
 
-    private WorldSpacePositionSampler positionSampler;
+    private WorldPositionSampler positionSampler;
 
     private void Start()
     {
-        positionSampler = Camera.main.GetComponent<WorldSpacePositionSampler>();
+        positionSampler = Camera.main.GetComponent<WorldPositionSampler>();
         if (positionSampler == null)
         {
             Debug.LogError("Main camera doesn't have a WorldSpacePositionSampler!");

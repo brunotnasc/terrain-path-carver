@@ -5,7 +5,7 @@ using UnityEditor;
 using Newtonsoft.Json;
 
 //[RequireComponent(typeof(Camera), typeof(WorldSpacePositionSampler))]
-public class PathManager : MonoBehaviour
+public class CurveDistanceSceneManager : MonoBehaviour
 {
     public RectTransform canvas;
     public UnityEngine.UI.RawImage img;

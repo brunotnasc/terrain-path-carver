@@ -41,7 +41,7 @@ public class ProceduralTerrain : MonoBehaviour
     public TerrainRenderer Renderer { get; private set; }
     public HeightmapGenerator HeightmapGenerator { get; private set; }
     public Mesh NodeMesh { get; private set; }
-    public PathCreator PathCreator { get; private set; }
+    public PathManager PathCreator { get; private set; }
     public PathBaker PathBaker { get; private set; }
 
     public RenderTexture Heightmap { get => HeightmapGenerator.HeightmapTexture; }
@@ -54,7 +54,7 @@ public class ProceduralTerrain : MonoBehaviour
         Quadtree = GetComponent<TerrainQuadtree>();
         Renderer = GetComponent<TerrainRenderer>();
         HeightmapGenerator = GetComponent<HeightmapGenerator>();
-        PathCreator = FindObjectOfType<PathCreator>();
+        PathCreator = FindObjectOfType<PathManager>();
         PathBaker = FindObjectOfType<PathBaker>();
 
         PathCreator.Initialize(new Vector2(sizeWorld.x, sizeWorld.z));
@@ -243,7 +243,7 @@ public class ProceduralTerrain : MonoBehaviour
             float t = 0;
             while (t < 1)
             {
-                Vector3 p1 = PathCreator.EvaluateBezierPoint(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], t);
+                Vector3 p1 = PathManager.EvaluateBezierPoint(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], t);
 
                 int j = i;
                 float t2 = t + 0.05f;
@@ -254,7 +254,7 @@ public class ProceduralTerrain : MonoBehaviour
                     j += 3;
                 }
 
-                p2 = PathCreator.EvaluateBezierPoint(pts[j], pts[j + 1], pts[j + 2], pts[j + 3], t2);
+                p2 = PathManager.EvaluateBezierPoint(pts[j], pts[j + 1], pts[j + 2], pts[j + 3], t2);
 
                 Vector3 dir = p2 - p1;
                 cam.SetPositionAndRotation(p1 + cameraOffset, Quaternion.LookRotation(dir, Vector3.up));

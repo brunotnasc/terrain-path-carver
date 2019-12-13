@@ -5,133 +5,142 @@ using UnityEngine;
 public class PathBaker : MonoBehaviour
 {
     public Vector4 carvingTransition;
-    public int measurementIterations = 1;
+    //public int measurementIterations = 1;
 
-    public ProceduralTerrain Terrain { get; private set; }
+    //public ProceduralTerrain Terrain { get; private set; }
 
-    public RenderTexture DisplacementTexture { get; private set; }
+    //public RenderTexture DisplacementTexture { get; private set; }
 
     private ComputeShader pathBakerCompute;
     private int bakePathKernel;
     private int resetTextureKernel;
-    private ComputeBuffer checkEndBuffer;
-    private float[] checkEndArray;
+    //private ComputeBuffer checkEndBuffer;
+    //private float[] checkEndArray;
 
-    public UnityEngine.Events.UnityAction OnTextureUpdated { get; set; }
+    public System.Action OnTextureUpdated { get; set; }
 
-    public bool debugTexture;
+    //public bool debugTexture;
 
-    private void OnValidate()
-    {
-        if (Application.isPlaying && Terrain != null)
-        {
-            Vector4 current = Terrain.TerrainMaterial.GetVector("_CarvingTransition");
+    //private void OnValidate()
+    //{
+    //    if (Application.isPlaying && Terrain != null)
+    //    {
+    //        Vector4 current = Terrain.TerrainMaterial.GetVector("_CarvingTransition");
 
-            if (!current.Equals(carvingTransition))
-            {
-                BakePath();
-            }
-        }
-    }
+    //        if (!current.Equals(carvingTransition))
+    //        {
+    //            BakePath();
+    //        }
+    //    }
+    //}
 
-    public void Initialize(ProceduralTerrain terrain)
-    {
-        Terrain = terrain;
-        Initialize();
-    }
+    //public void Initialize(ProceduralTerrain terrain)
+    //{
+    //    //Terrain = terrain;
+    //    Initialize();
+    //}
 
     private void Initialize()
     {
         pathBakerCompute = Resources.Load<ComputeShader>("PathBaker");
         bakePathKernel = pathBakerCompute.FindKernel("BakePath");
         resetTextureKernel = pathBakerCompute.FindKernel("ResetTexture");
-        checkEndBuffer = new ComputeBuffer(1, sizeof(float));
-        checkEndArray = new float[1] { -1 };
-        checkEndBuffer.SetData(checkEndArray);
-        carvingTransition = Terrain.TerrainMaterial.GetVector("_CarvingTransition");
-        CreateTexture();
+        //checkEndBuffer = new ComputeBuffer(1, sizeof(float));
+        //checkEndArray = new float[1] { -1 };
+        //checkEndBuffer.SetData(checkEndArray);
+        //carvingTransition = Terrain.TerrainMaterial.GetVector("_CarvingTransition");
+        //CreateTexture();
     }
 
-    private void CreateTexture()
-    {
-        DisplacementTexture?.Release();
+    public void BakePath() { }
 
-        DisplacementTexture = new RenderTexture(Terrain.heightmapResolution, Terrain.heightmapResolution, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
-        DisplacementTexture.enableRandomWrite = true;
-        DisplacementTexture.filterMode = FilterMode.Bilinear;
-        DisplacementTexture.anisoLevel = 1;
-        DisplacementTexture.wrapMode = TextureWrapMode.Clamp;
-        DisplacementTexture.Create();
+    public void UpdateParameters() { }
 
-        Debug.Log("Displacement Tex created: " + DisplacementTexture.format.ToString());
+    public void ResetTexture() { }
 
-        ResetTexture();
-    }
+    private void CreateTexture() { }
 
-    public void UpdateParameters()
-    {
-        Terrain.SendBezierToGPU(pathBakerCompute, bakePathKernel);
+    //private void CreateTexture()
+    //{
+    //    DisplacementTexture?.Release();
 
-        pathBakerCompute.SetBuffer(bakePathKernel, "_CheckEndArray", checkEndBuffer);
-        pathBakerCompute.SetTexture(bakePathKernel, "_TargetTex", DisplacementTexture);
-        //pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.Heightmap);
-        pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.TerrainMaterial.GetTexture("_HeightMap"));
-        pathBakerCompute.SetInt("_TexResolution", Terrain.heightmapResolution);
-        pathBakerCompute.SetVector("_TexelSize", Terrain.Heightmap.texelSize);
+    //    DisplacementTexture = new RenderTexture(Terrain.heightmapResolution, Terrain.heightmapResolution, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+    //    DisplacementTexture.enableRandomWrite = true;
+    //    DisplacementTexture.filterMode = FilterMode.Bilinear;
+    //    DisplacementTexture.anisoLevel = 1;
+    //    DisplacementTexture.wrapMode = TextureWrapMode.Clamp;
+    //    DisplacementTexture.Create();
 
-        pathBakerCompute.SetVector("_TerrainSize", Terrain.TerrainMaterial.GetVector("_TerrainSize"));
-        pathBakerCompute.SetVector("_CarvingTransition", carvingTransition);
-        pathBakerCompute.SetFloat("_CarvingEnabled", 1f);
+    //    Debug.Log("Displacement Tex created: " + DisplacementTexture.format.ToString());
+
+    //    ResetTexture();
+    //}
 
 
-        //"_TerrainSize"
+    //public void UpdateParameters()
+    //{
+    //    Terrain.SendBezierToGPU(pathBakerCompute, bakePathKernel);
 
-        //    "_CarvingTransition"
-        //"_Carving"
-        //"_LateralSmoothing"
-        //"_CarvingEnabled"
-    }
+    //    pathBakerCompute.SetBuffer(bakePathKernel, "_CheckEndArray", checkEndBuffer);
+    //    pathBakerCompute.SetTexture(bakePathKernel, "_TargetTex", DisplacementTexture);
+    //    //pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.Heightmap);
+    //    pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.TerrainMaterial.GetTexture("_HeightMap"));
+    //    pathBakerCompute.SetInt("_TexResolution", Terrain.heightmapResolution);
+    //    pathBakerCompute.SetVector("_TexelSize", Terrain.Heightmap.texelSize);
 
-    public void ResetTexture()
-    {
-        pathBakerCompute.SetTexture(resetTextureKernel, "_TargetTex", DisplacementTexture);
-        int gsz = Mathf.CeilToInt((float)Terrain.heightmapResolution / 8);
-        pathBakerCompute.Dispatch(resetTextureKernel, gsz, gsz, 1);
-        checkEndBuffer.GetData(checkEndArray);
-        OnTextureUpdated?.Invoke();
-    }
+    //    pathBakerCompute.SetVector("_TerrainSize", Terrain.TerrainMaterial.GetVector("_TerrainSize"));
+    //    pathBakerCompute.SetVector("_CarvingTransition", carvingTransition);
+    //    pathBakerCompute.SetFloat("_CarvingEnabled", 1f);
 
-    public void BakePath()
-    {
-        if (Terrain.PathCreator.BezierCurvePoints.Count < 4) /// Not one patch
-        {
-            ResetTexture();
-            return;
-        }
 
-        System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
+    //    //"_TerrainSize"
 
-        UpdateParameters();
-        int gsz = Mathf.CeilToInt((float)Terrain.heightmapResolution / 8);
+    //    //    "_CarvingTransition"
+    //    //"_Carving"
+    //    //"_LateralSmoothing"
+    //    //"_CarvingEnabled"
+    //}
 
-        //UnityEngine.Profiling.Profiler.BeginSample("BAKE_PATH");
-        for (int i = 0; i < measurementIterations; i++)
-        {
-            pathBakerCompute.Dispatch(bakePathKernel, gsz, gsz, 1);
-        }
-        //UnityEngine.Profiling.Profiler.EndSample();
-        checkEndBuffer.GetData(checkEndArray);
+    //public void ResetTexture()
+    //{
+    //    pathBakerCompute.SetTexture(resetTextureKernel, "_TargetTex", DisplacementTexture);
+    //    int gsz = Mathf.CeilToInt((float)Terrain.heightmapResolution / 8);
+    //    pathBakerCompute.Dispatch(resetTextureKernel, gsz, gsz, 1);
+    //    checkEndBuffer.GetData(checkEndArray);
+    //    OnTextureUpdated?.Invoke();
+    //}
 
-        sw.Stop();
+    //public void BakePath()
+    //{
+    //    if (Terrain.PathCreator.BezierCurvePoints.Count < 4) /// Not one patch
+    //    {
+    //        ResetTexture();
+    //        return;
+    //    }
 
-        //Debug.Log("Bake time: " + sw.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)sw.ElapsedMilliseconds / measurementIterations).ToString("F6"));
+    //    System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
 
-        OnTextureUpdated?.Invoke();
-    }
+    //    UpdateParameters();
+    //    int gsz = Mathf.CeilToInt((float)Terrain.heightmapResolution / 8);
 
-    private void OnApplicationQuit()
-    {
-        DisplacementTexture?.Release();
-        checkEndBuffer?.Release();
-    }
+    //    //UnityEngine.Profiling.Profiler.BeginSample("BAKE_PATH");
+    //    for (int i = 0; i < measurementIterations; i++)
+    //    {
+    //        pathBakerCompute.Dispatch(bakePathKernel, gsz, gsz, 1);
+    //    }
+    //    //UnityEngine.Profiling.Profiler.EndSample();
+    //    checkEndBuffer.GetData(checkEndArray);
+
+    //    sw.Stop();
+
+    //    //Debug.Log("Bake time: " + sw.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)sw.ElapsedMilliseconds / measurementIterations).ToString("F6"));
+
+    //    OnTextureUpdated?.Invoke();
+    //}
+
+    //private void OnApplicationQuit()
+    //{
+    //    DisplacementTexture?.Release();
+    //    checkEndBuffer?.Release();
+    //}
 }

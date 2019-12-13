@@ -135,7 +135,6 @@ GameObject:
   - component: {fileID: 101878703}
   - component: {fileID: 101878702}
   - component: {fileID: 101878704}
-  - component: {fileID: 101878705}
   m_Layer: 0
   m_Name: Terrain Manager
   m_TagString: Untagged
@@ -241,21 +240,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   textureResolution: 1024
   terrainNoise: {fileID: 11400000, guid: d25c74fe2848a2d4ebfb564ad762572b, type: 2}
-  debugTexture: 0
---- !u!114 &101878705
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 101878698}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  carvingTransition: {x: 2, y: 4, z: 0, w: 0}
-  measurementIterations: 1
   debugTexture: 0
 --- !u!1 &583488189
 GameObject:
@@ -475,6 +459,7 @@ GameObject:
   - component: {fileID: 817396429}
   - component: {fileID: 817396427}
   - component: {fileID: 817396428}
+  - component: {fileID: 817396430}
   m_Layer: 0
   m_Name: PathManager
   m_TagString: Untagged
@@ -494,32 +479,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f64c94568c9b6249b340b29de51dbd1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  measurementIterations: 1
-  offset: {x: 0, y: 0, z: 0}
-  hashDim: 32
-  hashSize: {x: 0, y: 0}
-  pointHashRadius: 40
-  pointColor: {r: 1, g: 0, b: 0, a: 1}
-  pointSize: 6
-  lineOffset: {x: 0, y: 0.5, z: 0}
-  bezierPatchLUTSize: 10
-  refinementSteps: 2
-  differentColorPerPatch: 0
-  showPolygonLine: 0
-  showBezierCurve: 1
-  lineDepthTest: 1
-  closeLoop: 0
-  showBoundingBox: 0
-  polyLineColor: {r: 0, g: 0, b: 1, a: 1}
-  bezierPathColor: {r: 0, g: 1, b: 0, a: 1}
-  boundsColor: {r: 1, g: 1, b: 1, a: 1}
-  addPointToEndKey: 306
-  removeLastPointKey: 308
-  modifierKey: 304
-  clearAllKey: 286
-  polyLineToggleKey: 112
-  boundsToggleKey: 98
-  curveSmoothness: 0.66667
+  createPath: 284
+  smoothness: 0
 --- !u!114 &817396428
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -532,27 +493,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b783ac144dc7e2e41be3cab7c04cdfa8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  splitCurveIndex: 0
-  splitCurveParameter: 0.5
-  splitAtInflectionPoint: 1
-  pushVertexKey: 306
   popVertexKey: 304
-  clearAllKey: 286
-  quadraticModifierKey: 32
-  updateDistanceField: 100
-  nColors: 3
-  continuity: 0
-  renderSplines: 1
-  renderCurves: 1
-  renderLineSegments: 0
-  renderContolPolygon: 0
-  renderAnchors: 1
-  renderHandles: 1
-  renderMiddlePoints: 0
-  renderInflectionPoints: 0
-  splineSmoothness: 0.678
-  vertexSize: 2
-  splinesToRender: all
+  completeActionKey: 32
+  abortActionKey: 27
 --- !u!4 &817396429
 Transform:
   m_ObjectHideFlags: 0
@@ -567,6 +510,19 @@ Transform:
   m_Father: {fileID: 0}
   m_RootOrder: 5
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &817396430
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 817396426}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  carvingTransition: {x: 2, y: 4, z: 0, w: 0}
 --- !u!1 &981161112
 GameObject:
   m_ObjectHideFlags: 0

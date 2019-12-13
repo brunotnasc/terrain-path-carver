@@ -7,8 +7,12 @@ using System.Linq;
 /// </summary>
 public class CubicBezierSpline3D : CubicBezierSpline
 {
+    #region CONSTRUCTORS
+    public CubicBezierSpline3D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
+
     public CubicBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
     : base(curveColor, controlPointColor, smoothness, continuity) { }
+    #endregion
 
     public float[] GetInflectionPointsXZOnly(int curveIndex)
     {
@@ -44,12 +48,16 @@ public class CubicBezierSpline3D : CubicBezierSpline
 /// </summary>
 public class QuadraticBezierSpline3D : QuadraticBezierSpline
 {
+    #region CONSTRUCTORS
+    public QuadraticBezierSpline3D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
+
     public QuadraticBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
         : base(curveColor, controlPointColor, smoothness, continuity) { }
 
     public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline, Color curveColor, Color controlPointColor) : base(cubicSpline, curveColor, controlPointColor) { }
 
     public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline) : base(cubicSpline, cubicSpline.CurveColor, cubicSpline.VertexColor) { }
+    #endregion
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {

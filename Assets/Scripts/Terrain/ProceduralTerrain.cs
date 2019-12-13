@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Unity.Mathematics;
 using UnityEngine;
+using Utils;
 
 /// ************************************************** ///
 /// Autor: Bruno Torres do Nascimento
@@ -45,7 +46,7 @@ public class ProceduralTerrain : MonoBehaviour
     public PathBaker PathBaker { get; private set; }
 
     public RenderTexture Heightmap { get => HeightmapGenerator.HeightmapTexture; }
-    public RenderTexture DisplacementMap { get => PathBaker.DisplacementTexture; }
+    public RenderTexture DisplacementMap { get; }// => PathBaker.DisplacementTexture; }
     public Material TerrainMaterial { get => Renderer.NodeMaterial; }
 
     private void Awake()
@@ -57,9 +58,9 @@ public class ProceduralTerrain : MonoBehaviour
         PathCreator = FindObjectOfType<PathManager>();
         PathBaker = FindObjectOfType<PathBaker>();
 
-        PathCreator.Initialize(new Vector2(sizeWorld.x, sizeWorld.z));
-        PathCreator.OnBezierUpdated += () => SendBezierToGPU(TerrainMaterial);
-        PathCreator.OnBezierUpdated += PathBaker.BakePath;
+        //PathCreator.Initialize(new Vector2(sizeWorld.x, sizeWorld.z));
+        //PathCreator.OnBezierUpdated += () => SendBezierToGPU(TerrainMaterial);
+        //PathCreator.OnBezierUpdated += PathBaker.BakePath;
 
         NodeMesh = MeshGenerator.GenGridMeshWithSkirt(nodeResolution);
         LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential); /// Initialize this before the Quadtree
@@ -70,8 +71,8 @@ public class ProceduralTerrain : MonoBehaviour
         HeightmapGenerator.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
         HeightmapGenerator.OnTextureUpdated += PathBaker.BakePath;
 
-        PathBaker.Initialize(this);
-        PathBaker.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
+        //PathBaker.Initialize(this);
+        //PathBaker.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
     }
 
     private void Start()
@@ -118,15 +119,15 @@ public class ProceduralTerrain : MonoBehaviour
         nodeResolution = Mathf.Max(nodeResolution, 8);
         //shadowLod = Mathf.Clamp(shadowLod, 0, lodCount - 1);
 
-        if (Application.isPlaying)
-        {
-            if (Quadtree != null && Quadtree.IsInitialized)
-            {
-                Quadtree.Root.RecalculateNodeBounds();
-                TerrainMaterial.SetVector("_TerrainSize", sizeWorld);
-                PathCreator.hashSize = new Vector2(sizeWorld.x, sizeWorld.z);
-            }
-        }
+        //if (Application.isPlaying)
+        //{
+        //    if (Quadtree != null && Quadtree.IsInitialized)
+        //    {
+        //        Quadtree.Root.RecalculateNodeBounds();
+        //        TerrainMaterial.SetVector("_TerrainSize", sizeWorld);
+        //        PathCreator.hashSize = new Vector2(sizeWorld.x, sizeWorld.z);
+        //    }
+        //}
     }
 
     float accTime = 0f;
@@ -155,13 +156,13 @@ public class ProceduralTerrain : MonoBehaviour
         GUILayout.BeginArea(new Rect(10, 10, 400, 800));
 
         DoToggleButton("Toggle Heightmap Texture", ref HeightmapGenerator.debugTexture);
-        DoToggleButton("Toggle Displacement Texture", ref PathBaker.debugTexture);
+        //DoToggleButton("Toggle Displacement Texture", ref PathBaker.debugTexture);
 
         if (HeightmapGenerator.debugTexture)
             GUILayout.Box(Heightmap, GUILayout.Height(400));
 
-        if (PathBaker.debugTexture)
-            GUILayout.Box(DisplacementMap, GUILayout.Height(400));
+        //if (PathBaker.debugTexture)
+        //    GUILayout.Box(DisplacementMap, GUILayout.Height(400));
 
         DoToggleButton("Toggle Freeze Selection", ref Quadtree.freezeSelection);
         DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
@@ -175,21 +176,22 @@ public class ProceduralTerrain : MonoBehaviour
         GUILayout.Label("Selection Count: " + Quadtree.SelectionCount);
         GUILayout.Label("Nodes In Use: " + Quadtree.NodePool.NodesInUse);
         GUILayout.Space(5);
-        GUILayout.Label("Bezier Points: " + PathCreator.BezierCurvePoints.Count);
-        GUILayout.Label("Bezier LUT Size: " + PathCreator.BezierLUTPoints.Count);
+        //GUILayout.Label("Bezier Points: " + PathCreator.BezierCurvePoints.Count);
+        //GUILayout.Label("Bezier LUT Size: " + PathCreator.BezierLUTPoints.Count);
 
-        GUILayout.Space(10);
-        if (GUILayout.Button((cameraFollow == null ? "Start" : "Stop") + " Camera Animation")) MakeCameraFollowPath();
+        //GUILayout.Space(10);
+        //if (GUILayout.Button((cameraFollow == null ? "Start" : "Stop") + " Camera Animation")) MakeCameraFollowPath();
 
-        GUILayout.Space(10);
-        if (GUILayout.Button("Save Path")) PathCreator.SavePath();
-        if (GUILayout.Button("Load Path")) PathCreator.LoadPath();
-        GUILayout.Space(10);
-        if (GUILayout.Button("Export Maps")) ExportMaps();
+        //GUILayout.Space(10);
+        //if (GUILayout.Button("Save Path")) PathCreator.SavePath();
+        //if (GUILayout.Button("Load Path")) PathCreator.LoadPath();
+        //GUILayout.Space(10);
+        //if (GUILayout.Button("Export Maps")) ExportMaps();
 
         GUILayout.EndArea();
     }
 
+    /*
     private void ExportMaps()
     {
         ExportRenderTexture(Heightmap, "HeightmapClip.png", TextureFormat.RGBAFloat);
@@ -210,6 +212,7 @@ public class ProceduralTerrain : MonoBehaviour
 
         RenderTexture.active = tmp;
     }
+    */
 
     private void DoToggleButton(string text, ref bool variable)
     {
@@ -219,108 +222,108 @@ public class ProceduralTerrain : MonoBehaviour
         if (GUILayout.Button(text, style)) variable = !variable;
     }
 
-    Coroutine cameraFollow;
-    void MakeCameraFollowPath()
-    {
-        if (cameraFollow != null)
-        {
-            StopCoroutine(cameraFollow);
-            cameraFollow = null;
-        }
-        else
-        {
-            cameraFollow = StartCoroutine(FollowPathRoutine());
-        }
-    }
+    //Coroutine cameraFollow;
+    //void MakeCameraFollowPath()
+    //{
+    //    if (cameraFollow != null)
+    //    {
+    //        StopCoroutine(cameraFollow);
+    //        cameraFollow = null;
+    //    }
+    //    else
+    //    {
+    //        cameraFollow = StartCoroutine(FollowPathRoutine());
+    //    }
+    //}
 
-    IEnumerator FollowPathRoutine()
-    {
-        Transform cam = Camera.main.transform;
-        List<Vector3> pts = PathCreator.BezierCurvePoints;
-        //Vector3 prev = pts[0];
-        for (int i = 0; i < (pts.Count - 1); i += 3)
-        {
-            float t = 0;
-            while (t < 1)
-            {
-                Vector3 p1 = PathManager.EvaluateBezierPoint(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], t);
+    //IEnumerator FollowPathRoutine()
+    //{
+    //    Transform cam = Camera.main.transform;
+    //    List<Vector3> pts = PathCreator.BezierCurvePoints;
+    //    //Vector3 prev = pts[0];
+    //    for (int i = 0; i < (pts.Count - 1); i += 3)
+    //    {
+    //        float t = 0;
+    //        while (t < 1)
+    //        {
+    //            Vector3 p1 = PathManager.EvaluateBezierPoint(pts[i], pts[i + 1], pts[i + 2], pts[i + 3], t);
 
-                int j = i;
-                float t2 = t + 0.05f;
-                Vector3 p2;
-                if (t2 > 1 && (j + 3) < (pts.Count - 1))
-                {
-                    t2 -= 1;
-                    j += 3;
-                }
+    //            int j = i;
+    //            float t2 = t + 0.05f;
+    //            Vector3 p2;
+    //            if (t2 > 1 && (j + 3) < (pts.Count - 1))
+    //            {
+    //                t2 -= 1;
+    //                j += 3;
+    //            }
 
-                p2 = PathManager.EvaluateBezierPoint(pts[j], pts[j + 1], pts[j + 2], pts[j + 3], t2);
+    //            p2 = PathManager.EvaluateBezierPoint(pts[j], pts[j + 1], pts[j + 2], pts[j + 3], t2);
 
-                Vector3 dir = p2 - p1;
-                cam.SetPositionAndRotation(p1 + cameraOffset, Quaternion.LookRotation(dir, Vector3.up));
+    //            Vector3 dir = p2 - p1;
+    //            cam.SetPositionAndRotation(p1 + cameraOffset, Quaternion.LookRotation(dir, Vector3.up));
 
-                //float distance = Vector3.Distance(prev, p1);
-                //prev = p1;
-                //float modifier = Mathf.Clamp((unitsPerSec * Time.deltaTime) / (distance + Mathf.Epsilon), 0.01f, 2f);
+    //            //float distance = Vector3.Distance(prev, p1);
+    //            //prev = p1;
+    //            //float modifier = Mathf.Clamp((unitsPerSec * Time.deltaTime) / (distance + Mathf.Epsilon), 0.01f, 2f);
 
-                t += (Time.deltaTime / unitsPerSec);// * modifier;
-                yield return null;
-            }
-        }
+    //            t += (Time.deltaTime / unitsPerSec);// * modifier;
+    //            yield return null;
+    //        }
+    //    }
 
-        cameraFollow = null;
-    }
+    //    cameraFollow = null;
+    //}
 
-    public void SendBezierToGPU(Material material)
-    {
-        material.SetInt("_BezierPointsCount", PathCreator.BezierCurvePoints.Count);
+    //public void SendBezierToGPU(Material material)
+    //{
+    //    material.SetInt("_BezierPointsCount", PathCreator.BezierCurvePoints.Count);
 
-        if (PathCreator.BezierCurvePoints.Count < 4) return; /// Not one patch
+    //    if (PathCreator.BezierCurvePoints.Count < 4) return; /// Not one patch
 
-        material.SetBuffer("_BezierPoints", PathCreator.BezierPointsBuffer);
-        //material.SetInt("_BezierPointsCount", PathCreator.BezierPointsBuffer.count);
+    //    material.SetBuffer("_BezierPoints", PathCreator.BezierPointsBuffer);
+    //    //material.SetInt("_BezierPointsCount", PathCreator.BezierPointsBuffer.count);
 
-        material.SetBuffer("_BezierLUTPoints", PathCreator.BezierLUTBuffer);
-        material.SetInt("_BezierLUTPointsCount", PathCreator.BezierLUTBuffer.count);
+    //    material.SetBuffer("_BezierLUTPoints", PathCreator.BezierLUTBuffer);
+    //    material.SetInt("_BezierLUTPointsCount", PathCreator.BezierLUTBuffer.count);
 
-        material.SetBuffer("_BezierLUTHash", PathCreator.LUTHashBuffer);
-        material.SetInt("_BezierLUTHashDim", PathCreator.hashDim);
+    //    material.SetBuffer("_BezierLUTHash", PathCreator.LUTHashBuffer);
+    //    material.SetInt("_BezierLUTHashDim", PathCreator.hashDim);
 
-        material.SetBuffer("_BezierLUTIndices", PathCreator.LUTIndicesBuffer);
-        material.SetInt("_BezierLUTIndicesCount", PathCreator.LUTIndicesBuffer.count);
+    //    material.SetBuffer("_BezierLUTIndices", PathCreator.LUTIndicesBuffer);
+    //    material.SetInt("_BezierLUTIndicesCount", PathCreator.LUTIndicesBuffer.count);
 
-        material.SetInt("_PatchLUTSize", PathCreator.bezierPatchLUTSize);
-        material.SetInt("_RefinementSteps", PathCreator.refinementSteps);
+    //    material.SetInt("_PatchLUTSize", PathCreator.bezierPatchLUTSize);
+    //    material.SetInt("_RefinementSteps", PathCreator.refinementSteps);
 
-        //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
-        //material.SetVector("_MinMaxPointsHeight", minmax);
+    //    //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
+    //    //material.SetVector("_MinMaxPointsHeight", minmax);
 
-        //Debug.Log("Material updated. " + PathCreator.refinementSteps);
-    }
+    //    //Debug.Log("Material updated. " + PathCreator.refinementSteps);
+    //}
 
-    public void SendBezierToGPU(ComputeShader compute, int kernel)
-    {
-        compute.SetInt("_BezierPointsCount", PathCreator.BezierCurvePoints.Count);
-        if (PathCreator.BezierCurvePoints.Count < 4) return; /// Not one patch
+    //public void SendBezierToGPU(ComputeShader compute, int kernel)
+    //{
+    //    compute.SetInt("_BezierPointsCount", PathCreator.BezierCurvePoints.Count);
+    //    if (PathCreator.BezierCurvePoints.Count < 4) return; /// Not one patch
 
-        compute.SetBuffer(kernel, "_BezierPoints", PathCreator.BezierPointsBuffer);
-        //compute.SetInt("_BezierPointsCount", PathCreator.BezierPointsBuffer.count);
+    //    compute.SetBuffer(kernel, "_BezierPoints", PathCreator.BezierPointsBuffer);
+    //    //compute.SetInt("_BezierPointsCount", PathCreator.BezierPointsBuffer.count);
 
-        compute.SetBuffer(kernel, "_BezierLUTPoints", PathCreator.BezierLUTBuffer);
-        compute.SetInt("_BezierLUTPointsCount", PathCreator.BezierLUTBuffer.count);
+    //    compute.SetBuffer(kernel, "_BezierLUTPoints", PathCreator.BezierLUTBuffer);
+    //    compute.SetInt("_BezierLUTPointsCount", PathCreator.BezierLUTBuffer.count);
 
-        compute.SetBuffer(kernel, "_BezierLUTHash", PathCreator.LUTHashBuffer);
-        compute.SetInt("_BezierLUTHashDim", PathCreator.hashDim);
+    //    compute.SetBuffer(kernel, "_BezierLUTHash", PathCreator.LUTHashBuffer);
+    //    compute.SetInt("_BezierLUTHashDim", PathCreator.hashDim);
 
-        compute.SetBuffer(kernel, "_BezierLUTIndices", PathCreator.LUTIndicesBuffer);
-        compute.SetInt("_BezierLUTIndicesCount", PathCreator.LUTIndicesBuffer.count);
+    //    compute.SetBuffer(kernel, "_BezierLUTIndices", PathCreator.LUTIndicesBuffer);
+    //    compute.SetInt("_BezierLUTIndicesCount", PathCreator.LUTIndicesBuffer.count);
 
-        compute.SetInt("_PatchLUTSize", PathCreator.bezierPatchLUTSize);
-        compute.SetInt("_RefinementSteps", PathCreator.refinementSteps);
+    //    compute.SetInt("_PatchLUTSize", PathCreator.bezierPatchLUTSize);
+    //    compute.SetInt("_RefinementSteps", PathCreator.refinementSteps);
 
-        //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
-        //compute.SetVector("_MinMaxPointsHeight", minmax);
+    //    //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
+    //    //compute.SetVector("_MinMaxPointsHeight", minmax);
 
-        //Debug.Log("Compute updated. " + PathCreator.refinementSteps);
-    }
+    //    //Debug.Log("Compute updated. " + PathCreator.refinementSteps);
+    //}
 }

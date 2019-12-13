@@ -33,6 +33,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
     private readonly RenderableObject handleLines;
     private readonly RenderableObject middlePoints;
 
+    protected GenericBezierSpline(float smoothness, int degree, GeometricContinuity continuity) : this(Color.white, Color.white, smoothness, degree, continuity) { }
+
     protected GenericBezierSpline(Color curveColor, Color controlPointColor, float smoothness, int degree, GeometricContinuity continuity)
         : base(curveColor, controlPointColor)
     {
@@ -243,11 +245,14 @@ public abstract class CubicBezierSpline : GenericBezierSpline
 
     private readonly RenderableObject inflectionPoints;
 
-    protected CubicBezierSpline(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
-    : base(curveColor, controlPointColor, smoothness, 3, continuity)
+    #region CONSTRUCTORS
+    protected CubicBezierSpline(float smoothness, GeometricContinuity continuity) : base(smoothness, 3, continuity) { }
+
+    protected CubicBezierSpline(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity) : base(curveColor, controlPointColor, smoothness, 3, continuity)
     {
         inflectionPoints = new RenderableObject(VertexColor * 1f, true);
     }
+    #endregion
 
     public override Vector3 Evaluate(int curveIndex, float t)
     {
@@ -418,13 +423,16 @@ public abstract class CubicBezierSpline : GenericBezierSpline
 [System.Serializable]
 public abstract class QuadraticBezierSpline : GenericBezierSpline
 {
-    protected QuadraticBezierSpline(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
-        : base(curveColor, controlPointColor, smoothness, 2, continuity) { }
+    #region CONSTRUCTORS
+    protected QuadraticBezierSpline(float smoothness, GeometricContinuity continuity) : base(smoothness, 2, continuity) { }
+
+    protected QuadraticBezierSpline(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity) : base(curveColor, controlPointColor, smoothness, 2, continuity) { }
 
     protected QuadraticBezierSpline(CubicBezierSpline cubicSpline, Color curveColor, Color controlPointColor) : this(curveColor, controlPointColor, cubicSpline.Smoothness, cubicSpline.Continuity)
     {
         ConvertCubicToQuadratic(cubicSpline);
     }
+    #endregion
 
     protected abstract void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline);
 

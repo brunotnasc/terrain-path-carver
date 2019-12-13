@@ -23,7 +23,7 @@ public class LODDistances : MonoBehaviour
 
     private void Awake()
     {
-        circleMesh = MeshGenerator.CircleMesh(128);
+        circleMesh = Utils.MeshGenerator.CircleMesh(128);
     }
 
     public float[] Distances { get; private set; }

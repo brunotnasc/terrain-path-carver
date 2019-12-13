@@ -4,8 +4,28 @@ using UnityEngine;
 using UnityEditor;
 using Newtonsoft.Json;
 
+[RequireComponent(typeof(PathEditor))]
 public class PathManager : MonoBehaviour
 {
+    public KeyCode createPath = KeyCode.F3;
+    public float smoothness;
+
+    private PathEditor pathEditor;
+
+    private void Start()
+    {
+        pathEditor = GetComponent<PathEditor>();
+    }
+
+    private void Update()
+    {
+        if (Input.GetKeyUp(createPath))
+        {
+            pathEditor.CreatePathCubic3D(smoothness, GeometricContinuity.G1);
+        }
+    }
+
+    /*
     public int measurementIterations = 1;
     [Space]
 
@@ -860,3 +880,5 @@ public class PathManager : MonoBehaviour
 //    }
 //}
 //#endif
+*/
+}

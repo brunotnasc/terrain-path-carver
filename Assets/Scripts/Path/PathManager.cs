@@ -8,7 +8,7 @@ using Newtonsoft.Json;
 public class PathManager : MonoBehaviour
 {
     public KeyCode createPath = KeyCode.F3;
-    public float smoothness;
+    public float smoothness = 0.5f;
 
     private PathEditor pathEditor;
 
@@ -23,6 +23,13 @@ public class PathManager : MonoBehaviour
         {
             pathEditor.CreatePathCubic3D(smoothness, GeometricContinuity.G1);
         }
+    }
+
+    private void OnGUI()
+    {
+        GUILayout.BeginArea(new Rect(300, 10, 300, 300), GUI.skin.textField);
+        pathEditor.DrawGUI();
+        GUILayout.EndArea();
     }
 
     /*

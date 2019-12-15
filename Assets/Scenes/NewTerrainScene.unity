@@ -480,7 +480,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   createPath: 284
-  smoothness: 0
+  smoothness: 0.6
 --- !u!114 &817396428
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -496,6 +496,9 @@ MonoBehaviour:
   popVertexKey: 304
   completeActionKey: 32
   abortActionKey: 27
+  anchorSize: 0.5
+  markerRelativeSize: 0.05
+  markerColor: {r: 0, g: 1, b: 1, a: 1}
 --- !u!4 &817396429
 Transform:
   m_ObjectHideFlags: 0

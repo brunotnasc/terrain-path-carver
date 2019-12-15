@@ -25,13 +25,26 @@ public class PathEditor : MonoBehaviour
     private enum Action { None, Create, Edit }
     private Action currentAction = Action.None;
 
+    public float anchorSize = 0.5f;
+
+    public float markerRelativeSize = 0.05f;
+    public Color markerColor = Color.cyan;
+    private RenderableObject marker;
+    private string infoText;
+    private Camera cam;
+
     private void Start()
     {
-        positionSampler = Camera.main.GetComponent<PositionSampler>();
+        cam = Camera.main;
+        positionSampler = cam.GetComponent<PositionSampler>();
         if (positionSampler == null)
         {
             Debug.LogError("Main camera doesn't have PositionSampler!");
         }
+
+        marker = new RenderableObject(markerColor, true);
+        marker.Mesh = RenderableObject.CreateVertexMesh(new List<Vector3> { Vector3.zero }, 1f, 1f, PrimitiveType.Sphere);
+
     }
 
     private void Update()
@@ -89,7 +102,7 @@ public class PathEditor : MonoBehaviour
         if (currentAction == Action.Create && !isEmpty)
         {
             splines.Add(currentSpline);
-            OnPathCreated.Invoke(currentSpline);
+            OnPathCreated?.Invoke(currentSpline);
         }
 
         if (currentAction == Action.Edit && isEmpty)
@@ -108,7 +121,7 @@ public class PathEditor : MonoBehaviour
 
         Vector3 pos = positionSampler.SampleCursorPosition();
         currentSpline.PushVertex(pos);
-        //currentSpline.UpdateMeshes(vertexSize);
+        currentSpline.UpdateMeshes(anchorSize);
     }
 
     public void PopVertex()
@@ -117,17 +130,43 @@ public class PathEditor : MonoBehaviour
         if (currentSpline == null) throw new Exception("Can't pop a vertex from a null spline!");
 
         currentSpline.PopVertex();
-        //currentSpline.UpdateMeshes(vertexSize);
+        currentSpline.UpdateMeshes(anchorSize);
     }
 
     public void RenderAll()
     {
-        if (currentSpline != null) currentSpline.Render();
+        if (currentSpline != null)
+        {
+            currentSpline.Render();
+        }
+
+        foreach (GenericBezierSpline s in splines) s.Render();
     }
 
     public void DrawGUI()
     {
+        GUILayout.Label("Current Action: " + currentAction.ToString());
+    }
 
+    private void OnRenderObject()
+    {
+        if (currentAction != Action.None)
+        {
+            Vector3 pos = positionSampler.SampleCursorPosition();
+            marker.Color = markerColor;
+            marker.RenderNow(Matrix4x4.TRS(pos, Quaternion.identity, Vector3.one * CalculateMarkerScale(pos)));
+
+        }
+        RenderAll();
+    }
+
+    private float CalculateMarkerScale(Vector3 markerPos)
+    {
+        const float MaxDistance = 500f;
+        const float MinRelativeSize = 0.1f;
+        float distance = Math.Max(1f, (markerPos - cam.transform.position).magnitude);
+        float scaleFactor = MinRelativeSize + (1 - MinRelativeSize) * Utils.Utils.Smoothstep(MaxDistance, 1f, Mathf.Pow(distance, 0.2f));
+        return distance * markerRelativeSize * scaleFactor;
     }
 
     //private void OnValidate()

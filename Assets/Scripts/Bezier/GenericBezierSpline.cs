@@ -2,6 +2,8 @@
 using UnityEngine;
 using System.Linq;
 
+public enum GeometricContinuity { G0, G1, G2 };
+
 /// <summary>
 /// 
 /// </summary>
@@ -209,11 +211,11 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
     public override void Render()
     {
         base.Render();
-        if (RenderHandles) handles.RenderNow();
-        if (RenderHandleLines) handleLines.RenderNow();
-        if (RenderControlPolygon) controlPolygon.RenderNow();
-        if (RenderCurve) curve.RenderNow();
-        if (RenderMiddlePoints) middlePoints.RenderNow();
+        if (RenderHandles && handles.Mesh != null) handles.RenderNow();
+        if (RenderHandleLines && handleLines.Mesh != null) handleLines.RenderNow();
+        if (RenderControlPolygon && controlPolygon.Mesh != null) controlPolygon.RenderNow();
+        if (RenderCurve && curve.Mesh != null) curve.RenderNow();
+        if (RenderMiddlePoints && middlePoints.Mesh != null) middlePoints.RenderNow();
     }
 
     protected void ValidateCurveIndex(int curveIndex)
@@ -246,7 +248,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     private readonly RenderableObject inflectionPoints;
 
     #region CONSTRUCTORS
-    protected CubicBezierSpline(float smoothness, GeometricContinuity continuity) : base(smoothness, 3, continuity) { }
+    protected CubicBezierSpline(float smoothness, GeometricContinuity continuity) : this(Color.white, Color.white, smoothness, continuity) { }
 
     protected CubicBezierSpline(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity) : base(curveColor, controlPointColor, smoothness, 3, continuity)
     {
@@ -374,7 +376,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     public override void Render()
     {
         base.Render();
-        if (RenderInflectionPoints) inflectionPoints.RenderNow();
+        if (RenderInflectionPoints && inflectionPoints.Mesh != null) inflectionPoints.RenderNow();
     }
 
     /// <summary>

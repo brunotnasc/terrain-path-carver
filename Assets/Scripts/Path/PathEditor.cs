@@ -1,14 +1,18 @@
-﻿using System.Collections.Generic;
+﻿using System;
 using System.Linq;
-using System;
 using System.Reflection;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEditor;
 using Newtonsoft.Json;
 
 public class PathEditor : MonoBehaviour
 {
-    public KeyCode popVertexKey = KeyCode.LeftControl;
+    public GUISkin skin;
+
+    [Header("Keys")]
+    public KeyCode pushVertexKey = KeyCode.LeftControl;
+    public KeyCode popVertexKey = KeyCode.LeftShift;
     public KeyCode completeActionKey = KeyCode.Space;
     public KeyCode abortActionKey = KeyCode.Escape;
     //public KeyCode clearAllKey = KeyCode.F5;
@@ -16,22 +20,23 @@ public class PathEditor : MonoBehaviour
     //public KeyCode createPath = KeyCode.F3;
     //public KeyCode createPath = KeyCode.F3;
 
-    public System.Action<GenericBezierSpline> OnPathCreated { get; set; }
-    public List<GenericBezierSpline> splines = new List<GenericBezierSpline>();
-
-    private GenericBezierSpline currentSpline;
-    private PositionSampler positionSampler;
-
-    private enum Action { None, Create, Edit }
-    private Action currentAction = Action.None;
-
     public float anchorSize = 0.5f;
-
+    [Header("Marker")]
     public float markerRelativeSize = 0.05f;
     public Color markerColor = Color.cyan;
-    private RenderableObject marker;
-    private string infoText;
+    public System.Action<GenericBezierSpline> OnPathCreated { get; set; }
+    public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
+    public GenericBezierSpline currentPath;
+
     private Camera cam;
+    private PositionSampler positionSampler;
+    private RenderableObject marker;
+    private bool discardNextInput;
+
+    private enum Mode { None, Create, Edit }
+    private Mode currentMode = Mode.None;
+    private enum Action { None, Push, Pop, Insert, Remove, Complete, Abort }
+    private Action currentAction = Action.None;
 
     private void Start()
     {
@@ -43,17 +48,23 @@ public class PathEditor : MonoBehaviour
         }
 
         marker = new RenderableObject(markerColor, true);
-        marker.Mesh = RenderableObject.CreateVertexMesh(new List<Vector3> { Vector3.zero }, 1f, 1f, PrimitiveType.Sphere);
-
+        marker.mesh = RenderableObject.CreateVertexMesh(new List<Vector3> { Vector3.zero }, 1f, 1f, PrimitiveType.Sphere);
     }
 
     private void Update()
     {
-        if (currentAction == Action.None) return;
+        /// Prevents an invalid/mistaken input when the application regains focus.
+        if (discardNextInput && (Input.GetKeyUp(KeyCode.Mouse0) || (Input.anyKeyDown && !Input.GetKeyDown(KeyCode.Mouse0))))
+        {
+            discardNextInput = false;
+            return;
+        }
 
-        DoActionOnKeyUp(AbortAction, abortActionKey);
+        if (currentMode == Mode.None) return;
+
+        DoActionOnKeyUp(TerminateAction, abortActionKey);
         DoActionOnKeyUp(CompleteAction, completeActionKey);
-        DoActionOnKeyUp(PushVertex, KeyCode.Mouse0);
+        DoActionOnKeyUp(PushVertex, KeyCode.Mouse0, pushVertexKey);
         DoActionOnKeyUp(PopVertex, KeyCode.Mouse0, popVertexKey);
     }
 
@@ -75,98 +86,110 @@ public class PathEditor : MonoBehaviour
 
     private void CreatePath(float smoothness, GeometricContinuity g, Type splineType)
     {
-        if (currentAction != Action.None)
+        if (currentMode != Mode.None)
         {
             throw new Exception("Can't create a new path right now! There is already a path being " +
-                (currentAction == Action.Create ? "created." : "edited."));
+                (currentMode == Mode.Create ? "created." : "edited."));
         }
 
-        Debug.Assert(currentSpline == null, "Current spline should be null!");
-        currentSpline = (GenericBezierSpline)Activator.CreateInstance(splineType, smoothness, g);
-        currentAction = Action.Create;
+        Debug.Assert(currentPath == null, "Current spline should be null!");
+        currentPath = (GenericBezierSpline)Activator.CreateInstance(splineType, smoothness, g);
+        currentMode = Mode.Create;
     }
 
-    private void AbortAction()
+    private void TerminateAction()
     {
-        currentSpline = null;
+        currentPath = null;
+        currentMode = Mode.None;
         currentAction = Action.None;
+        Cursor.visible = true;
     }
 
-    public void CompleteAction()
+    private void CompleteAction()
     {
-        if (currentAction == Action.None) throw new Exception("No action to complete! (Action.None)!");
-        if (currentSpline == null) throw new Exception("Can't complete an action with a null spline!");
+        if (currentMode == Mode.None) throw new Exception("No action to complete! (Mode.None)!");
+        if (currentPath == null) throw new Exception("Can't complete an action with a null path!");
 
-        bool isEmpty = currentSpline.vertexList.Count == 0;
+        bool isEmpty = currentPath.vertexList.Count == 0;
 
-        if (currentAction == Action.Create && !isEmpty)
+        if (currentMode == Mode.Create && !isEmpty)
         {
-            splines.Add(currentSpline);
-            OnPathCreated?.Invoke(currentSpline);
+            paths.Add(currentPath);
+            OnPathCreated?.Invoke(currentPath);
         }
 
-        if (currentAction == Action.Edit && isEmpty)
+        if (currentMode == Mode.Edit && isEmpty)
         {
-            splines.Remove(currentSpline);
+            paths.Remove(currentPath);
         }
 
-        currentSpline = null;
-        currentAction = Action.None;
+        TerminateAction();
     }
 
-    public void PushVertex()
+    private void PushVertex()
     {
-        if (currentAction == Action.None) throw new Exception("Can't push a vertex in an Action.None state!");
-        if (currentSpline == null) throw new Exception("Can't push a vertex into a null spline!");
+        if (currentMode == Mode.None) throw new Exception("Can't push a vertex in an Mode.None state!");
+        if (currentPath == null) throw new Exception("Can't push a vertex into a null path!");
 
         Vector3 pos = positionSampler.SampleCursorPosition();
-        currentSpline.PushVertex(pos);
-        currentSpline.UpdateMeshes(anchorSize);
+        currentPath.PushVertex(pos);
+        currentPath.UpdateMeshes(anchorSize);
     }
 
-    public void PopVertex()
+    private void PopVertex()
     {
-        if (currentAction == Action.None) throw new Exception("Can't pop a vertex in an Action.None state!");
-        if (currentSpline == null) throw new Exception("Can't pop a vertex from a null spline!");
+        if (currentMode == Mode.None) throw new Exception("Can't pop a vertex in an Mode.None state!");
+        if (currentPath == null) throw new Exception("Can't pop a vertex from a null path!");
 
-        currentSpline.PopVertex();
-        currentSpline.UpdateMeshes(anchorSize);
+        currentPath.PopVertex();
+        currentPath.UpdateMeshes(anchorSize);
     }
 
-    public void RenderAll()
+    private void RenderAll()
     {
-        if (currentSpline != null)
+        if (currentPath != null)
         {
-            currentSpline.Render();
+            currentPath.Render();
         }
 
-        foreach (GenericBezierSpline s in splines) s.Render();
+        foreach (GenericBezierSpline s in paths) s.Render();
     }
 
     public void DrawGUI()
     {
-        GUILayout.Label("Current Action: " + currentAction.ToString());
+        GUILayout.Label("Current Action: " + currentMode.ToString());
     }
 
     private void OnRenderObject()
     {
-        if (currentAction != Action.None)
+        if (currentMode != Mode.None)
         {
             Vector3 pos = positionSampler.SampleCursorPosition();
-            marker.Color = markerColor;
+            marker.color = markerColor;
             marker.RenderNow(Matrix4x4.TRS(pos, Quaternion.identity, Vector3.one * CalculateMarkerScale(pos)));
 
         }
         RenderAll();
     }
 
+    private void OnApplicationFocus(bool focus)
+    {
+        if (focus)
+        {
+            if (currentMode != Mode.None) Cursor.visible = false;
+            discardNextInput = true;
+        }
+    }
+
     private float CalculateMarkerScale(Vector3 markerPos)
     {
+        const float MinDistance = 5f;
         const float MaxDistance = 500f;
         const float MinRelativeSize = 0.1f;
-        float distance = Math.Max(1f, (markerPos - cam.transform.position).magnitude);
-        float scaleFactor = MinRelativeSize + (1 - MinRelativeSize) * Utils.Utils.Smoothstep(MaxDistance, 1f, Mathf.Pow(distance, 0.2f));
-        return distance * markerRelativeSize * scaleFactor;
+        float distance = (markerPos - cam.transform.position).magnitude;
+        float minSize = MinRelativeSize * markerRelativeSize;
+        float factor = Utils.Math.Smoothstep(MaxDistance, MinDistance, distance) * (markerRelativeSize - minSize) + minSize;
+        return distance * factor;
     }
 
     //private void OnValidate()
@@ -393,3 +416,95 @@ private void OnGUI()
 }
 */
 }
+
+#if UNITY_EDITOR
+[CustomEditor(typeof(PathEditor))]
+[CanEditMultipleObjects]
+public class PathEditorEditor : Editor
+{
+    private PathEditor pathEditor;
+    private bool foldout;
+
+    private void OnEnable()
+    {
+        pathEditor = target as PathEditor;
+    }
+
+    public override void OnInspectorGUI()
+    {
+        base.OnInspectorGUI();
+
+        GUIStyle bold = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
+
+        {   /// Current Path
+            EditorGUILayout.Space();
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.PrefixLabel("Current Path");
+            EditorGUILayout.LabelField(pathEditor.currentPath == null ? "None" : "", bold);
+            EditorGUILayout.EndHorizontal();
+            DoPathLayout(pathEditor.currentPath);
+        }
+
+        {   /// Stored Paths
+            EditorGUILayout.Space();
+            foldout = EditorGUILayout.Foldout(foldout, "Paths (" + pathEditor.paths.Count + ")", true);
+            for (int i = 0; foldout && i < pathEditor.paths.Count; i++)
+            {
+                GenericBezierSpline s = pathEditor.paths[i];
+                EditorGUI.indentLevel++;
+                s.isActive = EditorGUILayout.Toggle("Path " + i.ToString(), s.isActive);
+                EditorGUI.indentLevel--;
+                GUI.enabled = s.isActive;
+                DoPathLayout(pathEditor.paths[i]);
+                EditorGUILayout.Space();
+                GUI.enabled = true;
+            }
+        }
+    }
+
+    private void DoPathLayout(GenericBezierSpline s)
+    {
+        if (s == null) return;
+
+        DoElementLayout("Anchors", ref s.renderVertex, s.vertex);
+        DoElementLayout("Handle", ref s.renderHandle, s.handle);
+        DoElementLayout("Curves", ref s.renderCurve, s.curve);
+        DoElementLayout("Polyline", ref s.renderLine, s.line);
+        DoElementLayout("Ctrl Poly", ref s.renderControlPolygon, s.controlPolygon);
+        DoElementLayout("Handle Lines", ref s.renderHandleLine, s.handleLine);
+        DoElementLayout("Middle Point", ref s.renderMiddlePoint, s.middlePoint);
+        if (s is CubicBezierSpline)
+        {
+            CubicBezierSpline c = s as CubicBezierSpline;
+            DoElementLayout("Reflection Points", ref c.renderInflectionPoint, c.inflectionPoint);
+        }
+    }
+
+    private void DoElementLayout(string label, ref bool renderField, RenderableObject renderableObj)
+    {
+        EditorGUILayout.BeginHorizontal();
+        EditorGUI.indentLevel++;
+        EditorGUILayout.PrefixLabel(label);
+        EditorGUI.indentLevel--;
+        float w = EditorGUIUtility.currentViewWidth - EditorGUIUtility.labelWidth - 60;
+        DoToggle("Render", ref renderField, w * 0.2f);
+        DoToggle("Depth", ref renderableObj.depthTest, w * 0.2f);
+        DoColor("Color", ref renderableObj.color, w * 0.6f);
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private static void DoToggle(string label, ref bool field, float width)
+    {
+        EditorGUILayout.LabelField(label, GUILayout.Width(width - 10));
+        field = EditorGUILayout.Toggle(field, GUILayout.Width(10));
+        EditorGUILayout.Space();
+    }
+
+    private static void DoColor(string label, ref Color field, float width)
+    {
+        EditorGUILayout.LabelField(label, GUILayout.Width(width * 0.2f));
+        field = EditorGUILayout.ColorField(field, GUILayout.Width(width * 0.8f));
+        EditorGUILayout.Space();
+    }
+}
+#endif

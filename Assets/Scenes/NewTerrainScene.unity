@@ -493,10 +493,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b783ac144dc7e2e41be3cab7c04cdfa8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  skin: {fileID: 11400000, guid: f9b5103321dcbd843ad03731796f75aa, type: 2}
   popVertexKey: 304
   completeActionKey: 32
   abortActionKey: 27
-  anchorSize: 0.5
+  anchorSize: 1
   markerRelativeSize: 0.05
   markerColor: {r: 0, g: 1, b: 1, a: 1}
 --- !u!4 &817396429

@@ -61,7 +61,7 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
-        CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.CurveColor, cubicSpline.VertexColor, cubicSpline.Smoothness, cubicSpline.Continuity);
+        CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.CurveColor, cubicSpline.VertexColor, cubicSpline.smoothness, cubicSpline.continuity);
 
         tmpCubic.vertexList.AddRange(cubicSpline.vertexList);
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
@@ -133,7 +133,7 @@ public class Polyline3D : RenderableLine<Vector3>
 
     public override void UpdateMeshes(float vertexSize)
     {
-        line.Mesh = RenderableObject.CreateLineMesh(vertexList);
-        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
+        line.mesh = RenderableObject.CreateLineMesh(vertexList);
+        vertex.mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
     }
 }

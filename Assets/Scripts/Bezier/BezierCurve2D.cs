@@ -55,7 +55,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
-        CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.CurveColor, cubicSpline.VertexColor, cubicSpline.Smoothness, cubicSpline.Continuity);
+        CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.CurveColor, cubicSpline.VertexColor, cubicSpline.smoothness, cubicSpline.continuity);
 
         tmpCubic.vertexList.AddRange(cubicSpline.vertexList);
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
@@ -319,8 +319,8 @@ public class Polyline2D : RenderableLine<Vector2>
 
     public override void UpdateMeshes(float vertexSize)
     {
-        line.Mesh = RenderableObject.CreateLineMesh(vertexList);
-        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
+        line.mesh = RenderableObject.CreateLineMesh(vertexList);
+        vertex.mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
     }
 
     public static float DistancePointToLineSegment(Vector2 a, Vector2 b, Vector2 p, out float t, out float side)

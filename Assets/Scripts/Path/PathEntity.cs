@@ -6,10 +6,14 @@ using UnityEditor;
 [System.Serializable]
 public class PathEntity
 {
-    private CubicBezierSpline3D spline;
+    public int VertexCount { get => spline.vertexList.Count; }
+    private GenericBezierSpline spline;
 
 
-    public PathEntity(CubicBezierSpline3D spline) { this.spline = spline; }
+    public PathEntity(GenericBezierSpline spline) { this.spline = spline; }
+
+    public void PushVertex(Vector3 vertex) => spline.PushVertex(vertex);
+    public Vector3 PopVertex() => spline.PopVertex();
 }
 
 /*

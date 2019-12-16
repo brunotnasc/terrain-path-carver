@@ -343,14 +343,14 @@ public class CurveDistanceSceneManager : MonoBehaviour
             for (int i = 0; i < activeSplines.Count; i++)
             {
                 GenericBezierSpline c = activeSplines[i];
-                c.RenderCurve = renderCurves;
-                c.RenderLine = renderLineSegments;
-                c.RenderControlPolygon = renderContolPolygon;
-                c.RenderVertices = renderAnchors;
-                c.RenderHandles = c.RenderHandleLines = renderHandles;
-                c.RenderMiddlePoints = renderMiddlePoints;
+                c.renderCurve = renderCurves;
+                c.renderLine = renderLineSegments;
+                c.renderControlPolygon = renderContolPolygon;
+                c.renderVertex = renderAnchors;
+                c.renderHandle = c.renderHandleLine = renderHandles;
+                c.renderMiddlePoint = renderMiddlePoints;
                 if (c is CubicBezierSpline2D)
-                    (c as CubicBezierSpline2D).RenderInflectionPoints = renderInflectionPoints;
+                    (c as CubicBezierSpline2D).renderInflectionPoint = renderInflectionPoints;
                 c.Render();
             }
         }

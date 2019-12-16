@@ -8,27 +8,29 @@ using System.Linq;
 /// <typeparam name="T">Vector2 or Vector3</typeparam>
 public abstract class RenderableLine<T> where T : struct
 {
-    public Vector3 CanvasPlaneNormal { get; set; } = Vector3.up;
-    public Color VertexColor { get => vertices.Color; set => vertices.Color = value; }
-    public Color LineColor { get => line.Color; set => line.Color = value; }
-    public bool RenderLine { get; set; } = true;
-    public bool RenderVertices { get; set; } = true;
+    public Color VertexColor { get => vertex.color; set => vertex.color = value; }
+    public Color LineColor { get => line.color; set => line.color = value; }
 
     public List<T> vertexList = new List<T>();
+    public bool isActive = true;
+    public bool renderVertex = true;
+    public bool renderLine;
+    //public Vector3 canvasPlaneNormal = Vector3.up;
 
-    protected readonly RenderableObject line;
-    protected readonly RenderableObject vertices;
+    public readonly RenderableObject line;
+    public readonly RenderableObject vertex;
 
     protected RenderableLine(Color lineColor, Color vertexColor)
     {
-        line = new RenderableObject(lineColor, false);
-        vertices = new RenderableObject(vertexColor, true);
+        line = new RenderableObject(lineColor, true);
+        vertex = new RenderableObject(vertexColor, true);
     }
 
     public virtual void Render()
     {
-        if (RenderVertices && vertices.Mesh != null) vertices.RenderNow();
-        if (RenderLine && line.Mesh != null) line.RenderNow();
+        if (!isActive) return;
+        if (renderLine && line.mesh != null) line.RenderNow();
+        if (renderVertex && vertex.mesh != null) vertex.RenderNow();
     }
 
     public abstract void PushVertex(T vertex);
@@ -50,9 +52,10 @@ public abstract class RenderableLine<T> where T : struct
 /// </summary>
 public class RenderableObject
 {
-    public Color Color { get; set; }
-    public Material Material { get; }
-    public Mesh Mesh { get; set; }
+    public Color color;
+    public Material material;
+    public Mesh mesh;
+    public bool depthTest;
 
     private static readonly Mesh SphereMesh;
     private static readonly Mesh CapsuleMesh;
@@ -73,17 +76,19 @@ public class RenderableObject
 
     public RenderableObject(Color color, bool depthTest)
     {
-        Color = color;
-        Material = CreateMaterial(color, depthTest);
+        this.color = color;
+        this.depthTest = depthTest;
+        material = CreateMaterial(color, depthTest);
     }
 
     public void RenderNow(Matrix4x4 matrix)
     {
-        if (Mesh == null) throw new System.Exception("RenderableObject has no mesh!");
+        if (mesh == null) throw new System.Exception("RenderableObject has no mesh!");
 
-        Material.SetPass(0);
-        Material.color = Color;
-        Graphics.DrawMeshNow(Mesh, matrix);
+        material.SetPass(0);
+        material.color = color;
+        SetDepthTest(material, depthTest);
+        Graphics.DrawMeshNow(mesh, matrix);
     }
 
     public void RenderNow() { RenderNow(Matrix4x4.identity); }
@@ -96,11 +101,16 @@ public class RenderableObject
         mat.hideFlags = HideFlags.HideAndDontSave;
         mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
         mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+        SetDepthTest(mat, depthTest);
+        return mat;
+    }
+
+    private static void SetDepthTest(Material mat, bool depthTest)
+    {
         //mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
         //mat.SetInt("_ZWrite", 0);
         mat.SetInt("_ZTest", //(int)UnityEngine.Rendering.CompareFunction.Disabled);
             depthTest ? (int)UnityEngine.Rendering.CompareFunction.LessEqual : (int)UnityEngine.Rendering.CompareFunction.Disabled);
-        return mat;
     }
 
     public static Mesh CreateMesh(List<Vector3> vertices, int[] indices, MeshTopology topology, int submeshIndex = 0)

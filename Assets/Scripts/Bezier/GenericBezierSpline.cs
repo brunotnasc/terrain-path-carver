@@ -1,39 +1,38 @@
 ﻿using System.Collections.Generic;
-using UnityEngine;
 using System.Linq;
+using UnityEngine;
+using UnityEditor;
 
 public enum GeometricContinuity { G0, G1, G2 };
 
 /// <summary>
 /// 
 /// </summary>
-[System.Serializable]
 public abstract class GenericBezierSpline : RenderableLine<Vector3>
 {
     protected const float MY_EPSILON = 0.000001f;
 
+    public Color CurveColor { get => curve.color; set => curve.color = value; }
+    public Color ControlPolygonColor { get => controlPolygon.color; set => controlPolygon.color = value; }
+    public Color HandleColor { get => handle.color; set => handle.color = value; }
+    public Color HandleLineColor { get => handleLine.color; set => handleLine.color = value; }
+    public Color MiddlePointColor { get => middlePoint.color; set => middlePoint.color = value; }
+
     public readonly int Degree;
-
-    public Color CurveColor { get => curve.Color; set => curve.Color = value; }
-    public Color ControlPolygonColor { get => controlPolygon.Color; set => controlPolygon.Color = value; }
-    public Color HandleColor { get => handles.Color; set => handles.Color = value; }
-    public Color HandleLinesColor { get => handleLines.Color; set => handleLines.Color = value; }
-    public Color MiddlePointsColor { get => middlePoints.Color; set => middlePoints.Color = value; }
-    public bool RenderCurve { get; set; } = true;
-    public bool RenderControlPolygon { get; set; } = true;
-    public bool RenderHandles { get; set; } = true;
-    public bool RenderHandleLines { get; set; } = true;
-    public bool RenderMiddlePoints { get; set; } = true;
-    public float Smoothness { get; set; }
-    public GeometricContinuity Continuity { get; set; }
-
     public List<Vector3> handleList = new List<Vector3>();
+    public GeometricContinuity continuity;
+    public bool renderCurve = true;
+    public bool renderControlPolygon;
+    public bool renderHandle;
+    public bool renderHandleLine;
+    public bool renderMiddlePoint;
+    public float smoothness;
 
-    private readonly RenderableObject curve;
-    private readonly RenderableObject controlPolygon;
-    private readonly RenderableObject handles;
-    private readonly RenderableObject handleLines;
-    private readonly RenderableObject middlePoints;
+    public readonly RenderableObject curve;
+    public readonly RenderableObject controlPolygon;
+    public readonly RenderableObject handle;
+    public readonly RenderableObject handleLine;
+    public readonly RenderableObject middlePoint;
 
     protected GenericBezierSpline(float smoothness, int degree, GeometricContinuity continuity) : this(Color.white, Color.white, smoothness, degree, continuity) { }
 
@@ -43,14 +42,14 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
         if (degree != 2 && degree != 3) throw new System.ArgumentException("Degree must be 2 or 3!");
 
         Degree = degree;
-        curve = new RenderableObject(LineColor, false);
+        curve = new RenderableObject(LineColor, true);
         Color handleColor = VertexColor * 1f;// handleColor.a = 1f;
-        controlPolygon = new RenderableObject(handleColor, false);
-        handles = new RenderableObject(handleColor, true);
-        handleLines = new RenderableObject(handleColor, false);
-        middlePoints = new RenderableObject(handleColor, true);
-        Smoothness = smoothness;
-        Continuity = continuity;
+        controlPolygon = new RenderableObject(handleColor, true);
+        handle = new RenderableObject(handleColor, true);
+        handleLine = new RenderableObject(handleColor, true);
+        middlePoint = new RenderableObject(handleColor, true);
+        this.smoothness = smoothness;
+        this.continuity = continuity;
 
         //if (typeof(T) == typeof(Vector2))
         //{
@@ -72,8 +71,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
     /// <param name="smoothness">Curve smoothness</param>
     public void UpdateHandles(float smoothness, GeometricContinuity g)
     {
-        Smoothness = smoothness;
-        Continuity = g;
+        this.smoothness = smoothness;
+        continuity = g;
 
         for (int i = 0; i < (vertexList.Count - 1); i++)
         {
@@ -140,17 +139,17 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
     {
         const int CurveResolution = 50;
 
-        vertices.Mesh = null;
-        handles.Mesh = null;
-        line.Mesh = null;
-        curve.Mesh = null;
-        controlPolygon.Mesh = null;
-        handleLines.Mesh = null;
-        middlePoints.Mesh = null;
+        vertex.mesh = null;
+        handle.mesh = null;
+        line.mesh = null;
+        curve.mesh = null;
+        controlPolygon.mesh = null;
+        handleLine.mesh = null;
+        middlePoint.mesh = null;
 
         if (vertexList.Count == 0) return;
 
-        vertices.Mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
+        vertex.mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
 
         if (vertexList.Count > 1)
         {
@@ -179,11 +178,11 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
             }
             ctrlPolyVertexList.Add(vertexList.Last());
 
-            line.Mesh = RenderableObject.CreateLineMesh(vertexList);
-            curve.Mesh = RenderableObject.CreateLineMesh(curveVertexList);
-            controlPolygon.Mesh = RenderableObject.CreateLineMesh(ctrlPolyVertexList);
-            handles.Mesh = RenderableObject.CreateVertexMesh(handleList, /*CanvasPlaneNormal,*/ vertexSize, 0.8f, PrimitiveType.Sphere);
-            middlePoints.Mesh = RenderableObject.CreateVertexMesh(middlePointsVertexList, /*CanvasPlaneNormal,*/ vertexSize, 0.35f, PrimitiveType.Capsule);
+            line.mesh = RenderableObject.CreateLineMesh(vertexList);
+            curve.mesh = RenderableObject.CreateLineMesh(curveVertexList);
+            controlPolygon.mesh = RenderableObject.CreateLineMesh(ctrlPolyVertexList);
+            handle.mesh = RenderableObject.CreateVertexMesh(handleList, /*CanvasPlaneNormal,*/ vertexSize, 0.8f, PrimitiveType.Sphere);
+            middlePoint.mesh = RenderableObject.CreateVertexMesh(middlePointsVertexList, /*CanvasPlaneNormal,*/ vertexSize, 0.35f, PrimitiveType.Capsule);
 
             /// Create handle lines mesh
             {
@@ -203,7 +202,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
                     meshIndices[j + 3] = k + Degree;
                 }
                 meshVertexList.Add(vertexList.Last());
-                handleLines.Mesh = RenderableObject.CreateMesh(meshVertexList, meshIndices, MeshTopology.Lines);
+                handleLine.mesh = RenderableObject.CreateMesh(meshVertexList, meshIndices, MeshTopology.Lines);
             }
         }
     }
@@ -211,11 +210,12 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
     public override void Render()
     {
         base.Render();
-        if (RenderHandles && handles.Mesh != null) handles.RenderNow();
-        if (RenderHandleLines && handleLines.Mesh != null) handleLines.RenderNow();
-        if (RenderControlPolygon && controlPolygon.Mesh != null) controlPolygon.RenderNow();
-        if (RenderCurve && curve.Mesh != null) curve.RenderNow();
-        if (RenderMiddlePoints && middlePoints.Mesh != null) middlePoints.RenderNow();
+        if (!isActive) return;
+        if (renderControlPolygon && controlPolygon.mesh != null) controlPolygon.RenderNow();
+        if (renderHandleLine && handleLine.mesh != null) handleLine.RenderNow();
+        if (renderCurve && curve.mesh != null) curve.RenderNow();
+        if (renderHandle && handle.mesh != null) handle.RenderNow();
+        if (renderMiddlePoint && middlePoint.mesh != null) middlePoint.RenderNow();
     }
 
     protected void ValidateCurveIndex(int curveIndex)
@@ -229,30 +229,25 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
         if (t < 0 || t > 1)
             throw new System.ArgumentException(string.Format("Curve Parameter ({0}) out of the range [0, 1]!", t));
     }
-
-    public static float Cross2D(Vector2 a, Vector2 b)
-    {
-        return a.x * b.y - a.y * b.x;
-    }
 }
 
 /// <summary>
 /// 
 /// </summary>
-[System.Serializable]
 public abstract class CubicBezierSpline : GenericBezierSpline
 {
-    public Color InflectionPointsColor { get => inflectionPoints.Color; set => inflectionPoints.Color = value; }
-    public bool RenderInflectionPoints { get; set; } = true;
+    public Color InflectionPointColor { get => inflectionPoint.color; set => inflectionPoint.color = value; }
 
-    private readonly RenderableObject inflectionPoints;
+    public bool renderInflectionPoint;
+
+    public readonly RenderableObject inflectionPoint;
 
     #region CONSTRUCTORS
     protected CubicBezierSpline(float smoothness, GeometricContinuity continuity) : this(Color.white, Color.white, smoothness, continuity) { }
 
     protected CubicBezierSpline(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity) : base(curveColor, controlPointColor, smoothness, 3, continuity)
     {
-        inflectionPoints = new RenderableObject(VertexColor * 1f, true);
+        inflectionPoint = new RenderableObject(VertexColor * 1f, true);
     }
     #endregion
 
@@ -295,9 +290,9 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     protected float[] GetInflectionPoints(Vector2 coefA, Vector2 coefB, Vector2 coefC)
     {
         /// f'(t) X f''(t) = 0   =>   At^2 + Bt + C = 0
-        float A = 6 * Cross2D(coefB, coefA); ///(coefA.y * coefB.x - coefA.x * coefB.y);
-        float B = 6 * Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
-        float C = 2 * Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
+        float A = 6 * Utils.Math.Cross2D(coefB, coefA); ///(coefA.y * coefB.x - coefA.x * coefB.y);
+        float B = 6 * Utils.Math.Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
+        float C = 2 * Utils.Math.Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
 
         if (Mathf.Abs(A) < MY_EPSILON) throw new System.Exception("Curve doesn't have roots! (A == 0)");
 
@@ -335,14 +330,14 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         Vector3 prevDir = curveIndex > 0 ? (first - prev) : lineSeg;
         Vector3 nextDir = curveIndex < (vertexList.Count - 2) ? (next - second) : lineSeg;
 
-        float prevHandleDistance = (Continuity == GeometricContinuity.G2 && curveIndex > 0) ?
-            (first - prev).magnitude * Smoothness * 0.5f :
+        float prevHandleDistance = (continuity == GeometricContinuity.G2 && curveIndex > 0) ?
+            (first - prev).magnitude * smoothness * 0.5f :
             float.PositiveInfinity;
-        float nextHandleDistance = (Continuity == GeometricContinuity.G2 && curveIndex < (vertexList.Count - 2)) ?
-            (next - second).magnitude * Smoothness * 0.5f :
+        float nextHandleDistance = (continuity == GeometricContinuity.G2 && curveIndex < (vertexList.Count - 2)) ?
+            (next - second).magnitude * smoothness * 0.5f :
             float.PositiveInfinity;
 
-        float handleDistance = lineSeg.magnitude * Smoothness * 0.5f;
+        float handleDistance = lineSeg.magnitude * smoothness * 0.5f;
         handleList[curveIndex * 2] = first + (lineSeg + prevDir).normalized * Mathf.Min(prevHandleDistance, handleDistance);
         handleList[curveIndex * 2 + 1] = second - (lineSeg + nextDir).normalized * Mathf.Min(nextHandleDistance, handleDistance);
     }
@@ -351,7 +346,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     {
         base.UpdateMeshes(vertexSize);
 
-        inflectionPoints.Mesh = null;
+        inflectionPoint.mesh = null;
 
         if (vertexList.Count > 1)
         {
@@ -369,14 +364,15 @@ public abstract class CubicBezierSpline : GenericBezierSpline
             }
 
             if (inflectionPointsVertexList.Count > 0)
-                inflectionPoints.Mesh = RenderableObject.CreateVertexMesh(inflectionPointsVertexList, /*CanvasPlaneNormal,*/ vertexSize, 0.5f, PrimitiveType.Cube);
+                inflectionPoint.mesh = RenderableObject.CreateVertexMesh(inflectionPointsVertexList, /*CanvasPlaneNormal,*/ vertexSize, 0.5f, PrimitiveType.Cube);
         }
     }
 
     public override void Render()
     {
         base.Render();
-        if (RenderInflectionPoints && inflectionPoints.Mesh != null) inflectionPoints.RenderNow();
+        if (!isActive) return;
+        if (renderInflectionPoint && inflectionPoint.mesh != null) inflectionPoint.RenderNow();
     }
 
     /// <summary>
@@ -422,7 +418,6 @@ public abstract class CubicBezierSpline : GenericBezierSpline
 /// <summary>
 /// 
 /// </summary>
-[System.Serializable]
 public abstract class QuadraticBezierSpline : GenericBezierSpline
 {
     #region CONSTRUCTORS
@@ -430,7 +425,7 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
 
     protected QuadraticBezierSpline(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity) : base(curveColor, controlPointColor, smoothness, 2, continuity) { }
 
-    protected QuadraticBezierSpline(CubicBezierSpline cubicSpline, Color curveColor, Color controlPointColor) : this(curveColor, controlPointColor, cubicSpline.Smoothness, cubicSpline.Continuity)
+    protected QuadraticBezierSpline(CubicBezierSpline cubicSpline, Color curveColor, Color controlPointColor) : this(curveColor, controlPointColor, cubicSpline.smoothness, cubicSpline.continuity)
     {
         ConvertCubicToQuadratic(cubicSpline);
     }
@@ -451,8 +446,8 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         Vector2 A = p1 - p0; /// First tangent
         Vector2 B = p3 - p2; /// Second tangent
         Vector2 C = p3 - p0; /// Line segment between anchors
-        float AxB = Cross2D(A, B);
-        float AxC = Cross2D(A, C);
+        float AxB = Utils.Math.Cross2D(A, B);
+        float AxC = Utils.Math.Cross2D(A, C);
 
         if (Mathf.Abs(AxB) < MY_EPSILON) /// Tangents are parallel
         {
@@ -530,7 +525,7 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         Vector3 nextDir = curveIndex < (vertexList.Count - 2) ? (next - 2 * second + first) : lineSeg;
 
         float handleCollapsingFactor = Mathf.Max(0.25f, Mathf.Abs(Vector2.Dot(prevDir, nextDir)) / (prevDir.magnitude * nextDir.magnitude));
-        float handleDistance = lineSeg.magnitude * Smoothness * handleCollapsingFactor;
+        float handleDistance = lineSeg.magnitude * smoothness * handleCollapsingFactor;
         handleList[curveIndex] = first + prevDir.normalized * handleDistance;
     }
 

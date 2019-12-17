@@ -3,17 +3,25 @@
 // Last modified: Jun 30 2019
 // *************************************** //
 
-#pragma kernel BakePath
+////////////// Bit mask |      2      |      1      |      0      |
+#pragma kernel BakePath   QUADRATIC     ITERATIVE     NO_BLENDING
+#pragma kernel BakePath   QUADRATIC     ITERATIVE     USE_BLENDING
+#pragma kernel BakePath   QUADRATIC     ANALYTICAL    NO_BLENDING
+#pragma kernel BakePath   QUADRATIC     ANALYTICAL    USE_BLENDING
+
+#pragma kernel BakePath   CUBIC         ITERATIVE     NO_BLENDING
+#pragma kernel BakePath   CUBIC         ITERATIVE     USE_BLENDING
+
 #pragma kernel ResetTexture
 
 #include "Assets/Shaders/ProceduralTerrain/TerrainInput.cginc"
+//#include "Assets/Shaders/ProceduralTerrain/VectorFeatures.cginc"
 
 ///////////////////////// VARIABLES //////////
 
 RWTexture2D<float3> _TargetTex;
-uint _TexResolution;
-float2 _TexelSize;
-RWStructuredBuffer<float> _CheckEndBuffer;
+float4 _TargetTex_TexelSize;
+//RWStructuredBuffer<float> _CheckEndBuffer;
 
 ///////////////////////// FUNCTIONS //////////
 

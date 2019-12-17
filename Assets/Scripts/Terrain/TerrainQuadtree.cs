@@ -129,7 +129,7 @@ public class TerrainQuadtree : MonoBehaviour
 
         Traverse(Root, SelectLOD, TraverseExecutionOrder.TopDown);
 
-        //if (HasSelectionChanged)
+        if (HasSelectionChanged)
         {
             Terrain.Renderer.UpdateBuffers(SelectionCount, NodesToRender);
         }

@@ -1,10 +1,16 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class PathBaker : MonoBehaviour
 {
     public Vector4 carvingTransition;
+
+    public bool useBlending = true;
+    public bool analyticalDistance = true;
+
     //public int measurementIterations = 1;
 
     //public ProceduralTerrain Terrain { get; private set; }
@@ -12,10 +18,12 @@ public class PathBaker : MonoBehaviour
     //public RenderTexture DisplacementTexture { get; private set; }
 
     private ComputeShader pathBakerCompute;
-    private int bakePathKernel;
+    //private int bakePathKernel;
     private int resetTextureKernel;
     //private ComputeBuffer checkEndBuffer;
     //private float[] checkEndArray;
+
+    private ComputeBuffer controlPointsBuffer;
 
     public System.Action OnTextureUpdated { get; set; }
 
@@ -43,7 +51,7 @@ public class PathBaker : MonoBehaviour
     private void Initialize()
     {
         pathBakerCompute = Resources.Load<ComputeShader>("PathBaker");
-        bakePathKernel = pathBakerCompute.FindKernel("BakePath");
+        //bakePathKernel = //pathBakerCompute.FindKernel("BakePath");
         resetTextureKernel = pathBakerCompute.FindKernel("ResetTexture");
         //checkEndBuffer = new ComputeBuffer(1, sizeof(float));
         //checkEndArray = new float[1] { -1 };
@@ -52,7 +60,74 @@ public class PathBaker : MonoBehaviour
         //CreateTexture();
     }
 
-    public void BakePath() { }
+    public void BakePath(IList<GenericBezierSpline> paths, RenderTexture displacementTexture)
+    {
+        List<QuadraticBezierSpline2D> quadratic2DPaths = GetAsQuadratic2D(paths);
+        SendPathDataToGPU(quadratic2DPaths);
+
+        int kernel = (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
+
+        pathBakerCompute.SetBuffer(kernel, "_SplineBuffer", splineBuffer);
+        pathBakerCompute.SetBuffer(kernel, "_CtrlPtsBuffer", ctrlPtsBuffer);
+        pathBakerCompute.SetTexture(kernel, "_DistanceTexture", distanceFieldTexture);
+        pathBakerCompute.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
+        pathBakerCompute.SetVector("_CanvasSize", new Vector2(Camera.main.orthographicSize * 2f * Camera.main.aspect, Camera.main.orthographicSize * 2f));
+        pathBakerCompute.SetInt("_SplineCount", paths.Count);
+        pathBakerCompute.SetFloat("_Width", dfWidth);
+        pathBakerCompute.SetFloat("_Smoothing", dfSmoothingDistance);
+        pathBakerCompute.SetFloat("_PolyBlendFactor", curvePolyBlendFactor);
+        pathBakerCompute.SetFloat("_ExpBlendFactor", curveExpBlendFactor);
+        pathBakerCompute.SetFloat("_Cutoff", cutoffValue);
+        pathBakerCompute.SetInt("_Iterations", iterations);
+
+        int gx = Mathf.CeilToInt((float)Screen.width / 8);
+        int gy = Mathf.CeilToInt((float)Screen.height / 8);
+
+        pathBakerCompute.Dispatch(kernel, gx, gy, 1);
+    }
+
+    private List<QuadraticBezierSpline2D> GetAsQuadratic2D(IList<GenericBezierSpline> paths)
+    {
+        /// Short way
+        return paths.Select(p => p is QuadraticBezierSpline ? p as QuadraticBezierSpline2D : new QuadraticBezierSpline2D(p as CubicBezierSpline2D)).ToList();
+
+        /* Long Way
+        List<QuadraticBezierSpline2D> quadratic = new List<QuadraticBezierSpline2D>(paths.Count);
+        for(int i = 0; i < paths.Count; i++)
+        {
+            if(paths[i] is QuadraticBezierSpline)
+            {
+                quadratic.Add(paths[i] as QuadraticBezierSpline2D);
+            }
+            else
+            {
+                QuadraticBezierSpline2D newQuadratic = new QuadraticBezierSpline2D(paths[i] as CubicBezierSpline2D);
+            }
+        }
+        return quadratic;
+        */
+    }
+
+
+    private void SendPathDataToGPU(IList<QuadraticBezierSpline2D> paths)
+    {
+        int bufferSize = paths.Sum(p => (p.vertexList.Count + p.handleList.Count) * 2);
+        float[] controlPoints = new float[bufferSize];
+        int usage = 0;
+        for (int i = 0; i < paths.Count; i++)
+        {
+            float[] pathCtrlPts = paths[i].GetControlPoints();
+            Array.Copy(pathCtrlPts, 0, controlPoints, usage, pathCtrlPts.Length);
+            usage += pathCtrlPts.Length;
+        }
+        Debug.Assert(usage == bufferSize, "Error getting the control points!");
+        if (controlPointsBuffer == null || controlPointsBuffer.count != bufferSize)
+        {
+            controlPointsBuffer?.Release(); /// In case it was not null.
+            controlPointsBuffer = new ComputeBuffer(bufferSize, sizeof(float));
+        }
+        controlPointsBuffer.SetData(controlPoints);
+    }
 
     public void UpdateParameters() { }
 

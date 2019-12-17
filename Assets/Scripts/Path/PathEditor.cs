@@ -13,20 +13,22 @@ public class PathEditor : MonoBehaviour
     [Header("Keys")]
     public KeyCode pushVertexKey = KeyCode.LeftControl;
     public KeyCode popVertexKey = KeyCode.LeftShift;
+    public KeyCode modifierKey = KeyCode.LeftAlt;
     public KeyCode completeActionKey = KeyCode.Space;
     public KeyCode abortActionKey = KeyCode.Escape;
-    //public KeyCode clearAllKey = KeyCode.F5;
-    //public KeyCode createPath = KeyCode.F3;
-    //public KeyCode createPath = KeyCode.F3;
-    //public KeyCode createPath = KeyCode.F3;
 
+    [Space]
     public float anchorSize = 0.5f;
+
     [Header("Marker")]
     public float markerRelativeSize = 0.05f;
     public Color markerColor = Color.cyan;
-    public System.Action<GenericBezierSpline> OnPathCreated { get; set; }
+
+    public Action<GenericBezierSpline> OnPathCreated { get; set; }
+    public Action<GenericBezierSpline> OnPathEdited { get; set; }
     public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
     public GenericBezierSpline currentPath;
+    [NonSerialized] public int currentPathIndex;
 
     private Camera cam;
     private PositionSampler positionSampler;
@@ -34,8 +36,9 @@ public class PathEditor : MonoBehaviour
     private bool discardNextInput;
 
     private enum Mode { None, Create, Edit }
+    private enum Action { None, Push, Pop, Insert, Remove } //, Complete, Abort }
+
     private Mode currentMode = Mode.None;
-    private enum Action { None, Push, Pop, Insert, Remove, Complete, Abort }
     private Action currentAction = Action.None;
 
     private void Start()
@@ -64,9 +67,41 @@ public class PathEditor : MonoBehaviour
 
         DoActionOnKeyUp(TerminateAction, abortActionKey);
         DoActionOnKeyUp(CompleteAction, completeActionKey);
-        DoActionOnKeyUp(PushVertex, KeyCode.Mouse0, pushVertexKey);
-        DoActionOnKeyUp(PopVertex, KeyCode.Mouse0, popVertexKey);
+
+        /// Current Action
+        bool modKey = Input.GetKey(modifierKey);
+        bool pushKey = Input.GetKey(pushVertexKey);
+        bool popKey = Input.GetKey(popVertexKey);
+        if (pushKey && !popKey)
+            currentAction = modKey ? Action.Insert : Action.Push;
+        else if (popKey && !pushKey)
+            currentAction = modKey ? Action.Remove : Action.Pop;
+        else
+        {
+            currentAction = Action.None;
+            return;
+        }
+
+        /// Updates positionSampler.LastSampledPosition
+        positionSampler.SampleCursorPosition();
+
+        if (Input.GetKeyUp(KeyCode.Mouse0))
+        {
+            switch (currentAction)
+            {
+                case Action.Push: PushVertex(); break;
+                case Action.Pop: PopVertex(); break;
+                case Action.Insert: InsertVertex(); break;
+                case Action.Remove: RemoveVertex(); break;
+                default: break;
+            }
+        }
     }
+
+    //private void LateUpdate()
+    //{
+    //    Cursor.visible = !(currentAction == Action.Push || currentAction == Action.Insert);
+    //}
 
     private void DoActionOnKeyUp(System.Action action, KeyCode key, KeyCode modKey = KeyCode.None)
     {
@@ -100,6 +135,7 @@ public class PathEditor : MonoBehaviour
     private void TerminateAction()
     {
         currentPath = null;
+        currentPathIndex = -1;
         currentMode = Mode.None;
         currentAction = Action.None;
         Cursor.visible = true;
@@ -121,6 +157,7 @@ public class PathEditor : MonoBehaviour
         if (currentMode == Mode.Edit && isEmpty)
         {
             paths.Remove(currentPath);
+            OnPathEdited?.Invoke(currentPath);
         }
 
         TerminateAction();
@@ -128,21 +165,41 @@ public class PathEditor : MonoBehaviour
 
     private void PushVertex()
     {
-        if (currentMode == Mode.None) throw new Exception("Can't push a vertex in an Mode.None state!");
-        if (currentPath == null) throw new Exception("Can't push a vertex into a null path!");
-
-        Vector3 pos = positionSampler.SampleCursorPosition();
+        CheckIfActionIsValid(Action.Push);
+        Vector3 pos = positionSampler.LastSampledPosition;
         currentPath.PushVertex(pos);
         currentPath.UpdateMeshes(anchorSize);
     }
 
+    private void InsertVertex()
+    {
+        CheckIfActionIsValid(Action.Insert);
+        Vector3 pos = positionSampler.LastSampledPosition;
+        throw new NotImplementedException();
+    }
+
     private void PopVertex()
     {
-        if (currentMode == Mode.None) throw new Exception("Can't pop a vertex in an Mode.None state!");
-        if (currentPath == null) throw new Exception("Can't pop a vertex from a null path!");
-
+        CheckIfActionIsValid(Action.Pop);
         currentPath.PopVertex();
         currentPath.UpdateMeshes(anchorSize);
+    }
+
+    private void RemoveVertex()
+    {
+        CheckIfActionIsValid(Action.Remove);
+        throw new NotImplementedException();
+    }
+
+    private void CheckIfActionIsValid(Action action)
+    {
+        string actionName = action.ToString();
+        if (currentAction != action)
+            throw new Exception("Mismatching Action! Current Action (" + currentAction.ToString() + ") is different from this action (" + actionName + ").");
+        if (currentMode == Mode.None)
+            throw new Exception("Can't " + actionName + " a vertex in an Mode.None state!");
+        if (currentPath == null)
+            throw new Exception("Can't " + actionName + " a vertex with a null path!");
     }
 
     private void RenderAll()
@@ -157,17 +214,17 @@ public class PathEditor : MonoBehaviour
 
     public void DrawGUI()
     {
-        GUILayout.Label("Current Action: " + currentMode.ToString());
+        GUILayout.Label("Current Mode: " + currentMode.ToString());
+        GUILayout.Label("Current Action: " + currentAction.ToString());
     }
 
     private void OnRenderObject()
     {
-        if (currentMode != Mode.None)
+        if (currentAction == Action.Push || currentAction == Action.Insert)
         {
-            Vector3 pos = positionSampler.SampleCursorPosition();
+            Vector3 pos = positionSampler.LastSampledPosition;
             marker.color = markerColor;
             marker.RenderNow(Matrix4x4.TRS(pos, Quaternion.identity, Vector3.one * CalculateMarkerScale(pos)));
-
         }
         RenderAll();
     }
@@ -188,7 +245,7 @@ public class PathEditor : MonoBehaviour
         const float MinRelativeSize = 0.1f;
         float distance = (markerPos - cam.transform.position).magnitude;
         float minSize = MinRelativeSize * markerRelativeSize;
-        float factor = Utils.Math.Smoothstep(MaxDistance, MinDistance, distance) * (markerRelativeSize - minSize) + minSize;
+        float factor = MathUtils.Smoothstep(MaxDistance, MinDistance, distance) * (markerRelativeSize - minSize) + minSize;
         return distance * factor;
     }
 
@@ -466,12 +523,12 @@ public class PathEditorEditor : Editor
     {
         if (s == null) return;
 
+        DoElementLayout("Curves", ref s.renderCurve, s.curve);
         DoElementLayout("Anchors", ref s.renderVertex, s.vertex);
         DoElementLayout("Handle", ref s.renderHandle, s.handle);
-        DoElementLayout("Curves", ref s.renderCurve, s.curve);
-        DoElementLayout("Polyline", ref s.renderLine, s.line);
-        DoElementLayout("Ctrl Poly", ref s.renderControlPolygon, s.controlPolygon);
         DoElementLayout("Handle Lines", ref s.renderHandleLine, s.handleLine);
+        DoElementLayout("Ctrl Poly", ref s.renderControlPolygon, s.controlPolygon);
+        DoElementLayout("Polyline", ref s.renderLine, s.line);
         DoElementLayout("Middle Point", ref s.renderMiddlePoint, s.middlePoint);
         if (s is CubicBezierSpline)
         {

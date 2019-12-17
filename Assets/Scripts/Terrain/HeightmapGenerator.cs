@@ -1,4 +1,5 @@
 ﻿using UnityEngine;
+using System.Collections.Generic;
 
 public class HeightmapGenerator : MonoBehaviour
 {
@@ -28,7 +29,7 @@ public class HeightmapGenerator : MonoBehaviour
     [Space]
     public bool debugTexture;
 
-    public UnityEngine.Events.UnityAction OnTextureUpdated { get; set; }
+    public System.Action<IList<GenericBezierSpline>> OnTextureUpdated { get; set; }
 
     public void Initialize(int resolution)
     {

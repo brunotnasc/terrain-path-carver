@@ -59,9 +59,9 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
 
     public abstract Vector3 Evaluate(int curveIndex, float t);
 
-    protected abstract Vector3[] GetCoefficients(int curveIndex);
-
     public abstract void SplitCurveAt(int curveIndex, float t);
+
+    protected abstract Vector3[] GetCoefficients(int curveIndex);
 
     protected abstract void UpdateHandles(int curveIndex);
 
@@ -78,6 +78,34 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
         {
             UpdateHandles(i);
         }
+    }
+
+    /// <summary>
+    /// Returns an array with all the control points in the correct sequence --- i.e., ANCHOR_0 - HANDLE(S) - ANCHOR_1 - HANDLE(S) - ... - ANCHOR_(n-1).
+    /// </summary>
+    /// <returns>Array of ordered control points.</returns>
+    public Vector3[] GetControlPoints()
+    {
+        Vector3[] controlPoints = new Vector3[(vertexList.Count + handleList.Count)];
+
+        for (int i = 0; i < (vertexList.Count - 1); i++)
+        {
+            int k = i * Degree;
+            controlPoints[k] = vertexList[i]; /// First anchor
+            controlPoints[k + 1] = handleList[i * (Degree - 1)]; /// Handle
+            if (Degree == 3)
+            {
+                controlPoints[k + 2] = handleList[i * 2 + 1]; /// Second Handle
+            }
+
+            if (i == (vertexList.Count - 2)) /// Last
+            {
+                controlPoints[k + Degree] = vertexList[i + 1];
+                Debug.Assert((k + Degree) == (controlPoints.Length - 1),
+                    string.Format("Error generating the control points array! ({0} != {1})", (k + Degree), (controlPoints.Length - 1)));
+            }
+        }
+        return controlPoints;
     }
 
     public override void PushVertex(Vector3 vertex)
@@ -290,9 +318,9 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     protected float[] GetInflectionPoints(Vector2 coefA, Vector2 coefB, Vector2 coefC)
     {
         /// f'(t) X f''(t) = 0   =>   At^2 + Bt + C = 0
-        float A = 6 * Utils.Math.Cross2D(coefB, coefA); ///(coefA.y * coefB.x - coefA.x * coefB.y);
-        float B = 6 * Utils.Math.Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
-        float C = 2 * Utils.Math.Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
+        float A = 6 * MathUtils.Cross2D(coefB, coefA); ///(coefA.y * coefB.x - coefA.x * coefB.y);
+        float B = 6 * MathUtils.Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
+        float C = 2 * MathUtils.Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
 
         if (Mathf.Abs(A) < MY_EPSILON) throw new System.Exception("Curve doesn't have roots! (A == 0)");
 
@@ -446,8 +474,8 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         Vector2 A = p1 - p0; /// First tangent
         Vector2 B = p3 - p2; /// Second tangent
         Vector2 C = p3 - p0; /// Line segment between anchors
-        float AxB = Utils.Math.Cross2D(A, B);
-        float AxC = Utils.Math.Cross2D(A, C);
+        float AxB = MathUtils.Cross2D(A, B);
+        float AxC = MathUtils.Cross2D(A, C);
 
         if (Mathf.Abs(AxB) < MY_EPSILON) /// Tangents are parallel
         {

@@ -80,19 +80,19 @@
     float3 _TerrainSize;
 
     #define DECLARE_TEXTURE_VARIABLES(texName) \
-    UNITY_DECLARE_TEX2D(_##texName##Albedo); \
-    UNITY_DECLARE_TEX2D(_##texName##Normals); \
-    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Smoothness); \
-    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Metallic); \
-    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Occlusion); \
-    float4 _##texName##Albedo_ST; \
-    float4 _##texName##Albedo_TexelSize; \
-    float3 _##texName##Tint; \
-    float _##texName##BumpScale; \
-    float _##texName##SmoothStr; \
-    float _##texName##MetalStr; \
-    float _##texName##OcclusStr; \
-    float4 _##texName##Transition;
+        UNITY_DECLARE_TEX2D(_##texName##Albedo); \
+        UNITY_DECLARE_TEX2D(_##texName##Normals); \
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Smoothness); \
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Metallic); \
+        UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Occlusion); \
+        float4 _##texName##Albedo_ST; \
+        float4 _##texName##Albedo_TexelSize; \
+        float3 _##texName##Tint; \
+        float _##texName##BumpScale; \
+        float _##texName##SmoothStr; \
+        float _##texName##MetalStr; \
+        float _##texName##OcclusStr; \
+        float4 _##texName##Transition;
 
     // UNITY_DECLARE_TEX2D(_##texName##Smoothness); \
     // UNITY_DECLARE_TEX2D(_##texName##Metallic); \
@@ -103,7 +103,6 @@
     DECLARE_TEXTURE_VARIABLES(Ground);
     DECLARE_TEXTURE_VARIABLES(Slope);
     DECLARE_TEXTURE_VARIABLES(Highland);
-
     #undef DECLARE_TEXTURE_VARIABLES
 
     /// Triplanar Mapping

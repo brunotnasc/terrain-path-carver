@@ -29,7 +29,7 @@ public class HeightmapGenerator : MonoBehaviour
     [Space]
     public bool debugTexture;
 
-    public System.Action<IList<GenericBezierSpline>> OnTextureUpdated { get; set; }
+    public System.Action OnTextureUpdated { get; set; }
 
     public void Initialize(int resolution)
     {
@@ -47,7 +47,7 @@ public class HeightmapGenerator : MonoBehaviour
         //erodeTerrainKernel = eroder.FindKernel("ErodeTerrain");
 
         textureResolution = resolution;
-        CreateTexture();
+        HeightmapTexture = TextureUtils.CreateRenderTexture(textureResolution, textureResolution, RenderTextureFormat.ARGBFloat);
     }
 
     private void Start()
@@ -55,34 +55,13 @@ public class HeightmapGenerator : MonoBehaviour
         //UpdateHeightmapTexture();
     }
 
-    private void CreateTexture()
-    {
-        HeightmapTexture?.Release();
-
-        HeightmapTexture = new RenderTexture(textureResolution, textureResolution, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
-        HeightmapTexture.enableRandomWrite = true;
-        HeightmapTexture.filterMode = FilterMode.Bilinear;
-        HeightmapTexture.anisoLevel = 1;
-        HeightmapTexture.wrapMode = TextureWrapMode.Clamp;
-        HeightmapTexture.Create();
-
-        //imageFilters.SetTexture(unsharpMaskingKernel, "_TargetTex", HeightmapTexture);
-        //imageFilters.SetTexture(sharpenKernel, "_TargetTex", HeightmapTexture);
-        //imageFilters.SetTexture(contrastKernel, "_TargetTex", HeightmapTexture);
-        //imageFilters.SetInt("_TexResolution", textureResolution);
-
-        //eroder.SetTexture(erodeTerrainKernel, "_TargetTex", HeightmapTexture);
-        //eroder.SetInt("_TexResolution", textureResolution);
-
-        Debug.Log("Heightmap texture created: " + textureResolution);
-    }
-
     public void UpdateHeightmapTexture(int resolution)
     {
         if (HeightmapTexture.width != resolution)
         {
             textureResolution = resolution;
-            CreateTexture();
+            HeightmapTexture.Release();
+            HeightmapTexture = TextureUtils.CreateRenderTexture(textureResolution, textureResolution, RenderTextureFormat.ARGBFloat);
         }
 
         UpdateHeightmapTexture();

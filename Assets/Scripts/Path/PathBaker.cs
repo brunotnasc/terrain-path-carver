@@ -7,215 +7,88 @@ using UnityEngine;
 public class PathBaker : MonoBehaviour
 {
     public Vector4 carvingTransition;
-
     public bool useBlending = true;
     public bool analyticalDistance = true;
-
-    //public int measurementIterations = 1;
-
-    //public ProceduralTerrain Terrain { get; private set; }
-
-    //public RenderTexture DisplacementTexture { get; private set; }
-
-    private ComputeShader pathBakerCompute;
-    //private int bakePathKernel;
-    private int resetTextureKernel;
-    //private ComputeBuffer checkEndBuffer;
-    //private float[] checkEndArray;
+    public float blendFactor = 0.1f;
+    public int iterations = 20;
+    public bool debugTexture;
 
     private ComputeBuffer controlPointsBuffer;
+    private ComputeShader pathBakerCompute;
+    private int resetTextureKernel;
 
-    public System.Action OnTextureUpdated { get; set; }
-
-    //public bool debugTexture;
-
-    //private void OnValidate()
-    //{
-    //    if (Application.isPlaying && Terrain != null)
-    //    {
-    //        Vector4 current = Terrain.TerrainMaterial.GetVector("_CarvingTransition");
-
-    //        if (!current.Equals(carvingTransition))
-    //        {
-    //            BakePath();
-    //        }
-    //    }
-    //}
-
-    //public void Initialize(ProceduralTerrain terrain)
-    //{
-    //    //Terrain = terrain;
-    //    Initialize();
-    //}
-
-    private void Initialize()
+    private void Start()
     {
         pathBakerCompute = Resources.Load<ComputeShader>("PathBaker");
-        //bakePathKernel = //pathBakerCompute.FindKernel("BakePath");
         resetTextureKernel = pathBakerCompute.FindKernel("ResetTexture");
-        //checkEndBuffer = new ComputeBuffer(1, sizeof(float));
-        //checkEndArray = new float[1] { -1 };
-        //checkEndBuffer.SetData(checkEndArray);
-        //carvingTransition = Terrain.TerrainMaterial.GetVector("_CarvingTransition");
-        //CreateTexture();
     }
 
-    public void BakePath(IList<GenericBezierSpline> paths, RenderTexture displacementTexture)
+    public void BakePath(IList<GenericBezierSpline> paths, RenderTexture displacementTexture, RenderTexture heightmapTexture)
     {
-        List<QuadraticBezierSpline2D> quadratic2DPaths = GetAsQuadratic2D(paths);
+        if (paths.Count == 0) return;
+
+        List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths);
         SendPathDataToGPU(quadratic2DPaths);
 
         int kernel = (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
+        UpdateParameters(kernel, displacementTexture, heightmapTexture, quadratic2DPaths.Sum(p => p.vertexList.Count));
 
-        pathBakerCompute.SetBuffer(kernel, "_SplineBuffer", splineBuffer);
-        pathBakerCompute.SetBuffer(kernel, "_CtrlPtsBuffer", ctrlPtsBuffer);
-        pathBakerCompute.SetTexture(kernel, "_DistanceTexture", distanceFieldTexture);
-        pathBakerCompute.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
-        pathBakerCompute.SetVector("_CanvasSize", new Vector2(Camera.main.orthographicSize * 2f * Camera.main.aspect, Camera.main.orthographicSize * 2f));
-        pathBakerCompute.SetInt("_SplineCount", paths.Count);
-        pathBakerCompute.SetFloat("_Width", dfWidth);
-        pathBakerCompute.SetFloat("_Smoothing", dfSmoothingDistance);
-        pathBakerCompute.SetFloat("_PolyBlendFactor", curvePolyBlendFactor);
-        pathBakerCompute.SetFloat("_ExpBlendFactor", curveExpBlendFactor);
-        pathBakerCompute.SetFloat("_Cutoff", cutoffValue);
-        pathBakerCompute.SetInt("_Iterations", iterations);
-
-        int gx = Mathf.CeilToInt((float)Screen.width / 8);
-        int gy = Mathf.CeilToInt((float)Screen.height / 8);
-
+        int gx = Mathf.CeilToInt(displacementTexture.width / 8f);
+        int gy = Mathf.CeilToInt(displacementTexture.height / 8f);
         pathBakerCompute.Dispatch(kernel, gx, gy, 1);
+
+        Debug.Log("Baked");
     }
 
-    private List<QuadraticBezierSpline2D> GetAsQuadratic2D(IList<GenericBezierSpline> paths)
+    private List<QuadraticBezierSpline> GetAsQuadratic(IList<GenericBezierSpline> paths)
     {
         /// Short way
-        return paths.Select(p => p is QuadraticBezierSpline ? p as QuadraticBezierSpline2D : new QuadraticBezierSpline2D(p as CubicBezierSpline2D)).ToList();
-
-        /* Long Way
-        List<QuadraticBezierSpline2D> quadratic = new List<QuadraticBezierSpline2D>(paths.Count);
-        for(int i = 0; i < paths.Count; i++)
-        {
-            if(paths[i] is QuadraticBezierSpline)
-            {
-                quadratic.Add(paths[i] as QuadraticBezierSpline2D);
-            }
-            else
-            {
-                QuadraticBezierSpline2D newQuadratic = new QuadraticBezierSpline2D(paths[i] as CubicBezierSpline2D);
-            }
-        }
-        return quadratic;
-        */
+        return paths.Select(p => p is QuadraticBezierSpline ? p as QuadraticBezierSpline : new QuadraticBezierSpline3D(p as CubicBezierSpline3D)).ToList();
     }
 
-
-    private void SendPathDataToGPU(IList<QuadraticBezierSpline2D> paths)
+    private void SendPathDataToGPU(IList<QuadraticBezierSpline> paths)
     {
-        int bufferSize = paths.Sum(p => (p.vertexList.Count + p.handleList.Count) * 2);
-        float[] controlPoints = new float[bufferSize];
-        int usage = 0;
-        for (int i = 0; i < paths.Count; i++)
+        int bufferSize = paths.Sum(p => p.vertexList.Count + p.handleList.Count);
+        List<Vector3> controlPoints = new List<Vector3>(bufferSize);
+        foreach (QuadraticBezierSpline p in paths)
         {
-            float[] pathCtrlPts = paths[i].GetControlPoints();
-            Array.Copy(pathCtrlPts, 0, controlPoints, usage, pathCtrlPts.Length);
-            usage += pathCtrlPts.Length;
+            controlPoints.AddRange(p.GetControlPoints());
         }
-        Debug.Assert(usage == bufferSize, "Error getting the control points!");
+        Debug.Assert(controlPoints.Count == bufferSize, "Error getting the control points!");
         if (controlPointsBuffer == null || controlPointsBuffer.count != bufferSize)
         {
             controlPointsBuffer?.Release(); /// In case it was not null.
-            controlPointsBuffer = new ComputeBuffer(bufferSize, sizeof(float));
+            controlPointsBuffer = new ComputeBuffer(bufferSize, 3 * sizeof(float));
         }
         controlPointsBuffer.SetData(controlPoints);
     }
 
-    public void UpdateParameters() { }
+    private void UpdateParameters(int kernel, RenderTexture displacementTexture, RenderTexture heightmapTexture, int pathSize)
+    {
+        int w = displacementTexture.width;
+        int h = displacementTexture.height;
+        Debug.Assert(w == heightmapTexture.width && h == heightmapTexture.height, "Textures have different resolutions!");
 
-    public void ResetTexture() { }
+        /// Set shader parameters
+        pathBakerCompute.SetTexture(kernel, "_TargetTex", displacementTexture);
+        pathBakerCompute.SetTexture(kernel, "_Heightmap", heightmapTexture);
+        pathBakerCompute.SetBuffer(kernel, "_CtrlPts", controlPointsBuffer);
+        pathBakerCompute.SetVector("_TargetTex_TexelSize", new Vector4(1f / w, 1f / h, w, h));
+        pathBakerCompute.SetInt("_PathSize", pathSize);
+        pathBakerCompute.SetInt("_Iterations", iterations);
+        pathBakerCompute.SetFloat("_PolyBlendFactor", blendFactor);
+    }
 
-    private void CreateTexture() { }
+    public void ResetTexture(RenderTexture displacementTexture)
+    {
+        pathBakerCompute.SetTexture(resetTextureKernel, "_TargetTex", displacementTexture);
+        int gx = Mathf.CeilToInt(displacementTexture.width / 8f);
+        int gy = Mathf.CeilToInt(displacementTexture.height / 8f);
+        pathBakerCompute.Dispatch(resetTextureKernel, gx, gy, 1);
+    }
 
-    //private void CreateTexture()
-    //{
-    //    DisplacementTexture?.Release();
-
-    //    DisplacementTexture = new RenderTexture(Terrain.heightmapResolution, Terrain.heightmapResolution, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
-    //    DisplacementTexture.enableRandomWrite = true;
-    //    DisplacementTexture.filterMode = FilterMode.Bilinear;
-    //    DisplacementTexture.anisoLevel = 1;
-    //    DisplacementTexture.wrapMode = TextureWrapMode.Clamp;
-    //    DisplacementTexture.Create();
-
-    //    Debug.Log("Displacement Tex created: " + DisplacementTexture.format.ToString());
-
-    //    ResetTexture();
-    //}
-
-
-    //public void UpdateParameters()
-    //{
-    //    Terrain.SendBezierToGPU(pathBakerCompute, bakePathKernel);
-
-    //    pathBakerCompute.SetBuffer(bakePathKernel, "_CheckEndArray", checkEndBuffer);
-    //    pathBakerCompute.SetTexture(bakePathKernel, "_TargetTex", DisplacementTexture);
-    //    //pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.Heightmap);
-    //    pathBakerCompute.SetTexture(bakePathKernel, "_HeightMap", Terrain.TerrainMaterial.GetTexture("_HeightMap"));
-    //    pathBakerCompute.SetInt("_TexResolution", Terrain.heightmapResolution);
-    //    pathBakerCompute.SetVector("_TexelSize", Terrain.Heightmap.texelSize);
-
-    //    pathBakerCompute.SetVector("_TerrainSize", Terrain.TerrainMaterial.GetVector("_TerrainSize"));
-    //    pathBakerCompute.SetVector("_CarvingTransition", carvingTransition);
-    //    pathBakerCompute.SetFloat("_CarvingEnabled", 1f);
-
-
-    //    //"_TerrainSize"
-
-    //    //    "_CarvingTransition"
-    //    //"_Carving"
-    //    //"_LateralSmoothing"
-    //    //"_CarvingEnabled"
-    //}
-
-    //public void ResetTexture()
-    //{
-    //    pathBakerCompute.SetTexture(resetTextureKernel, "_TargetTex", DisplacementTexture);
-    //    int gsz = Mathf.CeilToInt((float)Terrain.heightmapResolution / 8);
-    //    pathBakerCompute.Dispatch(resetTextureKernel, gsz, gsz, 1);
-    //    checkEndBuffer.GetData(checkEndArray);
-    //    OnTextureUpdated?.Invoke();
-    //}
-
-    //public void BakePath()
-    //{
-    //    if (Terrain.PathCreator.BezierCurvePoints.Count < 4) /// Not one patch
-    //    {
-    //        ResetTexture();
-    //        return;
-    //    }
-
-    //    System.Diagnostics.Stopwatch sw = System.Diagnostics.Stopwatch.StartNew();
-
-    //    UpdateParameters();
-    //    int gsz = Mathf.CeilToInt((float)Terrain.heightmapResolution / 8);
-
-    //    //UnityEngine.Profiling.Profiler.BeginSample("BAKE_PATH");
-    //    for (int i = 0; i < measurementIterations; i++)
-    //    {
-    //        pathBakerCompute.Dispatch(bakePathKernel, gsz, gsz, 1);
-    //    }
-    //    //UnityEngine.Profiling.Profiler.EndSample();
-    //    checkEndBuffer.GetData(checkEndArray);
-
-    //    sw.Stop();
-
-    //    //Debug.Log("Bake time: " + sw.ElapsedMilliseconds + "ms" + " || Avg time: " + ((double)sw.ElapsedMilliseconds / measurementIterations).ToString("F6"));
-
-    //    OnTextureUpdated?.Invoke();
-    //}
-
-    //private void OnApplicationQuit()
-    //{
-    //    DisplacementTexture?.Release();
-    //    checkEndBuffer?.Release();
-    //}
+    private void OnApplicationQuit()
+    {
+        controlPointsBuffer?.Release();
+    }
 }

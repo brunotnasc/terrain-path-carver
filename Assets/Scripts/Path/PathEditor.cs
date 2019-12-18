@@ -1,5 +1,4 @@
-﻿using System;
-using System.Linq;
+﻿using System.Linq;
 using System.Reflection;
 using System.Collections.Generic;
 using UnityEngine;
@@ -8,6 +7,11 @@ using Newtonsoft.Json;
 
 public class PathEditor : MonoBehaviour
 {
+    #region ENUMS
+    public enum Mode { None, Create, Edit }
+    public enum Action { None, Push, Pop, Insert, Remove, Complete, Abort }
+    #endregion
+
     public GUISkin skin;
 
     [Header("Keys")]
@@ -24,20 +28,18 @@ public class PathEditor : MonoBehaviour
     public float markerRelativeSize = 0.05f;
     public Color markerColor = Color.cyan;
 
-    public Action<GenericBezierSpline> OnPathCreated { get; set; }
-    public Action<GenericBezierSpline> OnPathEdited { get; set; }
-    public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
+    public System.Action<GenericBezierSpline, Mode, Action> OnAction { get; set; }
+    public System.Action<GenericBezierSpline> OnPathCreated { get; set; }
+    public System.Action<GenericBezierSpline> OnPathEdited { get; set; }
+
+    //public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
     public GenericBezierSpline currentPath;
-    [NonSerialized] public int currentPathIndex;
+    //[System.NonSerialized] public int currentPathIndex;
 
     private Camera cam;
     private PositionSampler positionSampler;
     private RenderableObject marker;
     private bool discardNextInput;
-
-    private enum Mode { None, Create, Edit }
-    private enum Action { None, Push, Pop, Insert, Remove } //, Complete, Abort }
-
     private Mode currentMode = Mode.None;
     private Action currentAction = Action.None;
 
@@ -65,7 +67,7 @@ public class PathEditor : MonoBehaviour
 
         if (currentMode == Mode.None) return;
 
-        DoActionOnKeyUp(TerminateAction, abortActionKey);
+        DoActionOnKeyUp(FinalizeAction, abortActionKey);
         DoActionOnKeyUp(CompleteAction, completeActionKey);
 
         /// Current Action
@@ -119,23 +121,29 @@ public class PathEditor : MonoBehaviour
         CreatePath(smoothness, g, typeof(QuadraticBezierSpline3D));
     }
 
-    private void CreatePath(float smoothness, GeometricContinuity g, Type splineType)
+    private void CreatePath(float smoothness, GeometricContinuity g, System.Type pathType)
     {
         if (currentMode != Mode.None)
         {
-            throw new Exception("Can't create a new path right now! There is already a path being " +
+            throw new System.Exception("Can't create a new path right now! There is already a path being " +
                 (currentMode == Mode.Create ? "created." : "edited."));
         }
 
         Debug.Assert(currentPath == null, "Current spline should be null!");
-        currentPath = (GenericBezierSpline)Activator.CreateInstance(splineType, smoothness, g);
+        currentPath = (GenericBezierSpline)System.Activator.CreateInstance(pathType, smoothness, g);
         currentMode = Mode.Create;
     }
 
-    private void TerminateAction()
+    private void AbortAction()
+    {
+        OnAction.Invoke(currentPath, currentMode, Action.Abort);
+        FinalizeAction();
+    }
+
+    private void FinalizeAction()
     {
         currentPath = null;
-        currentPathIndex = -1;
+        //currentPathIndex = -1;
         currentMode = Mode.None;
         currentAction = Action.None;
         Cursor.visible = true;
@@ -143,24 +151,25 @@ public class PathEditor : MonoBehaviour
 
     private void CompleteAction()
     {
-        if (currentMode == Mode.None) throw new Exception("No action to complete! (Mode.None)!");
-        if (currentPath == null) throw new Exception("Can't complete an action with a null path!");
+        if (currentMode == Mode.None) throw new System.Exception("No action to complete! (Mode.None)!");
+        if (currentPath == null) throw new System.Exception("Can't complete an action with a null path!");
 
-        bool isEmpty = currentPath.vertexList.Count == 0;
+        //bool isEmpty = currentPath.vertexList.Count == 0;
 
-        if (currentMode == Mode.Create && !isEmpty)
+        if (currentMode == Mode.Create)// && !isEmpty)
         {
-            paths.Add(currentPath);
+            //paths.Add(currentPath);
             OnPathCreated?.Invoke(currentPath);
         }
 
-        if (currentMode == Mode.Edit && isEmpty)
+        if (currentMode == Mode.Edit)// && isEmpty)
         {
-            paths.Remove(currentPath);
+            //paths.Remove(currentPath);
             OnPathEdited?.Invoke(currentPath);
         }
 
-        TerminateAction();
+        OnAction.Invoke(currentPath, currentMode, Action.Complete);
+        FinalizeAction();
     }
 
     private void PushVertex()
@@ -169,13 +178,15 @@ public class PathEditor : MonoBehaviour
         Vector3 pos = positionSampler.LastSampledPosition;
         currentPath.PushVertex(pos);
         currentPath.UpdateMeshes(anchorSize);
+        OnAction.Invoke(currentPath, currentMode, Action.Push);
     }
 
     private void InsertVertex()
     {
         CheckIfActionIsValid(Action.Insert);
         Vector3 pos = positionSampler.LastSampledPosition;
-        throw new NotImplementedException();
+        throw new System.NotImplementedException();
+        OnAction.Invoke(currentPath, currentMode, Action.Insert);
     }
 
     private void PopVertex()
@@ -183,34 +194,36 @@ public class PathEditor : MonoBehaviour
         CheckIfActionIsValid(Action.Pop);
         currentPath.PopVertex();
         currentPath.UpdateMeshes(anchorSize);
+        OnAction.Invoke(currentPath, currentMode, Action.Pop);
     }
 
     private void RemoveVertex()
     {
         CheckIfActionIsValid(Action.Remove);
-        throw new NotImplementedException();
+        throw new System.NotImplementedException();
+        OnAction.Invoke(currentPath, currentMode, Action.Remove);
     }
 
     private void CheckIfActionIsValid(Action action)
     {
         string actionName = action.ToString();
         if (currentAction != action)
-            throw new Exception("Mismatching Action! Current Action (" + currentAction.ToString() + ") is different from this action (" + actionName + ").");
+            throw new System.Exception("Mismatching Action! Current Action (" + currentAction.ToString() + ") is different from this action (" + actionName + ").");
         if (currentMode == Mode.None)
-            throw new Exception("Can't " + actionName + " a vertex in an Mode.None state!");
+            throw new System.Exception("Can't " + actionName + " a vertex in an Mode.None state!");
         if (currentPath == null)
-            throw new Exception("Can't " + actionName + " a vertex with a null path!");
+            throw new System.Exception("Can't " + actionName + " a vertex with a null path!");
     }
 
-    private void RenderAll()
-    {
-        if (currentPath != null)
-        {
-            currentPath.Render();
-        }
+    //private void RenderAll()
+    //{
+    //    if (currentPath != null)
+    //    {
+    //        currentPath.Render();
+    //    }
 
-        foreach (GenericBezierSpline s in paths) s.Render();
-    }
+    //    //foreach (GenericBezierSpline s in paths) s.Render();
+    //}
 
     public void DrawGUI()
     {
@@ -226,7 +239,11 @@ public class PathEditor : MonoBehaviour
             marker.color = markerColor;
             marker.RenderNow(Matrix4x4.TRS(pos, Quaternion.identity, Vector3.one * CalculateMarkerScale(pos)));
         }
-        RenderAll();
+
+        if (currentPath != null)
+        {
+            currentPath.Render();
+        }
     }
 
     private void OnApplicationFocus(bool focus)
@@ -248,230 +265,6 @@ public class PathEditor : MonoBehaviour
         float factor = MathUtils.Smoothstep(MaxDistance, MinDistance, distance) * (markerRelativeSize - minSize) + minSize;
         return distance * factor;
     }
-
-    //private void OnValidate()
-    //{
-    //    if (Application.isPlaying)
-    //    {
-    //        //foreach (GenericBezierSpline s in splines)
-    //        {
-    //            //c.UpdateHandles(splineSmoothness, continuity);
-    //            //s.UpdateMeshes(vertexSize);
-    //        }
-    //        //UpdateDistanceField();
-    //    }
-    //}
-
-    /*
-    private void OnApplicationQuit()
-    {
-        splineBuffer?.Release();
-        ctrlPtsBuffer?.Release();
-    }
-
-    private void OnApplicationFocus(bool focus)
-    {
-        if (focus) UpdateDistanceField();
-    }
-
-    private struct SplineData
-    {
-        public Vector2 pivot;
-        public Vector4 col;
-        public int degree;
-    }
-
-    public void UpdateDistanceField()
-    {
-        if (splines == null || splines.Count == 0) return;
-
-        List<Vector2> ctrlPts = new List<Vector2>();
-        List<SplineData> splineData = new List<SplineData>();
-
-        foreach (GenericBezierSpline2D c in this.splines)
-        {
-            if (c.vertexList.Count == 0) continue;
-
-            splineData.Add(
-                new SplineData
-                {
-                    col = c.LineColor,
-                    pivot = new Vector2(ctrlPts.Count, (c.vertexList.Count - 1) * c.Degree + 1),
-                    degree = c.Degree
-                });
-
-            for (int i = 0; i < (c.vertexList.Count - 1); i++)
-            {
-                ctrlPts.Add(c.vertexList[i]);
-                ctrlPts.Add(c.handleList[i * (c.Degree - 1)]);
-                if (c.Degree == 3) ctrlPts.Add(c.handleList[i * (c.Degree - 1) + 1]);
-            }
-
-            ctrlPts.Add(c.vertexList.Last());
-        }
-
-        distanceShader = Resources.Load<ComputeShader>("CurveDistanceCompute");
-        distanceKernel = useBlending ? 0 : 1;// distanceShader.FindKernel("PaintCurveDistance");
-
-        if (splineBuffer == null || splineBuffer.count != this.splines.Count)
-        {
-            splineBuffer?.Release();
-            splineBuffer = new ComputeBuffer(this.splines.Count, 7 * sizeof(float));
-            Debug.Log("SplineBuffer updated.");
-        }
-
-        if (ctrlPtsBuffer == null || ctrlPtsBuffer.count != ctrlPts.Count)
-        {
-            ctrlPtsBuffer?.Release();
-            ctrlPtsBuffer = new ComputeBuffer(ctrlPts.Count, 2 * sizeof(float));
-            Debug.Log("CtrlPtsBuffer updated.");
-        }
-
-        if (distanceFieldTexture == null || Screen.width != distanceFieldTexture.width || Screen.height != distanceFieldTexture.height)
-        {
-            distanceFieldTexture?.Release();
-            distanceFieldTexture = new RenderTexture(Screen.width, Screen.height, 1, RenderTextureFormat.ARGBFloat, 0);
-            distanceFieldTexture.wrapMode = TextureWrapMode.Clamp;
-            distanceFieldTexture.enableRandomWrite = true;
-            distanceFieldTexture.filterMode = FilterMode.Point;
-            distanceFieldTexture.Create();
-            img.texture = distanceFieldTexture;
-            img.color = Color.white;
-
-            Debug.Log(string.Format("RenderTexture updated. || Width: {0} Height: {1}", distanceFieldTexture.width, distanceFieldTexture.height));
-        }
-
-        splineBuffer.SetData(splineData);
-        ctrlPtsBuffer.SetData(ctrlPts);
-
-        distanceShader.SetBuffer(distanceKernel, "_SplineBuffer", splineBuffer);
-        distanceShader.SetBuffer(distanceKernel, "_CtrlPtsBuffer", ctrlPtsBuffer);
-        distanceShader.SetTexture(distanceKernel, "_DistanceTexture", distanceFieldTexture);
-        distanceShader.SetVector("_Resolution", new Vector2(Screen.width, Screen.height));
-        distanceShader.SetVector("_CanvasSize", new Vector2(Camera.main.orthographicSize * 2f * Camera.main.aspect, Camera.main.orthographicSize * 2f));
-        distanceShader.SetInt("_SplineCount", splines.Count);
-        distanceShader.SetFloat("_Width", dfWidth);
-        distanceShader.SetFloat("_Smoothing", dfSmoothingDistance);
-        distanceShader.SetFloat("_PolyBlendFactor", curvePolyBlendFactor);
-        distanceShader.SetFloat("_ExpBlendFactor", curveExpBlendFactor);
-        distanceShader.SetFloat("_Cutoff", cutoffValue);
-        distanceShader.SetInt("_Iterations", iterations);
-
-        int gx = Mathf.CeilToInt((float)Screen.width / 8);
-        int gy = Mathf.CeilToInt((float)Screen.height / 8);
-
-        distanceShader.Dispatch(distanceKernel, gx, gy, 1);
-    }*/
-
-    /*
-private void OnRenderObject()
-{
-    if (renderSplines && !string.IsNullOrEmpty(splinesToRender))
-    {
-        List<int> indicesToRender = null;
-
-        if (!splinesToRender.Trim().ToLower().Equals("all"))
-        {
-            try
-            {
-                indicesToRender = splinesToRender.Split(',').Select(s => s.Trim().ToLower()).TakeWhile(s => !string.IsNullOrEmpty(s)).Select(s => int.Parse(s)).ToList();
-            }
-            catch (System.Exception)
-            {
-                //Debug.LogError("Invalid string!");
-            }
-        }
-
-        for (int i = 0; i < splines.Count; i++)
-        {
-            if (indicesToRender != null && !indicesToRender.Contains(i)) continue;
-
-            GenericBezierSpline c = splines[i];
-            c.RenderCurve = renderCurves;
-            c.RenderLine = renderLineSegments;
-            c.RenderControlPolygon = renderContolPolygon;
-            c.RenderVertices = renderAnchors;
-            c.RenderHandles = c.RenderHandleLines = renderHandles;
-            c.RenderMiddlePoints = renderMiddlePoints;
-            if (c is CubicBezierSpline3D)
-                (c as CubicBezierSpline3D).RenderInflectionPoints = renderInflectionPoints;
-            c.Render();
-        }
-    }
-}
-*/
-
-    /*
-private void OnGUI()
-{
-    bool buttonClicked = false;
-
-    GUILayout.BeginArea(new Rect(10, 10, 150, 140));
-    GUILayout.Label(infoText);
-    GUILayout.Space(10);
-    if (GUILayout.Button("Update Handles"))
-    {
-        buttonClicked = true;
-        foreach (GenericBezierSpline s in splines)
-        {
-            s.UpdateHandles(splineSmoothness, continuity);
-            s.UpdateMeshes(vertexSize);
-        }
-    }
-    if (GUILayout.Button("Toggle Curve Continuity"))
-    {
-        buttonClicked = true;
-        continuity = continuity == GeometricContinuity.G1 ? GeometricContinuity.G2 : GeometricContinuity.G1;
-        foreach (GenericBezierSpline s in splines)
-        {
-            s.UpdateHandles(splineSmoothness, continuity);
-            s.UpdateMeshes(vertexSize);
-        }
-    }
-    if (GUILayout.Button("Split Curve"))
-    {
-        buttonClicked = true;
-        foreach (GenericBezierSpline s in splines)
-        {
-            float t = splitCurveParameter;
-            if (splitAtInflectionPoint && s is CubicBezierSpline3D)
-            {
-                try
-                {
-                    float[] infPts = (s as CubicBezierSpline3D).GetInflectionPoints(splitCurveIndex);
-                    t = infPts.GroupBy(i => i).OrderByDescending(grp => grp.Count()).Select(grp => grp.Key).First(); /// Gets the most reoccurring inflection point
-                }
-                catch (System.Exception) { }
-            }
-
-            s.SplitCurveAt(splitCurveIndex, t);
-            s.UpdateMeshes(vertexSize);
-        }
-    }
-    if (GUILayout.Button("Cubic to Quadratic"))
-    {
-        List<GenericBezierSpline> newSplines = new List<GenericBezierSpline>();
-        buttonClicked = true;
-        int index = 0;
-        foreach (GenericBezierSpline s in splines)
-        {
-            if (s is CubicBezierSpline3D)
-            {
-                Color lineColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors, 1f, 1f);
-                Color vertexColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors + (0.3f / (nColors + 1)), 1f, 1f);
-                QuadraticBezierSpline3D newSpline = new QuadraticBezierSpline3D((s as CubicBezierSpline3D), lineColor, vertexColor);
-                newSpline.UpdateMeshes(vertexSize);
-                newSplines.Add(newSpline);
-            }
-            index++;
-        }
-        splines.AddRange(newSplines);
-    }
-    GUILayout.EndArea();
-
-    //if (buttonClicked) UpdateDistanceField();
-}
-*/
 }
 
 #if UNITY_EDITOR
@@ -502,6 +295,7 @@ public class PathEditorEditor : Editor
             DoPathLayout(pathEditor.currentPath);
         }
 
+        /*
         {   /// Stored Paths
             EditorGUILayout.Space();
             foldout = EditorGUILayout.Foldout(foldout, "Paths (" + pathEditor.paths.Count + ")", true);
@@ -517,6 +311,7 @@ public class PathEditorEditor : Editor
                 GUI.enabled = true;
             }
         }
+        */
     }
 
     private void DoPathLayout(GenericBezierSpline s)

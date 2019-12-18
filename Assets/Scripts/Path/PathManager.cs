@@ -10,6 +10,8 @@ public class PathManager : MonoBehaviour
     public KeyCode createPath = KeyCode.F3;
     public float smoothness = 0.5f;
 
+    public List<GenericBezierSpline> paths;
+
     private PathEditor pathEditor;
 
     private void Start()
@@ -27,7 +29,7 @@ public class PathManager : MonoBehaviour
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(600, 10, 300, 300), GUI.skin.textField);
+        GUILayout.BeginArea(new Rect(500, 10, 300, 300), GUI.skin.textField);
         pathEditor.DrawGUI();
         GUILayout.EndArea();
     }

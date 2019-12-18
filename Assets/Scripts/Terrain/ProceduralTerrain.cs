@@ -42,11 +42,12 @@ public class ProceduralTerrain : MonoBehaviour
     public TerrainRenderer Renderer { get; private set; }
     public HeightmapGenerator HeightmapGenerator { get; private set; }
     public Mesh NodeMesh { get; private set; }
-    public PathManager PathCreator { get; private set; }
+    public PathManager PathManager { get; private set; }
+    public PathEditor PathEditor { get; private set; }
     public PathBaker PathBaker { get; private set; }
 
     public RenderTexture Heightmap { get => HeightmapGenerator.HeightmapTexture; }
-    public RenderTexture DisplacementMap { get; }// => PathBaker.DisplacementTexture; }
+    public RenderTexture DisplacementMap { get; private set; }// => PathBaker.DisplacementTexture; }
     public Material TerrainMaterial { get => Renderer.NodeMaterial; }
 
     private void Awake()
@@ -55,7 +56,8 @@ public class ProceduralTerrain : MonoBehaviour
         Quadtree = GetComponent<TerrainQuadtree>();
         Renderer = GetComponent<TerrainRenderer>();
         HeightmapGenerator = GetComponent<HeightmapGenerator>();
-        PathCreator = FindObjectOfType<PathManager>();
+        PathManager = FindObjectOfType<PathManager>();
+        PathEditor = FindObjectOfType<PathEditor>();
         PathBaker = FindObjectOfType<PathBaker>();
 
         //PathCreator.Initialize(new Vector2(sizeWorld.x, sizeWorld.z));
@@ -69,10 +71,23 @@ public class ProceduralTerrain : MonoBehaviour
 
         HeightmapGenerator.Initialize(heightmapResolution);
         HeightmapGenerator.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
-        HeightmapGenerator.OnTextureUpdated += PathBaker.BakePath;
+        HeightmapGenerator.OnTextureUpdated += UpdateDisplacementMap;
+        HeightmapGenerator.OnTextureUpdated += () => PathBaker.BakePath(PathManager.paths, DisplacementMap, Heightmap);
+
+        PathEditor.OnPathCreated += (p) => PathBaker.ResetTexture(DisplacementMap);
+        PathEditor.OnPathCreated += (p) => PathBaker.BakePath(new GenericBezierSpline[] { p }, DisplacementMap, Heightmap);
 
         //PathBaker.Initialize(this);
         //PathBaker.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
+    }
+
+    private void UpdateDisplacementMap()
+    {
+        if (DisplacementMap == null || DisplacementMap.width != Heightmap.width || DisplacementMap.height != Heightmap.height)
+        {
+            if (DisplacementMap != null) DisplacementMap.Release();
+            DisplacementMap = TextureUtils.CreateRenderTexture(Heightmap.width, Heightmap.height, RenderTextureFormat.ARGBFloat);
+        }
     }
 
     private void Start()
@@ -149,20 +164,18 @@ public class ProceduralTerrain : MonoBehaviour
         GUIStyle style = new GUIStyle(GUI.skin.box);
         style.normal.textColor = Color.green;
         style.fontSize += 18;
-        GUI.Box(new Rect(810, 10, 150, 30), "FPS: " + fps, style);
+        GUI.Box(new Rect(900, 10, 150, 30), "FPS: " + fps, style);
 
         if (!showGUI) return;
 
         GUILayout.BeginArea(new Rect(10, 10, 400, 800));
 
         DoToggleButton("Toggle Heightmap Texture", ref HeightmapGenerator.debugTexture);
-        //DoToggleButton("Toggle Displacement Texture", ref PathBaker.debugTexture);
-
         if (HeightmapGenerator.debugTexture)
             GUILayout.Box(Heightmap, GUILayout.Height(400));
-
-        //if (PathBaker.debugTexture)
-        //    GUILayout.Box(DisplacementMap, GUILayout.Height(400));
+        DoToggleButton("Toggle Displacement Texture", ref PathBaker.debugTexture);
+        if (PathBaker.debugTexture)
+            GUILayout.Box(DisplacementMap, GUILayout.Height(400));
 
         DoToggleButton("Toggle Freeze Selection", ref Quadtree.freezeSelection);
         DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
@@ -186,16 +199,16 @@ public class ProceduralTerrain : MonoBehaviour
         //if (GUILayout.Button("Save Path")) PathCreator.SavePath();
         //if (GUILayout.Button("Load Path")) PathCreator.LoadPath();
         //GUILayout.Space(10);
-        //if (GUILayout.Button("Export Maps")) ExportMaps();
+        if (GUILayout.Button("Export Maps")) ExportMaps();
 
         GUILayout.EndArea();
     }
 
-    /*
+
     private void ExportMaps()
     {
         ExportRenderTexture(Heightmap, "HeightmapClip.png", TextureFormat.RGBAFloat);
-        ExportRenderTexture(PathBaker.DisplacementTexture, "DisplacementClip.png", TextureFormat.RGBAFloat);
+        ExportRenderTexture(DisplacementMap, "DisplacementClip.png", TextureFormat.RGBAFloat);
     }
 
     private void ExportRenderTexture(RenderTexture renderTex, string filename, TextureFormat format)
@@ -212,7 +225,6 @@ public class ProceduralTerrain : MonoBehaviour
 
         RenderTexture.active = tmp;
     }
-    */
 
     private void DoToggleButton(string text, ref bool variable)
     {
@@ -327,3 +339,4 @@ public class ProceduralTerrain : MonoBehaviour
     //    //Debug.Log("Compute updated. " + PathCreator.refinementSteps);
     //}
 }
+

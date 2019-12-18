@@ -24,6 +24,27 @@ public static class MathUtils
     }
 }
 
+public static class TextureUtils
+{
+    public static RenderTexture CreateRenderTexture(int width, int height, RenderTextureFormat format,
+        RenderTextureReadWrite colorMode = RenderTextureReadWrite.Linear,
+        FilterMode filterMode = FilterMode.Bilinear,
+        TextureWrapMode wrapMode = TextureWrapMode.Clamp,
+        int anisioLevel = 1,
+        bool randomWrite = true)
+    {
+        RenderTexture tex = new RenderTexture(width, height, 0, format, colorMode)
+        {
+            enableRandomWrite = randomWrite,
+            filterMode = filterMode,
+            anisoLevel = anisioLevel,
+            wrapMode = wrapMode
+        };
+        tex.Create();
+        return tex;
+    }
+}
+
 //public static class VectorUtils
 //{
 //    public static float[] ToFloat2(this Vector2 vec)

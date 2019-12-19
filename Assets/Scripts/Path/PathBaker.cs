@@ -14,8 +14,12 @@ public class PathBaker : MonoBehaviour
     public bool debugTexture;
 
     private ComputeBuffer controlPointsBuffer;
+    private ComputeBuffer hashBuffer;
+    private ComputeBuffer hashTableBuffer;
     private ComputeShader pathBakerCompute;
     private int resetTextureKernel;
+
+    public System.Action OnPathBaked { get; set; }
 
     private void Start()
     {
@@ -23,21 +27,21 @@ public class PathBaker : MonoBehaviour
         resetTextureKernel = pathBakerCompute.FindKernel("ResetTexture");
     }
 
-    public void BakePath(IList<GenericBezierSpline> paths, RenderTexture displacementTexture, RenderTexture heightmapTexture)
+    public void BakePath(IList<GenericBezierSpline> paths, ProceduralTerrain terrain)
     {
-        if (paths.Count == 0) return;
+        if (paths == null || paths.Count == 0) return;
 
         List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths);
         SendPathDataToGPU(quadratic2DPaths);
+        SendHashDataToGPU(paths.Sum(p => p.vertexList.Count - 1));
 
-        int kernel = (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
-        UpdateParameters(kernel, displacementTexture, heightmapTexture, quadratic2DPaths.Sum(p => p.vertexList.Count));
+        int kernel = 3;// (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
+        UpdateParameters(kernel, terrain);
 
-        int gx = Mathf.CeilToInt(displacementTexture.width / 8f);
-        int gy = Mathf.CeilToInt(displacementTexture.height / 8f);
+        int gx = Mathf.CeilToInt(terrain.DisplacementMap.width / 8f);
+        int gy = Mathf.CeilToInt(terrain.DisplacementMap.height / 8f);
         pathBakerCompute.Dispatch(kernel, gx, gy, 1);
-
-        Debug.Log("Baked");
+        OnPathBaked?.Invoke();
     }
 
     private List<QuadraticBezierSpline> GetAsQuadratic(IList<GenericBezierSpline> paths)
@@ -63,18 +67,52 @@ public class PathBaker : MonoBehaviour
         controlPointsBuffer.SetData(controlPoints);
     }
 
-    private void UpdateParameters(int kernel, RenderTexture displacementTexture, RenderTexture heightmapTexture, int pathSize)
+    /// <summary>
+    /// THIS IS A TEMPORARY IMPLEMENTATION. REDO THIS!
+    /// </summary>
+    /// <param name="curveCount"></param>
+    private void SendHashDataToGPU(int curveCount)
     {
-        int w = displacementTexture.width;
-        int h = displacementTexture.height;
-        Debug.Assert(w == heightmapTexture.width && h == heightmapTexture.height, "Textures have different resolutions!");
+        /// Hash (cells) TODO
+        Vector2Int[] hash = new Vector2Int[] { new Vector2Int(0, curveCount) };
+
+        /// Hash Table TODO
+        int[] hashTable = new int[curveCount];
+        for (int i = 0; i < hashTable.Length; i++) { hashTable[i] = i; }
+
+        /// Send Hash (cells)
+        if (hashBuffer == null || hashBuffer.count != hash.Length)
+        {
+            hashBuffer?.Release(); /// In case it was not null.
+            hashBuffer = new ComputeBuffer(hash.Length, 2 * sizeof(int));
+        }
+        hashBuffer.SetData(hash);
+
+        /// Send Hash Table
+        if (hashTableBuffer == null || hashTableBuffer.count != hashTable.Length)
+        {
+            hashTableBuffer?.Release(); /// In case it was not null.
+            hashTableBuffer = new ComputeBuffer(hashTable.Length, sizeof(int));
+        }
+        hashTableBuffer.SetData(hashTable);
+    }
+
+    private void UpdateParameters(int kernel, ProceduralTerrain terrain)
+    {
+        int w = terrain.DisplacementMap.width;
+        int h = terrain.DisplacementMap.height;
+        Debug.Assert(w == terrain.Heightmap.width && h == terrain.Heightmap.height, "Textures have different resolutions!");
 
         /// Set shader parameters
-        pathBakerCompute.SetTexture(kernel, "_TargetTex", displacementTexture);
-        pathBakerCompute.SetTexture(kernel, "_Heightmap", heightmapTexture);
+        pathBakerCompute.SetTexture(kernel, "_TargetTex", terrain.DisplacementMap);
+        pathBakerCompute.SetTexture(kernel, "_HeightMap", terrain.Heightmap);
         pathBakerCompute.SetBuffer(kernel, "_CtrlPts", controlPointsBuffer);
+        pathBakerCompute.SetBuffer(kernel, "_Hash", hashBuffer);
+        pathBakerCompute.SetBuffer(kernel, "_HashTable", hashTableBuffer);
+        pathBakerCompute.SetVector("_TerrainSize", terrain.sizeWorld);
         pathBakerCompute.SetVector("_TargetTex_TexelSize", new Vector4(1f / w, 1f / h, w, h));
-        pathBakerCompute.SetInt("_PathSize", pathSize);
+        pathBakerCompute.SetVector("_CarvingTransition", carvingTransition);
+        pathBakerCompute.SetInt("_HashDim", 1); ///  TODO
         pathBakerCompute.SetInt("_Iterations", iterations);
         pathBakerCompute.SetFloat("_PolyBlendFactor", blendFactor);
     }
@@ -90,5 +128,7 @@ public class PathBaker : MonoBehaviour
     private void OnApplicationQuit()
     {
         controlPointsBuffer?.Release();
+        hashBuffer?.Release();
+        hashTableBuffer?.Release();
     }
 }

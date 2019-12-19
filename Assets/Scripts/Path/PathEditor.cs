@@ -128,15 +128,26 @@ public class PathEditor : MonoBehaviour
             throw new System.Exception("Can't create a new path right now! There is already a path being " +
                 (currentMode == Mode.Create ? "created." : "edited."));
         }
-
         Debug.Assert(currentPath == null, "Current spline should be null!");
         currentPath = (GenericBezierSpline)System.Activator.CreateInstance(pathType, smoothness, g);
         currentMode = Mode.Create;
     }
 
+    public void EditPath(GenericBezierSpline path)
+    {
+        if (currentMode != Mode.None)
+        {
+            throw new System.Exception("Can't edit a path right now! There is already a path being " +
+                (currentMode == Mode.Create ? "created." : "edited."));
+        }
+        Debug.Assert(currentPath == null, "Current spline should be null!");
+        currentPath = path;
+        currentMode = Mode.Edit;
+    }
+
     private void AbortAction()
     {
-        OnAction.Invoke(currentPath, currentMode, Action.Abort);
+        OnAction?.Invoke(currentPath, currentMode, Action.Abort);
         FinalizeAction();
     }
 
@@ -168,7 +179,7 @@ public class PathEditor : MonoBehaviour
             OnPathEdited?.Invoke(currentPath);
         }
 
-        OnAction.Invoke(currentPath, currentMode, Action.Complete);
+        OnAction?.Invoke(currentPath, currentMode, Action.Complete);
         FinalizeAction();
     }
 
@@ -178,7 +189,7 @@ public class PathEditor : MonoBehaviour
         Vector3 pos = positionSampler.LastSampledPosition;
         currentPath.PushVertex(pos);
         currentPath.UpdateMeshes(anchorSize);
-        OnAction.Invoke(currentPath, currentMode, Action.Push);
+        OnAction?.Invoke(currentPath, currentMode, Action.Push);
     }
 
     private void InsertVertex()
@@ -186,7 +197,7 @@ public class PathEditor : MonoBehaviour
         CheckIfActionIsValid(Action.Insert);
         Vector3 pos = positionSampler.LastSampledPosition;
         throw new System.NotImplementedException();
-        OnAction.Invoke(currentPath, currentMode, Action.Insert);
+        OnAction?.Invoke(currentPath, currentMode, Action.Insert);
     }
 
     private void PopVertex()
@@ -194,14 +205,14 @@ public class PathEditor : MonoBehaviour
         CheckIfActionIsValid(Action.Pop);
         currentPath.PopVertex();
         currentPath.UpdateMeshes(anchorSize);
-        OnAction.Invoke(currentPath, currentMode, Action.Pop);
+        OnAction?.Invoke(currentPath, currentMode, Action.Pop);
     }
 
     private void RemoveVertex()
     {
         CheckIfActionIsValid(Action.Remove);
         throw new System.NotImplementedException();
-        OnAction.Invoke(currentPath, currentMode, Action.Remove);
+        OnAction?.Invoke(currentPath, currentMode, Action.Remove);
     }
 
     private void CheckIfActionIsValid(Action action)
@@ -273,7 +284,6 @@ public class PathEditor : MonoBehaviour
 public class PathEditorEditor : Editor
 {
     private PathEditor pathEditor;
-    private bool foldout;
 
     private void OnEnable()
     {
@@ -292,71 +302,8 @@ public class PathEditorEditor : Editor
             EditorGUILayout.PrefixLabel("Current Path");
             EditorGUILayout.LabelField(pathEditor.currentPath == null ? "None" : "", bold);
             EditorGUILayout.EndHorizontal();
-            DoPathLayout(pathEditor.currentPath);
+            EditorUtils.DoPathLayout(pathEditor.currentPath);
         }
-
-        /*
-        {   /// Stored Paths
-            EditorGUILayout.Space();
-            foldout = EditorGUILayout.Foldout(foldout, "Paths (" + pathEditor.paths.Count + ")", true);
-            for (int i = 0; foldout && i < pathEditor.paths.Count; i++)
-            {
-                GenericBezierSpline s = pathEditor.paths[i];
-                EditorGUI.indentLevel++;
-                s.isActive = EditorGUILayout.Toggle("Path " + i.ToString(), s.isActive);
-                EditorGUI.indentLevel--;
-                GUI.enabled = s.isActive;
-                DoPathLayout(pathEditor.paths[i]);
-                EditorGUILayout.Space();
-                GUI.enabled = true;
-            }
-        }
-        */
-    }
-
-    private void DoPathLayout(GenericBezierSpline s)
-    {
-        if (s == null) return;
-
-        DoElementLayout("Curves", ref s.renderCurve, s.curve);
-        DoElementLayout("Anchors", ref s.renderVertex, s.vertex);
-        DoElementLayout("Handle", ref s.renderHandle, s.handle);
-        DoElementLayout("Handle Lines", ref s.renderHandleLine, s.handleLine);
-        DoElementLayout("Ctrl Poly", ref s.renderControlPolygon, s.controlPolygon);
-        DoElementLayout("Polyline", ref s.renderLine, s.line);
-        DoElementLayout("Middle Point", ref s.renderMiddlePoint, s.middlePoint);
-        if (s is CubicBezierSpline)
-        {
-            CubicBezierSpline c = s as CubicBezierSpline;
-            DoElementLayout("Reflection Points", ref c.renderInflectionPoint, c.inflectionPoint);
-        }
-    }
-
-    private void DoElementLayout(string label, ref bool renderField, RenderableObject renderableObj)
-    {
-        EditorGUILayout.BeginHorizontal();
-        EditorGUI.indentLevel++;
-        EditorGUILayout.PrefixLabel(label);
-        EditorGUI.indentLevel--;
-        float w = EditorGUIUtility.currentViewWidth - EditorGUIUtility.labelWidth - 60;
-        DoToggle("Render", ref renderField, w * 0.2f);
-        DoToggle("Depth", ref renderableObj.depthTest, w * 0.2f);
-        DoColor("Color", ref renderableObj.color, w * 0.6f);
-        EditorGUILayout.EndHorizontal();
-    }
-
-    private static void DoToggle(string label, ref bool field, float width)
-    {
-        EditorGUILayout.LabelField(label, GUILayout.Width(width - 10));
-        field = EditorGUILayout.Toggle(field, GUILayout.Width(10));
-        EditorGUILayout.Space();
-    }
-
-    private static void DoColor(string label, ref Color field, float width)
-    {
-        EditorGUILayout.LabelField(label, GUILayout.Width(width * 0.2f));
-        field = EditorGUILayout.ColorField(field, GUILayout.Width(width * 0.8f));
-        EditorGUILayout.Space();
     }
 }
 #endif

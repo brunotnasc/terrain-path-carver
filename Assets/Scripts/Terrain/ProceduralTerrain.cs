@@ -72,13 +72,12 @@ public class ProceduralTerrain : MonoBehaviour
         HeightmapGenerator.Initialize(heightmapResolution);
         HeightmapGenerator.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
         HeightmapGenerator.OnTextureUpdated += UpdateDisplacementMap;
-        HeightmapGenerator.OnTextureUpdated += () => PathBaker.BakePath(PathManager.paths, DisplacementMap, Heightmap);
+        HeightmapGenerator.OnTextureUpdated += () => PathBaker.BakePath(PathManager.paths, this);
 
-        PathEditor.OnPathCreated += (p) => PathBaker.ResetTexture(DisplacementMap);
-        PathEditor.OnPathCreated += (p) => PathBaker.BakePath(new GenericBezierSpline[] { p }, DisplacementMap, Heightmap);
+        DisplacementMap = TextureUtils.CreateRenderTexture(Heightmap.width, Heightmap.height, RenderTextureFormat.ARGBFloat);
 
-        //PathBaker.Initialize(this);
-        //PathBaker.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
+        //PathEditor.OnPathCreated += (p) => PathBaker.ResetTexture(DisplacementMap);
+        //PathEditor.OnPathCreated += (p) => PathBaker.BakePath(new GenericBezierSpline[] { p }, this);
     }
 
     private void UpdateDisplacementMap()
@@ -87,12 +86,15 @@ public class ProceduralTerrain : MonoBehaviour
         {
             if (DisplacementMap != null) DisplacementMap.Release();
             DisplacementMap = TextureUtils.CreateRenderTexture(Heightmap.width, Heightmap.height, RenderTextureFormat.ARGBFloat);
+            Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
         }
     }
 
     private void Start()
     {
         Renderer.NodeMaterial.SetVector("_TerrainSize", sizeWorld);
+        Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
+        Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
     }
 
     private void Update()
@@ -102,11 +104,11 @@ public class ProceduralTerrain : MonoBehaviour
             showGUI = !showGUI;
         }
 
-        if (Input.GetKeyUp(KeyCode.Space))
-        {
-            bool carve = !(TerrainMaterial.GetFloat("_CarvingEnabled") > 0);
-            TerrainMaterial.SetFloat("_CarvingEnabled", carve ? 1 : 0);
-        }
+        //if (Input.GetKeyUp(KeyCode.Space))
+        //{
+        //    bool carve = !(TerrainMaterial.GetFloat("_CarvingEnabled") > 0);
+        //    TerrainMaterial.SetFloat("_CarvingEnabled", carve ? 1 : 0);
+        //}
 
         if (Input.GetKeyUp(KeyCode.F8))
         {
@@ -200,6 +202,9 @@ public class ProceduralTerrain : MonoBehaviour
         //if (GUILayout.Button("Load Path")) PathCreator.LoadPath();
         //GUILayout.Space(10);
         if (GUILayout.Button("Export Maps")) ExportMaps();
+
+        if (GUILayout.Button("Rebake")) PathBaker.BakePath(PathManager.paths.Take(1).ToList(), this);
+        if (GUILayout.Button("Reset")) PathBaker.ResetTexture(DisplacementMap);
 
         GUILayout.EndArea();
     }

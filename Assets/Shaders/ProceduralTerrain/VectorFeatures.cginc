@@ -31,11 +31,10 @@
     StructuredBuffer<float3> _CtrlPts;
     int _HashDim;
 
-    float4 _CarvingTransition;
+    float _CarvingEnabled;
     float _Carving;
     float _LateralSmoothing;
-    float _CarvingEnabled;
-
+    float4 _CarvingTransition;
     float _BlendFactor;
     int _Iterations;
 
@@ -216,11 +215,11 @@
         // roadInfo = float4(0,0,0,0);
         // return 0;
         // UNITY_BRANCH
-        if(!_CarvingEnabled)
-        {
-            dh = float2(MAX_DISTANCE, 0);
-            return 0;
-        }
+        //if(!_CarvingEnabled)
+        //{
+            //dh = float2(MAX_DISTANCE, 0);
+            //return 0;
+        //}
 
         // roadInfo = GetInfo(worldXZPos);
         // float3 bezierPoint = EvalCubicBezier(roadInfo.z * 3, roadInfo.w);

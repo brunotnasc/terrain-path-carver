@@ -19,57 +19,47 @@
 
 ///////////////////////// VARIABLES //////////
 
-RWTexture2D<float3> _TargetTex;
+RWTexture2D<float4> _TargetTex;
 float4 _TargetTex_TexelSize;
-int _PathSize;
 //RWStructuredBuffer<float> _CheckEndBuffer;
 
 ///////////////////////// FUNCTIONS //////////
 
-/*
 [numthreads(8, 8, 1)]
 void BakePath(uint3 id : SV_DispatchThreadID)
 {
-	if (id.x >= _TexResolution || id.y >= _TexResolution)
-	{
-		return;
-	}
-    
-    float2 heightmapUV = ((float2)id.xy + 0.5) * _TexelSize;
-    float2 worldXZPos = ((float2)id.xy / (_TexResolution - 1)) * _TerrainSize.xz;
-
-    float4 roadInfo;
-    float terrainHeight = GetTerrainHeight(heightmapUV, float2(0, 0));
-    float displacement = (GetRoadDisplacement(worldXZPos, terrainHeight, roadInfo) + 1) * 0.5;
-
-    float dist = saturate(roadInfo.x / MAX_DISTANCE);
-
-    _TargetTex[id.xy] = float3(displacement, dist, roadInfo.y);
-    //_TargetTex[id.xy] = float3(displacement, displacement, displacement);
-}
-*/
-
-[numthreads(8, 8, 1)]
-void BakePath(uint3 id : SV_DispatchThreadID)
-{
-	if (id.x >= _TargetTex_TexelSize.z || id.y >= _TargetTex_TexelSize.w) return;
+    if (id.x >= _TargetTex_TexelSize.z || id.y >= _TargetTex_TexelSize.w) return;
     
     float2 heightmapUV = ((float2)id.xy + 0.5) * _TargetTex_TexelSize.xy;
     float2 worldXZPos = ((float2)id.xy / (_TargetTex_TexelSize.zw - 1)) * _TerrainSize.xz;
 
     float terrainHeight = GetTerrainHeight(heightmapUV, float2(0, 0));
 
-    float2 dh;
-    float displacement = (GetRoadDisplacement(worldXZPos, terrainHeight, dh) + 1) * 0.5;
+    ///////////////////////////////////////////////////////
+    float2 dh = GetDistanceInCell(worldXZPos, GetHashCell(worldXZPos));
+    dh.y = (dh.y / _TerrainSize.y - 0.5) * 2; /// normalized height
+
+    float roadContrib = smoothstep(
+        _CarvingTransition.x + _CarvingTransition.y + 0.0001,
+        _CarvingTransition.x, 
+        pow(dh.x, _CarvingTransition.w));
+
+    float roadDisplacement = (dh.y - terrainHeight) * roadContrib;
+    float disp = clamp(roadDisplacement, -1, 1);
+
+    /////////////////////////////////////
+    float displacement = (disp + 1) * 0.5;
 
     float dist = saturate(dh.x / MAX_DISTANCE);
 
-    _TargetTex[id.xy] = float3(displacement, dist, dh.y);
-    //_TargetTex[id.xy] = float3(displacement, displacement, displacement);
+    //uint2 v = GetHashCell(worldXZPos);
+
+    //_TargetTex[id.xy] = float4(v.x, v.y, 0, 1);
+    _TargetTex[id.xy] = float4(displacement, dist, dh.y, 0);
 }
 
 [numthreads(8, 8, 1)]
 void ResetTexture(uint3 id : SV_DispatchThreadID)
 {
-    _TargetTex[id.xy] = float3(0.5, 0.5, 1);
+    _TargetTex[id.xy] = float4(0.5,0.5 , 0, 0);
 }

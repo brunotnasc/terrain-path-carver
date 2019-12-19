@@ -8,15 +8,20 @@ using Newtonsoft.Json;
 public class PathManager : MonoBehaviour
 {
     public KeyCode createPath = KeyCode.F3;
+    public KeyCode clearPaths = KeyCode.F5;
     public float smoothness = 0.5f;
 
-    public List<GenericBezierSpline> paths;
+    public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
 
     private PathEditor pathEditor;
 
     private void Start()
     {
         pathEditor = GetComponent<PathEditor>();
+
+        pathEditor.OnAction += HandleAction;
+        pathEditor.OnPathCreated += (GenericBezierSpline p) => { if (p.vertexList.Count > 0) paths.Add(p); }; /// Add new path.
+        pathEditor.OnPathEdited += (GenericBezierSpline p) => { if (p.vertexList.Count == 0) paths.Remove(p); }; /// Remove edited path with no vertices.
     }
 
     private void Update()
@@ -25,6 +30,19 @@ public class PathManager : MonoBehaviour
         {
             pathEditor.CreatePathCubic3D(smoothness, GeometricContinuity.G1);
         }
+
+        if (Input.GetKeyUp(clearPaths))
+        {
+            paths.Clear();
+        }
+    }
+
+    private void OnRenderObject()
+    {
+        foreach (GenericBezierSpline p in paths)
+        {
+            p.Render();
+        }
     }
 
     private void OnGUI()
@@ -32,6 +50,11 @@ public class PathManager : MonoBehaviour
         GUILayout.BeginArea(new Rect(500, 10, 300, 300), GUI.skin.textField);
         pathEditor.DrawGUI();
         GUILayout.EndArea();
+    }
+
+    private void HandleAction(GenericBezierSpline path, PathEditor.Mode mode, PathEditor.Action action)
+    {
+        Debug.Log("Handle action!");
     }
 
     /*
@@ -870,24 +893,42 @@ public class PathManager : MonoBehaviour
     //      - a.z * b.y * c.x - a.y * b.x * c.z - a.z * b.y * c.x;
     //}
 }
-
-//#if UNITY_EDITOR
-//[CustomEditor(typeof(RoadCreator))]
-//public class RoadCreatorEditor : Editor
-//{
-//    public override void OnInspectorGUI()
-//    {
-//        base.OnInspectorGUI();
-
-//        if (!Application.isPlaying)
-//            return;
-
-//        if(GUILayout.Button("Toggle Line Depth Test"))
-//        {
-
-//        }
-//    }
-//}
-//#endif
 */
 }
+
+#if UNITY_EDITOR
+[CustomEditor(typeof(PathManager))]
+public class PathManagerEditor : Editor
+{
+    private PathManager pathManager;
+    private bool foldout;
+
+    private void OnEnable()
+    {
+        pathManager = target as PathManager;
+    }
+
+    public override void OnInspectorGUI()
+    {
+        base.OnInspectorGUI();
+
+        /// GUIStyle bold = new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
+
+        {   /// Stored Paths
+            EditorGUILayout.Space();
+            foldout = EditorGUILayout.Foldout(foldout, "Paths (" + pathManager.paths.Count + ")", true);
+            for (int i = 0; foldout && i < pathManager.paths.Count; i++)
+            {
+                GenericBezierSpline s = pathManager.paths[i];
+                EditorGUI.indentLevel++;
+                s.isActive = EditorGUILayout.Toggle("Path " + i.ToString(), s.isActive);
+                EditorGUI.indentLevel--;
+                GUI.enabled = s.isActive;
+                EditorUtils.DoPathLayout(pathManager.paths[i]);
+                EditorGUILayout.Space();
+                GUI.enabled = true;
+            }
+        }
+    }
+}
+#endif

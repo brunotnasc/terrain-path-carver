@@ -528,7 +528,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  carvingTransition: {x: 2, y: 4, z: 0, w: 0}
+  carvingTransition: {x: 2, y: 4, z: 0, w: 1}
+  useBlending: 1
+  analyticalDistance: 1
+  blendFactor: 0.1
+  iterations: 20
+  debugTexture: 0
 --- !u!1 &981161112
 GameObject:
   m_ObjectHideFlags: 0

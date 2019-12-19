@@ -1,6 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEditor;
 
 //namespace Utils
 //{
@@ -44,6 +45,56 @@ public static class TextureUtils
         return tex;
     }
 }
+
+#if UNITY_EDITOR
+public static class EditorUtils
+{
+    public static void DoPathLayout(GenericBezierSpline s)
+    {
+        if (s == null) return;
+
+        DoPathElementLayout("Curves", ref s.renderCurve, s.curve);
+        DoPathElementLayout("Anchors", ref s.renderVertex, s.vertex);
+        DoPathElementLayout("Handle", ref s.renderHandle, s.handle);
+        DoPathElementLayout("Handle Lines", ref s.renderHandleLine, s.handleLine);
+        DoPathElementLayout("Ctrl Poly", ref s.renderControlPolygon, s.controlPolygon);
+        DoPathElementLayout("Polyline", ref s.renderLine, s.line);
+        DoPathElementLayout("Middle Point", ref s.renderMiddlePoint, s.middlePoint);
+        if (s is CubicBezierSpline)
+        {
+            CubicBezierSpline c = s as CubicBezierSpline;
+            DoPathElementLayout("Reflection Points", ref c.renderInflectionPoint, c.inflectionPoint);
+        }
+    }
+
+    private static void DoPathElementLayout(string label, ref bool renderField, RenderableObject renderableObj)
+    {
+        EditorGUILayout.BeginHorizontal();
+        EditorGUI.indentLevel++;
+        EditorGUILayout.PrefixLabel(label);
+        EditorGUI.indentLevel--;
+        float w = EditorGUIUtility.currentViewWidth - EditorGUIUtility.labelWidth - 75;
+        DoToggle("Render", ref renderField, w * 0.2f);
+        DoToggle("Depth", ref renderableObj.depthTest, w * 0.2f);
+        DoColor("Color", ref renderableObj.color, w * 0.6f);
+        EditorGUILayout.EndHorizontal();
+    }
+
+    private static void DoToggle(string label, ref bool field, float width)
+    {
+        EditorGUILayout.LabelField(label, GUILayout.Width(width - 10));
+        field = EditorGUILayout.Toggle(field, GUILayout.Width(10));
+        EditorGUILayout.Space();
+    }
+
+    private static void DoColor(string label, ref Color field, float width)
+    {
+        EditorGUILayout.LabelField(label, GUILayout.Width(width * 0.2f));
+        field = EditorGUILayout.ColorField(field, GUILayout.Width(width * 0.8f));
+        EditorGUILayout.Space();
+    }
+}
+#endif
 
 //public static class VectorUtils
 //{

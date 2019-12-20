@@ -177,8 +177,6 @@ MonoBehaviour:
   maxNodesToRender: 150
   showGUI: 1
   toggleGUIKey: 282
-  cameraOffset: {x: 0, y: 4, z: 0}
-  unitsPerSec: 2
 --- !u!4 &101878701
 Transform:
   m_ObjectHideFlags: 0
@@ -238,7 +236,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: df8a24600ec4bee43a589db417fbb8bb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  textureResolution: 1024
   terrainNoise: {fileID: 11400000, guid: d25c74fe2848a2d4ebfb564ad762572b, type: 2}
   debugTexture: 0
 --- !u!1 &583488189
@@ -480,6 +477,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   createPath: 284
+  clearPaths: 286
   smoothness: 0.6
 --- !u!114 &817396428
 MonoBehaviour:
@@ -514,7 +512,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 5
+  m_RootOrder: 3
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &817396430
 MonoBehaviour:
@@ -624,7 +622,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 3
+  m_RootOrder: 4
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1200960924
 PrefabInstance:
@@ -636,7 +634,7 @@ PrefabInstance:
     - target: {fileID: 2667238981618902458, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}
       propertyPath: m_Name
-      value: Quad
+      value: WaterQuad
       objectReference: {fileID: 0}
     - target: {fileID: 2667238981618902458, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}
@@ -681,7 +679,7 @@ PrefabInstance:
     - target: {fileID: 8950750670494312208, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}
       propertyPath: m_RootOrder
-      value: 4
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 8950750670494312208, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}

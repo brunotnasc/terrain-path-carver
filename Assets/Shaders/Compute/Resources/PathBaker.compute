@@ -12,7 +12,7 @@
 #pragma kernel BakePath   CUBIC         ITERATIVE     NO_BLENDING
 #pragma kernel BakePath   CUBIC         ITERATIVE     USE_BLENDING
 
-#pragma kernel ResetTexture
+#pragma kernel ClearTexture
 
 #include "Assets/Shaders/ProceduralTerrain/TerrainInput.cginc"
 //#include "Assets/Shaders/ProceduralTerrain/VectorFeatures.cginc"
@@ -33,33 +33,29 @@ void BakePath(uint3 id : SV_DispatchThreadID)
     float2 heightmapUV = ((float2)id.xy + 0.5) * _TargetTex_TexelSize.xy;
     float2 worldXZPos = ((float2)id.xy / (_TargetTex_TexelSize.zw - 1)) * _TerrainSize.xz;
 
-    float terrainHeight = GetTerrainHeight(heightmapUV, float2(0, 0));
+    float terrainHeight = GetTerrainHeight(heightmapUV);
 
+    float2 dh;
+    float displacement = GetRoadDisplacement(worldXZPos, terrainHeight, dh);
+    
     ///////////////////////////////////////////////////////
-    float2 dh = GetDistanceInCell(worldXZPos, GetHashCell(worldXZPos));
-    dh.y = (dh.y / _TerrainSize.y - 0.5) * 2; /// normalized height
-
-    float roadContrib = smoothstep(
-        _CarvingTransition.x + _CarvingTransition.y + 0.0001,
-        _CarvingTransition.x, 
-        pow(dh.x, _CarvingTransition.w));
-
-    float roadDisplacement = (dh.y - terrainHeight) * roadContrib;
-    float disp = clamp(roadDisplacement, -1, 1);
-
-    /////////////////////////////////////
+    /*
+    
     float displacement = (disp + 1) * 0.5;
 
     float dist = saturate(dh.x / MAX_DISTANCE);
-
+    */
     //uint2 v = GetHashCell(worldXZPos);
 
     //_TargetTex[id.xy] = float4(v.x, v.y, 0, 1);
-    _TargetTex[id.xy] = float4(displacement, dist, dh.y, 0);
+    _TargetTex[id.xy] = float4(0, 0, dh.y, 1);
+    //_TargetTex[id.xy] = float4(displacement, dist, dh.y, 1);
 }
 
+/////////////////////////////////////////////////
+/////////////////////////////////////////////////
 [numthreads(8, 8, 1)]
-void ResetTexture(uint3 id : SV_DispatchThreadID)
+void ClearTexture(uint3 id : SV_DispatchThreadID)
 {
-    _TargetTex[id.xy] = float4(0.5,0.5 , 0, 0);
+    _TargetTex[id.xy] = float4(0.5, 0.5, 0, 1);
 }

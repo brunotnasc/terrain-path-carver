@@ -81,11 +81,13 @@
 
     /////////////// BÉZIER FUNCTIONS
 
-    #define EVAL_CUBIC(type, name) type name(type p0, type p1, type p2, type p3, float t) { \
-    float u = (1 - t); return u*u*u*p0 + 3*t*u*u*p1 + 3*t*t*u*p2 + t*t*t*p3; }
+    #define EVAL_CUBIC(type, name) \
+        type name(type p0, type p1, type p2, type p3, float t) { \
+            float u = (1 - t); return u*u*u*p0 + 3*t*u*u*p1 + 3*t*t*u*p2 + t*t*t*p3; }
 
-    #define EVAL_QUADRATIC(type, name) type name(type p0, type p1, type p2, float t) { \
-    float u = (1 - t); return u*u*p0 + 2*t*u*p1 + t*t*p2; }
+    #define EVAL_QUADRATIC(type, name) \
+        type name(type p0, type p1, type p2, float t) { \
+            float u = (1 - t); return u*u*p0 + 2*t*u*p1 + t*t*p2; }
 
     /// Overloads
     EVAL_CUBIC(float, EvalCubic1D)
@@ -122,8 +124,8 @@
         float p3 = p*p*p;
         float q = kx*(2.0*kx*kx - 3.0*ky) + kz;
         float h = q*q + 4.0*p3;
-        if( h >= 0.0) 
-        { 
+        if( h >= 0.0)
+        {
             h = sqrt(h);
             float2 x = (float2(h, -h) - q) / 2.0;
             float2 uv = sign(x)*pow(abs(x), 1.0/3.0);
@@ -155,7 +157,7 @@
     float4 DistQuadraticIterative(float3 p0, float3 p1, float3 p2, float2 pos, int iterations)
     {
         float4 res = float4(0,0,0, MAX_FLOAT);
-        for(int k = 0; k < iterations; k++) 
+        for(int k = 0; k < iterations; k++)
         {
             float ta = float(k) / float(iterations);
             float tb = float(k + 1) / float(iterations);
@@ -198,13 +200,14 @@
         float distance = MAX_FLOAT;
         float height = 0;
         /// For each Bézier curve
-        for(int i = hashCell.x; i < hashCell.y; i++)
+        for(int i = hashCell.x; i < (hashCell.x + hashCell.y); i++)
         {
             int k = _HashTable[i] * DEGREE;
             float4 res = DIST_FUNCTION(k, worldXZPos, _Iterations);
             float2 h = float2(height, res.y);
             float2 d = float2(res.w, distance);
-            height = dot(h, d*d) / dot(d, d);
+            //height = dot(h, d*d) / dot(d, d);
+            height = res.w < distance ? res.y : height;
             distance = BLEND_FUNCTION(distance, res.w, _BlendFactor);
         }
         return float2(distance, height);
@@ -231,7 +234,7 @@
         // pow(roadInfo.x, _CarvingTransition.w) );
 
         dh = GetDistanceInCell(worldXZPos, GetHashCell(worldXZPos));
-        dh.y = (dh.y / _TerrainSize.y - 0.5) * 2; /// normalized height
+        dh.y = (dh.y / _TerrainSize.y);// - 0.5) * 2; /// normalized height [-1, 1]
 
         float roadContrib = smoothstep(
             _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 

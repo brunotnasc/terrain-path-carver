@@ -47,7 +47,7 @@ public class PathManager : MonoBehaviour
 
     private void OnGUI()
     {
-        GUILayout.BeginArea(new Rect(500, 10, 300, 300), GUI.skin.textField);
+        GUILayout.BeginArea(new Rect(500, 10, 300, 150), GUI.skin.textField);
         pathEditor.DrawGUI();
         GUILayout.EndArea();
     }

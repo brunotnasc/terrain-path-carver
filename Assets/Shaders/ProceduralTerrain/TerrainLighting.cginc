@@ -323,8 +323,8 @@
         float acc = 0;
 
         /// Road
-        // UNITY_BRANCH
-        // if(_DebugSwitch)
+        UNITY_BRANCH
+        if(_DebugSwitch)
         {
             float precomputedDistance = GetDistanceValue(i.uv.xy);
             //float4 roadInfo = GetInfo(i.worldPos.xz).x;

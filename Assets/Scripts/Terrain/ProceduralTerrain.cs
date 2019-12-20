@@ -33,9 +33,9 @@ public class ProceduralTerrain : MonoBehaviour
     public bool showGUI;
     public KeyCode toggleGUIKey = KeyCode.F1;
 
-    [Header("Camera Animation")]
-    public Vector3 cameraOffset;
-    public float unitsPerSec = 2f;
+    //[Header("Camera Animation")]
+    //public Vector3 cameraOffset;
+    //public float unitsPerSec = 2f;
 
     public LODDistances LODDistances { get; private set; }
     public TerrainQuadtree Quadtree { get; private set; }
@@ -47,7 +47,7 @@ public class ProceduralTerrain : MonoBehaviour
     public PathBaker PathBaker { get; private set; }
 
     public RenderTexture Heightmap { get => HeightmapGenerator.HeightmapTexture; }
-    public RenderTexture DisplacementMap { get; private set; }// => PathBaker.DisplacementTexture; }
+    public RenderTexture DisplacementMap { get => PathBaker.DisplacementTexture; }
     public Material TerrainMaterial { get => Renderer.NodeMaterial; }
 
     private void Awake()
@@ -60,34 +60,22 @@ public class ProceduralTerrain : MonoBehaviour
         PathEditor = FindObjectOfType<PathEditor>();
         PathBaker = FindObjectOfType<PathBaker>();
 
-        //PathCreator.Initialize(new Vector2(sizeWorld.x, sizeWorld.z));
-        //PathCreator.OnBezierUpdated += () => SendBezierToGPU(TerrainMaterial);
-        //PathCreator.OnBezierUpdated += PathBaker.BakePath;
-
         NodeMesh = MeshGenerator.GenGridMeshWithSkirt(nodeResolution);
-        LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential); /// Initialize this before the Quadtree
+        /// Initialize the LODDistances before the Quadtree
+        LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential);
         Quadtree.Initialize(this);
         Renderer.Initialize(this);
 
+        HeightmapGenerator.OnTextureCreated += (res) => Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
         HeightmapGenerator.Initialize(heightmapResolution);
-        HeightmapGenerator.OnTextureUpdated += () => Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
-        HeightmapGenerator.OnTextureUpdated += UpdateDisplacementMap;
-        HeightmapGenerator.OnTextureUpdated += () => PathBaker.BakePath(PathManager.paths, this);
+        HeightmapGenerator.OnTextureCreated += (res) => PathBaker.CreateTexture(res);
+        HeightmapGenerator.OnHeighmapGenerated += () => PathBaker.BakePath(PathManager.paths, this);
 
-        DisplacementMap = TextureUtils.CreateRenderTexture(Heightmap.width, Heightmap.height, RenderTextureFormat.ARGBFloat);
+        PathBaker.OnTextureCreated += (res) => Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
+        PathBaker.Initialize(heightmapResolution);
 
-        //PathEditor.OnPathCreated += (p) => PathBaker.ResetTexture(DisplacementMap);
+        //PathEditor.OnPathCreated += (p) => PathBaker.ClearTexture(DisplacementMap);
         //PathEditor.OnPathCreated += (p) => PathBaker.BakePath(new GenericBezierSpline[] { p }, this);
-    }
-
-    private void UpdateDisplacementMap()
-    {
-        if (DisplacementMap == null || DisplacementMap.width != Heightmap.width || DisplacementMap.height != Heightmap.height)
-        {
-            if (DisplacementMap != null) DisplacementMap.Release();
-            DisplacementMap = TextureUtils.CreateRenderTexture(Heightmap.width, Heightmap.height, RenderTextureFormat.ARGBFloat);
-            Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
-        }
     }
 
     private void Start()
@@ -115,7 +103,7 @@ public class ProceduralTerrain : MonoBehaviour
             LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential);
             Quadtree.Reset();
             Renderer.Reset();
-            HeightmapGenerator.UpdateHeightmapTexture(heightmapResolution);
+            HeightmapGenerator.CreateTexture(heightmapResolution);
         }
     }
 
@@ -136,15 +124,14 @@ public class ProceduralTerrain : MonoBehaviour
         nodeResolution = Mathf.Max(nodeResolution, 8);
         //shadowLod = Mathf.Clamp(shadowLod, 0, lodCount - 1);
 
-        //if (Application.isPlaying)
-        //{
-        //    if (Quadtree != null && Quadtree.IsInitialized)
-        //    {
-        //        Quadtree.Root.RecalculateNodeBounds();
-        //        TerrainMaterial.SetVector("_TerrainSize", sizeWorld);
-        //        PathCreator.hashSize = new Vector2(sizeWorld.x, sizeWorld.z);
-        //    }
-        //}
+        if (Application.isPlaying)
+        {
+            if (Quadtree != null && Quadtree.IsInitialized)
+            {
+                Quadtree.Root.RecalculateNodeBounds();
+                TerrainMaterial.SetVector("_TerrainSize", sizeWorld);
+            }
+        }
     }
 
     float accTime = 0f;
@@ -203,8 +190,8 @@ public class ProceduralTerrain : MonoBehaviour
         //GUILayout.Space(10);
         if (GUILayout.Button("Export Maps")) ExportMaps();
 
-        if (GUILayout.Button("Rebake")) PathBaker.BakePath(PathManager.paths.Take(1).ToList(), this);
-        if (GUILayout.Button("Reset")) PathBaker.ResetTexture(DisplacementMap);
+        //if (GUILayout.Button("Rebake")) PathBaker.BakePath(PathManager.paths.Take(1).ToList(), this);
+        //if (GUILayout.Button("Clear")) PathBaker.ClearTexture();
 
         GUILayout.EndArea();
     }

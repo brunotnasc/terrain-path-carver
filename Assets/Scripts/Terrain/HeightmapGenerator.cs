@@ -1,129 +1,54 @@
-﻿using UnityEngine;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
 public class HeightmapGenerator : MonoBehaviour
 {
-    public int textureResolution = 128;
     public NoiseSettings terrainNoise;
-    //public NoiseSettings detailTexNoise;
-
-    public RenderTexture HeightmapTexture { get; private set; }
-
-    private ComputeShader fBmGenerator;
-    //private ComputeShader imageFilters;
-    //private ComputeShader eroder;
-    private int fillTextureKernel;
-
-    //private int unsharpMaskingKernel;
-    //private int sharpenKernel;
-    //private int contrastKernel;
-    //private int erodeTerrainKernel;
-
-    //public int erosionIterations = 10000;
-    //public int erosionDropSteps = 30;
-
-    [Space]
-    //[Range(-5, 5)]
-    //public float contrast;
-
     [Space]
     public bool debugTexture;
 
-    public System.Action OnTextureUpdated { get; set; }
+    public RenderTexture HeightmapTexture { get; private set; }
+    public System.Action<int> OnTextureCreated { get; set; }
+    public System.Action OnHeighmapGenerated { get; set; }
+
+    private ComputeShader fBmGenerator;
+    private int fillTextureKernel;
 
     public void Initialize(int resolution)
     {
-        terrainNoise.OnValuesUpdated += UpdateHeightmapTexture;
-
         fBmGenerator = Resources.Load<ComputeShader>("fBmGenerator");
         fillTextureKernel = fBmGenerator.FindKernel("FillTexture");
-
-        //imageFilters = Resources.Load<ComputeShader>("ImageFilters");
-        //unsharpMaskingKernel = imageFilters.FindKernel("UnsharpMasking");
-        //sharpenKernel = imageFilters.FindKernel("Sharpen");
-        //contrastKernel = imageFilters.FindKernel("Contrast");
-
-        //eroder = Resources.Load<ComputeShader>("TerrainErosion");
-        //erodeTerrainKernel = eroder.FindKernel("ErodeTerrain");
-
-        textureResolution = resolution;
-        HeightmapTexture = TextureUtils.CreateRenderTexture(textureResolution, textureResolution, RenderTextureFormat.ARGBFloat);
+        CreateTexture(resolution);
+        terrainNoise.OnValuesUpdated += GenerateHeightmap;
     }
 
-    private void Start()
+    public void CreateTexture(int resolution)
     {
-        //UpdateHeightmapTexture();
-    }
-
-    public void UpdateHeightmapTexture(int resolution)
-    {
-        if (HeightmapTexture.width != resolution)
+        if (HeightmapTexture == null || HeightmapTexture.width != resolution || HeightmapTexture.height != resolution)
         {
-            textureResolution = resolution;
-            HeightmapTexture.Release();
-            HeightmapTexture = TextureUtils.CreateRenderTexture(textureResolution, textureResolution, RenderTextureFormat.ARGBFloat);
+            if (HeightmapTexture != null) HeightmapTexture.Release();
+            HeightmapTexture = TextureUtils.CreateRenderTexture(resolution, resolution, RenderTextureFormat.ARGBFloat);
+            OnTextureCreated?.Invoke(resolution);
         }
-
-        UpdateHeightmapTexture();
+        else
+        {
+            Debug.Log("Heightmap texture already created.");
+        }
     }
 
-    public void UpdateHeightmapTexture()
+    public void GenerateHeightmap()
     {
+        int w = HeightmapTexture.width;
+        int h = HeightmapTexture.height;
         SetNoiseParameters(fBmGenerator, terrainNoise);
         fBmGenerator.SetTexture(fillTextureKernel, "_TargetTex", HeightmapTexture);
-        fBmGenerator.SetInt("_TexResolution", textureResolution);
-        int gsz = Mathf.CeilToInt(textureResolution / 8f);
-        fBmGenerator.Dispatch(fillTextureKernel, gsz, gsz, 1);
+        fBmGenerator.SetVector("_TexResolution", new Vector2(w, h));
 
-        Debug.Log("Heightmap texture updated.");
-
-        OnTextureUpdated?.Invoke();
+        int gsx = Mathf.CeilToInt(w / 8f);
+        int gsy = Mathf.CeilToInt(h / 8f);
+        fBmGenerator.Dispatch(fillTextureKernel, gsx, gsy, 1);
+        OnHeighmapGenerated?.Invoke();
     }
-
-    //public void UnsharpMaskingFilter()
-    //{
-    //    int gsz = Mathf.CeilToInt(textureResolution / 8f);
-    //    imageFilters.Dispatch(unsharpMaskingKernel, gsz, gsz, 1);
-
-    //    Debug.Log("Unsharp Masking filter applied.");
-
-    //    OnTextureUpdated?.Invoke();
-    //}
-
-    //public void SharpenFilter()
-    //{
-    //    int gsz = Mathf.CeilToInt(textureResolution / 8f);
-    //    imageFilters.Dispatch(sharpenKernel, gsz, gsz, 1);
-
-    //    Debug.Log("Sharpen filter applied.");
-
-    //    OnTextureUpdated?.Invoke();
-    //}
-
-    //public void ContrastFilter()
-    //{
-    //    imageFilters.SetFloat("_ContrastValue", contrast);
-
-    //    int gsz = Mathf.CeilToInt(textureResolution / 8f);
-    //    imageFilters.Dispatch(contrastKernel, gsz, gsz, 1);
-
-    //    Debug.Log("Sharpen filter applied.");
-
-    //    OnTextureUpdated?.Invoke();
-    //}
-
-    //public void ErodeHeightmap()
-    //{
-    //    eroder.SetInt("_Iterations", erosionIterations);
-    //    eroder.SetInt("_DropSteps", erosionDropSteps);
-
-    //    int gsz = Mathf.CeilToInt(textureResolution / 8f);
-    //    eroder.Dispatch(erodeTerrainKernel, gsz, gsz, 1);
-
-    //    //Debug.Log("Heightmap texture sharpened.");
-
-    //    OnTextureUpdated?.Invoke();
-    //}
 
     public static void SetNoiseParameters(ComputeShader compute, NoiseSettings parameters)
     {
@@ -147,17 +72,7 @@ public class HeightmapGenerator : MonoBehaviour
 
     private void OnApplicationQuit()
     {
-        HeightmapTexture?.Release();
-    }
-
-    private void OnValidate()
-    {
-        textureResolution = Mathf.Clamp(textureResolution, 1, 4096);
-
-        if (Application.isPlaying && HeightmapTexture != null)
-        {
-            UpdateHeightmapTexture(textureResolution);
-        }
+        if (HeightmapTexture != null) HeightmapTexture.Release();
     }
 }
 
@@ -169,38 +84,13 @@ public class HeightmapGeneratorEditor : UnityEditor.Editor
     {
         base.OnInspectorGUI();
 
-        if (!Application.isPlaying) return;
-
-        GUILayout.Space(10f);
-
-        if (GUILayout.Button("Regenerate"))
+        if (Application.isPlaying)
         {
-            (target as HeightmapGenerator).UpdateHeightmapTexture();
+            if (GUILayout.Button("Generate"))
+            {
+                (target as HeightmapGenerator).GenerateHeightmap();
+            }
         }
-
-        //GUILayout.Space(5f);
-
-        //if (GUILayout.Button("Unsharp Masking"))
-        //{
-        //    (target as HeightmapGenerator).SharpenFilter();
-        //}
-
-        //if (GUILayout.Button("Sharpen"))
-        //{
-        //    (target as HeightmapGenerator).UnsharpMaskingFilter();
-        //}
-
-        //if (GUILayout.Button("Contrast"))
-        //{
-        //    (target as HeightmapGenerator).ContrastFilter();
-        //}
-
-        GUILayout.Space(5f);
-
-        //if (GUILayout.Button("Erode"))
-        //{
-        //    (target as HeightmapGenerator).ErodeHeightmap();
-        //}
     }
 }
 #endif

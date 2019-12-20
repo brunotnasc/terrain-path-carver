@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -11,20 +10,39 @@ public class PathBaker : MonoBehaviour
     public bool analyticalDistance = true;
     public float blendFactor = 0.1f;
     public int iterations = 20;
+    [Space]
     public bool debugTexture;
+
+    public RenderTexture DisplacementTexture { get; private set; }
+    public System.Action<int> OnTextureCreated { get; set; }
+    public System.Action OnPathBaked { get; set; }
 
     private ComputeBuffer controlPointsBuffer;
     private ComputeBuffer hashBuffer;
     private ComputeBuffer hashTableBuffer;
     private ComputeShader pathBakerCompute;
-    private int resetTextureKernel;
+    private int clearTextureKernel;
 
-    public System.Action OnPathBaked { get; set; }
-
-    private void Start()
+    public void Initialize(int resolution)
     {
         pathBakerCompute = Resources.Load<ComputeShader>("PathBaker");
-        resetTextureKernel = pathBakerCompute.FindKernel("ResetTexture");
+        clearTextureKernel = pathBakerCompute.FindKernel("ClearTexture");
+        CreateTexture(resolution);
+    }
+
+    public void CreateTexture(int resolution)
+    {
+        if (DisplacementTexture == null || DisplacementTexture.width != resolution || DisplacementTexture.height != resolution)
+        {
+            if (DisplacementTexture != null) DisplacementTexture.Release();
+            DisplacementTexture = TextureUtils.CreateRenderTexture(resolution, resolution, RenderTextureFormat.ARGBFloat);
+            ClearTexture();
+            OnTextureCreated?.Invoke(resolution);
+        }
+        else
+        {
+            Debug.Log("Displacement texture already created.");
+        }
     }
 
     public void BakePath(IList<GenericBezierSpline> paths, ProceduralTerrain terrain)
@@ -33,13 +51,13 @@ public class PathBaker : MonoBehaviour
 
         List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths);
         SendPathDataToGPU(quadratic2DPaths);
-        SendHashDataToGPU(paths.Sum(p => p.vertexList.Count - 1));
+        SendHashDataToGPU(quadratic2DPaths.Sum(p => p.vertexList.Count - 1));
 
-        int kernel = 3;// (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
-        UpdateParameters(kernel, terrain);
+        int kernel = (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
+        SetBakeParameters(kernel, terrain);
 
-        int gx = Mathf.CeilToInt(terrain.DisplacementMap.width / 8f);
-        int gy = Mathf.CeilToInt(terrain.DisplacementMap.height / 8f);
+        int gx = Mathf.CeilToInt(DisplacementTexture.width / 8f);
+        int gy = Mathf.CeilToInt(DisplacementTexture.height / 8f);
         pathBakerCompute.Dispatch(kernel, gx, gy, 1);
         OnPathBaked?.Invoke();
     }
@@ -97,14 +115,14 @@ public class PathBaker : MonoBehaviour
         hashTableBuffer.SetData(hashTable);
     }
 
-    private void UpdateParameters(int kernel, ProceduralTerrain terrain)
+    private void SetBakeParameters(int kernel, ProceduralTerrain terrain)
     {
-        int w = terrain.DisplacementMap.width;
-        int h = terrain.DisplacementMap.height;
+        int w = DisplacementTexture.width;
+        int h = DisplacementTexture.height;
         Debug.Assert(w == terrain.Heightmap.width && h == terrain.Heightmap.height, "Textures have different resolutions!");
 
         /// Set shader parameters
-        pathBakerCompute.SetTexture(kernel, "_TargetTex", terrain.DisplacementMap);
+        pathBakerCompute.SetTexture(kernel, "_TargetTex", DisplacementTexture);
         pathBakerCompute.SetTexture(kernel, "_HeightMap", terrain.Heightmap);
         pathBakerCompute.SetBuffer(kernel, "_CtrlPts", controlPointsBuffer);
         pathBakerCompute.SetBuffer(kernel, "_Hash", hashBuffer);
@@ -117,18 +135,44 @@ public class PathBaker : MonoBehaviour
         pathBakerCompute.SetFloat("_PolyBlendFactor", blendFactor);
     }
 
-    public void ResetTexture(RenderTexture displacementTexture)
+    public void ClearTexture()
     {
-        pathBakerCompute.SetTexture(resetTextureKernel, "_TargetTex", displacementTexture);
-        int gx = Mathf.CeilToInt(displacementTexture.width / 8f);
-        int gy = Mathf.CeilToInt(displacementTexture.height / 8f);
-        pathBakerCompute.Dispatch(resetTextureKernel, gx, gy, 1);
+        pathBakerCompute.SetTexture(clearTextureKernel, "_TargetTex", DisplacementTexture);
+        int gx = Mathf.CeilToInt(DisplacementTexture.width / 8f);
+        int gy = Mathf.CeilToInt(DisplacementTexture.height / 8f);
+        pathBakerCompute.Dispatch(clearTextureKernel, gx, gy, 1);
     }
 
     private void OnApplicationQuit()
     {
+        if (DisplacementTexture != null) DisplacementTexture.Release();
         controlPointsBuffer?.Release();
         hashBuffer?.Release();
         hashTableBuffer?.Release();
     }
 }
+
+#if UNITY_EDITOR
+[UnityEditor.CustomEditor(typeof(PathBaker))]
+public class PathBakerEditor : UnityEditor.Editor
+{
+    public override void OnInspectorGUI()
+    {
+        base.OnInspectorGUI();
+
+        if (Application.isPlaying)
+        {
+            if (GUILayout.Button("Bake"))
+            {
+                PathManager pm = FindObjectOfType<PathManager>();
+                ProceduralTerrain pt = FindObjectOfType<ProceduralTerrain>();
+                (target as PathBaker).BakePath(pm.paths, pt);
+            }
+            if (GUILayout.Button("Clear"))
+            {
+                (target as PathBaker).ClearTexture();
+            }
+        }
+    }
+}
+#endif

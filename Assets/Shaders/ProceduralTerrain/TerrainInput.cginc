@@ -257,7 +257,7 @@
 
     float GetDisplacedHeight(float3 worldPos, float2 posXZOffset, float2 heightmapUV, float2 uvOffset)
     {
-        float isSkirt = worldPos.y == 0.0;
+        float isSkirt = worldPos.y <= 0.0;
 
         UNITY_BRANCH
         if(isSkirt)

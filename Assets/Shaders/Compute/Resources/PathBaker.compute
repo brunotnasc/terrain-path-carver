@@ -1,6 +1,6 @@
 ﻿// *************************************** //
 // Author: Bruno Torres do Nascimento
-// Last modified: Jun 30 2019
+// Last modified: --- -- 2019
 // *************************************** //
 
 ////////////// Bit mask |      2      |      1      |      0      |
@@ -15,7 +15,6 @@
 #pragma kernel ClearTexture
 
 #include "Assets/Shaders/ProceduralTerrain/TerrainInput.cginc"
-//#include "Assets/Shaders/ProceduralTerrain/VectorFeatures.cginc"
 
 ///////////////////////// VARIABLES //////////
 
@@ -35,21 +34,9 @@ void BakePath(uint3 id : SV_DispatchThreadID)
 
     float terrainHeight = GetTerrainHeight(heightmapUV);
 
-    float2 dh;
-    float displacement = GetRoadDisplacement(worldXZPos, terrainHeight, dh);
-    
-    ///////////////////////////////////////////////////////
-    /*
-    
-    float displacement = (disp + 1) * 0.5;
-
-    float dist = saturate(dh.x / MAX_DISTANCE);
-    */
-    //uint2 v = GetHashCell(worldXZPos);
-
-    //_TargetTex[id.xy] = float4(v.x, v.y, 0, 1);
-    _TargetTex[id.xy] = float4(0, 0, dh.y, 1);
-    //_TargetTex[id.xy] = float4(displacement, dist, dh.y, 1);
+    float3 dhc;
+    float displacement = (GetRoadDisplacement(worldXZPos, terrainHeight, dhc) + 1) * 0.5;    
+    _TargetTex[id.xy] = float4(displacement, dhc.x / MAX_DISTANCE, dhc.yz);
 }
 
 /////////////////////////////////////////////////

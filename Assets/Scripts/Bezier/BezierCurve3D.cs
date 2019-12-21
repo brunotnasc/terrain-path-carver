@@ -92,6 +92,36 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
                 handleList.Add((p1 + p2) * 0.5f);
             }
         }
+
+        FixHandleHeights();
+    }
+
+    private void FixHandleHeights()
+    {
+        for (int i = 0; i < (vertexList.Count - 2); i++)
+        {
+            Vector3 vertex = vertexList[i + 1];
+            Vector3 prevHandle = handleList[i];
+            Vector3 nextHandle = handleList[i + 1];
+
+            float dA = (vertex - prevHandle).XZ().magnitude;
+            float dB = (nextHandle - vertex).XZ().magnitude;
+
+            Vector2 A = (new Vector2(dA, vertex.y - prevHandle.y)).normalized;
+            Vector2 B = (new Vector2(dB, nextHandle.y - vertex.y)).normalized;
+
+            float AxB = MathUtils.Cross2D(A, B);
+            if (System.Math.Abs(AxB) < MY_EPSILON)
+            {
+                /// Handles are aligned
+                continue;
+            }
+
+            float acos = Mathf.Acos(A.x);
+            float yA = Mathf.Tan(acos * Mathf.Sign(A.y)) * dB;
+            nextHandle.y = vertex.y + yA;
+            handleList[i + 1] = nextHandle;
+        }
     }
 }
 

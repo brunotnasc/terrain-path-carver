@@ -17,6 +17,11 @@ public abstract class RenderableLine<T> where T : struct
     public bool renderLine;
     //public Vector3 canvasPlaneNormal = Vector3.up;
 
+    public Vector3 position = Vector3.zero;
+    public Vector3 scale = Vector3.one;
+    public Quaternion rotation = Quaternion.identity;
+    public Matrix4x4 TRS { get => Matrix4x4.TRS(position, rotation, scale); }
+
     public readonly RenderableObject line;
     public readonly RenderableObject vertex;
 
@@ -29,8 +34,9 @@ public abstract class RenderableLine<T> where T : struct
     public virtual void Render()
     {
         if (!isActive) return;
-        if (renderLine && line.mesh != null) line.RenderNow();
-        if (renderVertex && vertex.mesh != null) vertex.RenderNow();
+
+        if (renderLine && line.mesh != null) line.RenderNow(TRS);
+        if (renderVertex && vertex.mesh != null) vertex.RenderNow(TRS);
     }
 
     public abstract void PushVertex(T vertex);

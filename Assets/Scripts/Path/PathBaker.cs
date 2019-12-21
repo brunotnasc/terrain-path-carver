@@ -49,7 +49,7 @@ public class PathBaker : MonoBehaviour
     {
         if (paths == null || paths.Count == 0) return;
 
-        List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths);
+        List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths.Where(p => p.isActive));
         SendPathDataToGPU(quadratic2DPaths);
         SendHashDataToGPU(quadratic2DPaths.Sum(p => p.vertexList.Count - 1));
 
@@ -62,7 +62,7 @@ public class PathBaker : MonoBehaviour
         OnPathBaked?.Invoke();
     }
 
-    private List<QuadraticBezierSpline> GetAsQuadratic(IList<GenericBezierSpline> paths)
+    private List<QuadraticBezierSpline> GetAsQuadratic(IEnumerable<GenericBezierSpline> paths)
     {
         /// Short way
         return paths.Select(p => p is QuadraticBezierSpline ? p as QuadraticBezierSpline : new QuadraticBezierSpline3D(p as CubicBezierSpline3D)).ToList();

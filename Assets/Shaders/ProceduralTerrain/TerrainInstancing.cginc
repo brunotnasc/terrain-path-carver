@@ -22,7 +22,7 @@
             unity_ObjectToWorld._11_21_31_41 = float4(scale.x, 0, 0, 0);
             unity_ObjectToWorld._12_22_32_42 = float4(0, scale.y, 0, 0);
             unity_ObjectToWorld._13_23_33_43 = float4(0, 0, scale.z, 0);
-            unity_ObjectToWorld._14_24_34_44 = float4(pos.xyz, 1);// - float4(_OriginOffset, 0);
+            unity_ObjectToWorld._14_24_34_44 = float4(pos.xyz, 1);
             
             unity_WorldToObject = unity_ObjectToWorld;
             unity_WorldToObject._11_22_33 = 1 / unity_WorldToObject._11_22_33;

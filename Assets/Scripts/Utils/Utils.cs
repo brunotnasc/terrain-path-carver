@@ -53,6 +53,7 @@ public static class EditorUtils
     {
         if (s == null) return;
 
+        DoOffsetLayout(s);
         DoPathElementLayout("Curves", ref s.renderCurve, s.curve);
         DoPathElementLayout("Anchors", ref s.renderVertex, s.vertex);
         DoPathElementLayout("Handle", ref s.renderHandle, s.handle);
@@ -65,6 +66,15 @@ public static class EditorUtils
             CubicBezierSpline c = s as CubicBezierSpline;
             DoPathElementLayout("Reflection Points", ref c.renderInflectionPoint, c.inflectionPoint);
         }
+    }
+
+    private static void DoOffsetLayout(GenericBezierSpline s)
+    {
+        EditorGUILayout.BeginHorizontal();
+        EditorGUI.indentLevel++;
+        s.position = EditorGUILayout.Vector3Field("Offset", s.position);
+        EditorGUI.indentLevel--;
+        EditorGUILayout.EndHorizontal();
     }
 
     private static void DoPathElementLayout(string label, ref bool renderField, RenderableObject renderableObj)

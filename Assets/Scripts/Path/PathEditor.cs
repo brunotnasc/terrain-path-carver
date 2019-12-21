@@ -197,6 +197,7 @@ public class PathEditor : MonoBehaviour
         CheckIfActionIsValid(Action.Insert);
         Vector3 pos = positionSampler.LastSampledPosition;
         throw new System.NotImplementedException();
+        currentPath.UpdateMeshes(anchorSize);
         OnAction?.Invoke(currentPath, currentMode, Action.Insert);
     }
 
@@ -212,6 +213,7 @@ public class PathEditor : MonoBehaviour
     {
         CheckIfActionIsValid(Action.Remove);
         throw new System.NotImplementedException();
+        currentPath.UpdateMeshes(anchorSize);
         OnAction?.Invoke(currentPath, currentMode, Action.Remove);
     }
 

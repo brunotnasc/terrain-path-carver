@@ -34,7 +34,7 @@
     float _CarvingEnabled;
     float _Carving;
     float _LateralSmoothing;
-    float4 _CarvingTransition;
+    float4 _CarvingTransition; /// x: width | y: smoothing | z: unused | w: power
     float _BlendFactor;
     int _Iterations;
 
@@ -207,16 +207,15 @@
             float2 h = float2(height, res.y);
             float2 d = float2(res.w, distance);
             //height = dot(h, d*d) / dot(d, d);
+            //height = BLEND_FUNCTION(height, res.y, _BlendFactor);
             height = res.w < distance ? res.y : height;
             distance = BLEND_FUNCTION(distance, res.w, _BlendFactor);
         }
         return float2(distance, height);
     }
 
-    float GetRoadDisplacement(float2 worldXZPos, float terrainHeight, out float2 dh)
+    float GetRoadDisplacement(float2 worldXZPos, float terrainHeight, out float3 dhc)
     {
-        // roadInfo = float4(0,0,0,0);
-        // return 0;
         // UNITY_BRANCH
         //if(!_CarvingEnabled)
         //{
@@ -224,26 +223,16 @@
             //return 0;
         //}
 
-        // roadInfo = GetInfo(worldXZPos);
-        // float3 bezierPoint = EvalCubicBezier(roadInfo.z * 3, roadInfo.w);
-        // float bezierHeight = (bezierPoint.y / _TerrainSize.y - 0.5) * 2;
-        
-        // float roadContrib = smoothstep(
-        // _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 
-        // _CarvingTransition.x, 
-        // pow(roadInfo.x, _CarvingTransition.w) );
+        dhc.xy = GetDistanceInCell(worldXZPos, GetHashCell(worldXZPos));
+        dhc.y = ((dhc.y / _TerrainSize.y) - 0.5) * 2; /// normalized height
 
-        dh = GetDistanceInCell(worldXZPos, GetHashCell(worldXZPos));
-        dh.y = (dh.y / _TerrainSize.y);// - 0.5) * 2; /// normalized height [-1, 1]
+        dhc.z = smoothstep(
+            _CarvingTransition.x * 0.5 + _CarvingTransition.y + 0.0001,
+            _CarvingTransition.x * 0.5, 
+            pow(dhc.x, _CarvingTransition.w));
 
-        float roadContrib = smoothstep(
-            _CarvingTransition.x + _CarvingTransition.y + 0.0001,// * _RoadTransition.z, 
-            _CarvingTransition.x, 
-            pow(dh.x, _CarvingTransition.w));
-
-        float roadDisplacement = (dh.y - terrainHeight) * roadContrib;
+        float roadDisplacement = (dhc.y - terrainHeight) * dhc.z;
         return clamp(roadDisplacement, -1, 1);
-        //return roadDisplacement;
     }
 
 #endif

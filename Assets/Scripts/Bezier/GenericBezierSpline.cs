@@ -239,11 +239,11 @@ public abstract class GenericBezierSpline : RenderableLine<Vector3>
     {
         base.Render();
         if (!isActive) return;
-        if (renderControlPolygon && controlPolygon.mesh != null) controlPolygon.RenderNow();
-        if (renderHandleLine && handleLine.mesh != null) handleLine.RenderNow();
-        if (renderCurve && curve.mesh != null) curve.RenderNow();
-        if (renderHandle && handle.mesh != null) handle.RenderNow();
-        if (renderMiddlePoint && middlePoint.mesh != null) middlePoint.RenderNow();
+        if (renderControlPolygon && controlPolygon.mesh != null) controlPolygon.RenderNow(TRS);
+        if (renderHandleLine && handleLine.mesh != null) handleLine.RenderNow(TRS);
+        if (renderCurve && curve.mesh != null) curve.RenderNow(TRS);
+        if (renderHandle && handle.mesh != null) handle.RenderNow(TRS);
+        if (renderMiddlePoint && middlePoint.mesh != null) middlePoint.RenderNow(TRS);
     }
 
     protected void ValidateCurveIndex(int curveIndex)
@@ -400,7 +400,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     {
         base.Render();
         if (!isActive) return;
-        if (renderInflectionPoint && inflectionPoint.mesh != null) inflectionPoint.RenderNow();
+        if (renderInflectionPoint && inflectionPoint.mesh != null) inflectionPoint.RenderNow(TRS);
     }
 
     /// <summary>

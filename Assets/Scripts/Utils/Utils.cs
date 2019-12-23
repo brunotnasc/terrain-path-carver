@@ -23,6 +23,30 @@ public static class MathUtils
     {
         return a.x * b.y - a.y * b.x;
     }
+
+    public struct Matrix3x2
+    {
+        float[,] values;
+
+        public Matrix3x2(Vector3 a, Vector3 b)
+        {
+            values = new float[3, 2];
+            values[0, 0] = a.x;
+            values[1, 0] = a.y;
+            values[2, 0] = a.z;
+            values[0, 1] = b.x;
+            values[1, 1] = b.y;
+            values[2, 1] = b.z;
+        }
+
+        public static Vector2 operator *(Vector3 vec, Matrix3x2 mat)
+        {
+            return new Vector2(
+                vec.x * mat.values[0, 0] + vec.y * mat.values[1, 0] + vec.z * mat.values[2, 0],
+                vec.x * mat.values[0, 1] + vec.y * mat.values[1, 1] + vec.z * mat.values[2, 1]);
+
+        }
+    }
 }
 
 public static class TextureUtils

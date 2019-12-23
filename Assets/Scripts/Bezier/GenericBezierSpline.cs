@@ -299,17 +299,27 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     protected override Vector3[] GetCoefficients(int curveIndex)
     {
         ValidateCurveIndex(curveIndex);
-
         Vector3 p0 = vertexList[curveIndex];
         Vector3 p1 = handleList[curveIndex * 2];
         Vector3 p2 = handleList[curveIndex * 2 + 1];
         Vector3 p3 = vertexList[curveIndex + 1];
+        return GetCoefficients(p0, p1, p2, p3);
+    }
 
+    protected Vector3[] GetCoefficients(Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3)
+    {
         Vector3 coefA = 3 * (p1 - p2) + p3 - p0;
         Vector3 coefB = 3 * (p0 - 2 * p1 + p2);
         Vector3 coefC = 3 * (p1 - p0);
-
         return new Vector3[] { coefA, coefB, coefC, p0 };
+    }
+
+    protected Vector2[] GetCoefficients(Vector2 p0, Vector2 p1, Vector2 p2, Vector2 p3)
+    {
+        Vector2 coefA = 3 * (p1 - p2) + p3 - p0;
+        Vector2 coefB = 3 * (p0 - 2 * p1 + p2);
+        Vector2 coefC = 3 * (p1 - p0);
+        return new Vector2[] { coefA, coefB, coefC, p0 };
     }
 
     /// <summary>
@@ -408,7 +418,8 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     /// NOTE: for 3D curves, only the inflection points in the XZ plane are considered.
     /// </summary>
     /// <param name="curveIndex">Index of the curve to be split.</param>
-    public abstract void SplitCurveAtInflectionPoint(int curveIndex);
+    /// <returns>The number of splits.</returns>
+    public abstract int SplitCurveAtInflectionPoint(int curveIndex);
 
     /// <summary>
     /// Splits the curve at the position defined by the parameter <paramref name="t"/>, with <paramref name="t"/> in the range [0, 1]. Creates one new anchor/vertex and two new handles.

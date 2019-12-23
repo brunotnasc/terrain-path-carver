@@ -14,7 +14,7 @@ public class CubicBezierSpline3D : CubicBezierSpline
     : base(curveColor, controlPointColor, smoothness, continuity) { }
     #endregion
 
-    public float[] GetInflectionPointsXZOnly(int curveIndex)
+    public float[] GetInflectionPointsXZPlane(int curveIndex)
     {
         try
         {
@@ -24,22 +24,110 @@ public class CubicBezierSpline3D : CubicBezierSpline
         catch (System.Exception) { return new float[0]; }
     }
 
+    public float[] GetInflectionPointsYAxis(int curveIndex)
+    {
+        ValidateCurveIndex(curveIndex);
+        Vector3 p0 = vertexList[curveIndex];
+        Vector3 p1 = handleList[curveIndex * 2];
+        Vector3 p2 = handleList[curveIndex * 2 + 1];
+        Vector3 p3 = vertexList[curveIndex + 1];
+
+        Vector3 u = (p3 - p0).normalized;
+        MathUtils.Matrix3x2 mat = new MathUtils.Matrix3x2(u, Vector3.up);
+        Vector2 a = Vector2.zero;
+        Vector2 b = (p1 - p0) * mat;
+        Vector2 c = (p2 - p0) * mat;
+        Vector2 d = (p3 - p0) * mat;
+
+        try
+        {
+            Vector2[] coefs = GetCoefficients(a, b, c, d);
+            return GetInflectionPoints(coefs[0], coefs[1], coefs[2]);
+        }
+        catch (System.Exception) { return new float[0]; }
+    }
+
     public override float[] GetInflectionPoints(int curveIndex)
     {
-        Vector3[] coefs = GetCoefficients(curveIndex);
+        //Vector3[] coefs = GetCoefficients(curveIndex);
         List<float> infPts = new List<float>();
-        try { infPts.AddRange(GetInflectionPoints(coefs[0].XY(), coefs[1].XY(), coefs[2].XY())); } catch (System.Exception) { }
-        try { infPts.AddRange(GetInflectionPoints(coefs[0].XZ(), coefs[1].XZ(), coefs[2].XZ())); } catch (System.Exception) { }
-        try { infPts.AddRange(GetInflectionPoints(coefs[0].YZ(), coefs[1].YZ(), coefs[2].YZ())); } catch (System.Exception) { }
+        try { infPts.AddRange(GetInflectionPointsXZPlane(curveIndex)); } catch (System.Exception) { }
+        try { infPts.AddRange(GetInflectionPointsYAxis(curveIndex)); } catch (System.Exception) { }
+        //try { infPts.AddRange(GetInflectionPoints(coefs[0].XY(), coefs[1].XY(), coefs[2].XY())); } catch (System.Exception) { }
+        //try { infPts.AddRange(GetInflectionPoints(coefs[0].XZ(), coefs[1].XZ(), coefs[2].XZ())); } catch (System.Exception) { }
+        //try { infPts.AddRange(GetInflectionPoints(coefs[0].YZ(), coefs[1].YZ(), coefs[2].YZ())); } catch (System.Exception) { }
         return infPts.ToArray();
     }
 
-    public override void SplitCurveAtInflectionPoint(int curveIndex)
+    public override int SplitCurveAtInflectionPoint(int curveIndex)
     {
+        //float[] infPts = GetInflectionPointsXZPlane(curveIndex);
+
+        List<float> infPts = new List<float>();
+        try { infPts.AddRange(GetInflectionPointsXZPlane(curveIndex)); } catch (System.Exception) { }
+        if (infPts.Count > 1) throw new System.Exception("There should be only one inflection point! (XZ)");
+        try { infPts.AddRange(GetInflectionPointsYAxis(curveIndex)); } catch (System.Exception) { }
+        if (infPts.Count > 2) throw new System.Exception("There should be only one inflection point! (Y)");
+
+
+
+
+
+        //float t; // = infPts.Length > 1 ? ((infPts[0] + infPts[1]) * 0.5f) : infPts[0];
+        //int splits = 0;
+        //if (infPts.Length > 1)
+        //{
+        //    Debug.LogError("There should be only one inflection point! (XZ)");
+        //    t = (infPts[0] + infPts[1]) * 0.5f;
+        //    SplitCurveAt(curveIndex, t);
+        //    splits++;
+        //}
+        //else if (infPts.Length > 0)
+        //{
+        //    t = infPts[0];
+        //    SplitCurveAt(curveIndex, t);
+        //    splits++;
+        //}
+
+        //for (int i = curveIndex; i <= (curveIndex + splits); i++)
+        //{
+        //    infPts = GetInflectionPointsYAxis(i);
+        //    if (infPts.Length > 1)
+        //    {
+        //        Debug.LogError("There should be only one inflection point! (Y)");
+        //        t = (infPts[0] + infPts[1]) * 0.5f;
+        //        SplitCurveAt(i, t);
+        //        splits++;
+        //    }
+        //    else if (infPts.Length > 0)
+        //    {
+        //        t = infPts[0];
+        //        SplitCurveAt(i, t);
+        //        splits++;
+        //    }
+        //}
+
+        SplitCurveAt(curveIndex, infPts[0]);
+
+        if (infPts.Count > 1)
+        {
+            if (infPts[1] < infPts[0])
+            {
+                SplitCurveAt(curveIndex, infPts[1] / infPts[0]);
+            }
+            else
+            {
+                SplitCurveAt(curveIndex + 1, (infPts[1] - infPts[0]) / (1f - infPts[0]));
+            }
+        }
+
+
+        return infPts.Count;
+
         /// 3D curve are split in the XZ plane by default, because all the inflection points (XZ, XY, YZ) would rarely coincide, anyway.
-        float[] infPts = GetInflectionPointsXZOnly(curveIndex);
-        float t = infPts.Length > 1 ? ((infPts[0] + infPts[1]) * 0.5f) : infPts[0];
-        SplitCurveAt(curveIndex, t);
+        //float[] infPts = GetInflectionPointsXZPlane(curveIndex);
+        //float t = infPts.Length > 1 ? ((infPts[0] + infPts[1]) * 0.5f) : infPts[0];
+        //SplitCurveAt(curveIndex, t);
     }
 }
 
@@ -67,12 +155,13 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
 
         int curveCount = tmpCubic.vertexList.Count - 1;
+        int splitCount = 0;
         for (int i = 0; i < curveCount; i++)
         {
             /// Times 2 because the curves are being split in two, so the curve index is actually higher
-            try { tmpCubic.SplitCurveAtInflectionPoint(i * 2); }
+            try { splitCount += tmpCubic.SplitCurveAtInflectionPoint(i + splitCount); }
             /// If there are no inflection points, split at the middle
-            catch (System.Exception) { tmpCubic.SplitCurveAt(i * 2, 0.5f); }
+            catch (System.Exception) { } //tmpCubic.SplitCurveAt(i * 2, 0.5f); }
         }
 
         vertexList.AddRange(tmpCubic.vertexList);
@@ -104,10 +193,10 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
             Vector3 prevHandle = handleList[i];
             Vector3 nextHandle = handleList[i + 1];
 
-            float dA = (vertex - prevHandle).XZ().magnitude;
+            float dA = -(prevHandle - vertex).XZ().magnitude;
             float dB = (nextHandle - vertex).XZ().magnitude;
 
-            Vector2 A = (new Vector2(dA, vertex.y - prevHandle.y)).normalized;
+            Vector2 A = (new Vector2(dA, prevHandle.y - vertex.y)).normalized;
             Vector2 B = (new Vector2(dB, nextHandle.y - vertex.y)).normalized;
 
             float AxB = MathUtils.Cross2D(A, B);
@@ -117,9 +206,16 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
                 continue;
             }
 
-            float acos = Mathf.Acos(A.x);
-            float yA = Mathf.Tan(acos * Mathf.Sign(A.y)) * dB;
+            float angleA = Mathf.Acos(-A.x) * Mathf.Sign(-A.y);
+            float angleB = Mathf.Acos(-B.x) * Mathf.Sign(-B.y);
+            float yB = Mathf.Tan(angleB) * dA;
+            float yA = Mathf.Tan(angleA) * dB;
+            //prevHandle.y = (prevHandle.y + yB) * 0.5f;
+            //nextHandle.y = (nextHandle.y + yA) * 0.5f;
+
             nextHandle.y = vertex.y + yA;
+
+            //handleList[i] = prevHandle;
             handleList[i + 1] = nextHandle;
         }
     }

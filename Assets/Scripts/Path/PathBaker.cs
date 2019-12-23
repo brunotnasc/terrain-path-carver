@@ -166,7 +166,7 @@ public class PathBakerEditor : UnityEditor.Editor
             {
                 PathManager pm = FindObjectOfType<PathManager>();
                 ProceduralTerrain pt = FindObjectOfType<ProceduralTerrain>();
-                (target as PathBaker).BakePath(pm.paths, pt);
+                (target as PathBaker).BakePath(pm.paths.Take(1).ToList(), pt);
             }
             if (GUILayout.Button("Clear"))
             {

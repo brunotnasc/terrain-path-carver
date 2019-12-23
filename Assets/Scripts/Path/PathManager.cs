@@ -81,8 +81,8 @@ public class PathManagerEditor : Editor
                 GenericBezierSpline s = pathManager.paths[i];
                 if (s is CubicBezierSpline)
                 {
-                    pathManager.paths[i] = new QuadraticBezierSpline3D(s as CubicBezierSpline3D);
-                    pathManager.paths[i].UpdateMeshes(1);
+                    pathManager.paths.Add(new QuadraticBezierSpline3D(s as CubicBezierSpline3D));
+                    pathManager.paths.Last().UpdateMeshes(1);
                 }
             }
         }

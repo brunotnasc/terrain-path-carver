@@ -33,11 +33,21 @@ public class CubicBezierSpline2D : CubicBezierSpline
         catch (System.Exception) { return new float[0]; }
     }
 
-    public override void SplitCurveAtInflectionPoint(int curveIndex)
+    public override int SplitCurveAtInflectionPoint(int curveIndex)
     {
         float[] infPts = GetInflectionPoints(curveIndex);
-        float t = infPts.Length > 1 ? ((infPts[0] + infPts[1]) * 0.5f) : infPts[0];
+        float t;
+        if (infPts.Length > 1)
+        {
+            Debug.LogError("There should be only one inflection point!");
+            t = (infPts[0] + infPts[1]) * 0.5f;
+        }
+        else
+        {
+            t = infPts[0];
+        }
         SplitCurveAt(curveIndex, t);
+        return 1;
     }
 }
 
@@ -61,12 +71,13 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
 
         int curveCount = tmpCubic.vertexList.Count - 1;
+        int splitCount = 0;
         for (int i = 0; i < curveCount; i++)
         {
             /// Times 2 because the curves are being split in two, so the curve index is actually higher
-            try { tmpCubic.SplitCurveAtInflectionPoint(i * 2); }
+            try { splitCount += tmpCubic.SplitCurveAtInflectionPoint(i + splitCount); }
             /// If there are no inflection points, split at the middle
-            catch (System.Exception) { tmpCubic.SplitCurveAt(i * 2, 0.5f); }
+            catch (System.Exception) { } //tmpCubic.SplitCurveAt(i * 2, 0.5f); }
         }
 
         vertexList.AddRange(tmpCubic.vertexList);

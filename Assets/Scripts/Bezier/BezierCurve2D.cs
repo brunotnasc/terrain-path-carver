@@ -77,7 +77,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
             /// Times 2 because the curves are being split in two, so the curve index is actually higher
             try { splitCount += tmpCubic.SplitCurveAtInflectionPoint(i + splitCount); }
             /// If there are no inflection points, split at the middle
-            catch (System.Exception) { } //tmpCubic.SplitCurveAt(i * 2, 0.5f); }
+            catch (System.Exception) { tmpCubic.SplitCurveAt(i + splitCount, 0.5f); splitCount++; }
         }
 
         vertexList.AddRange(tmpCubic.vertexList);

@@ -49,6 +49,29 @@ public class PathManager : MonoBehaviour
     {
         GUILayout.BeginArea(new Rect(500, 10, 300, 150), GUI.skin.textField);
         pathEditor.DrawGUI();
+
+        if(GUILayout.Button("Fix1"))
+        {
+            QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
+
+            for(int i = 1; i < (b.vertexList.Count - 1); i += 2)
+            {
+                b.AlignHandlesYAxis(i);
+            }
+            b.UpdateMeshes(1f);
+        }
+
+        if (GUILayout.Button("Fix2"))
+        {
+            QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
+
+            for (int i = 2; i < (b.vertexList.Count - 1); i += 2)
+            {
+                b.AlignHandlesYAxis(i);
+            }
+            b.UpdateMeshes(1f);
+        }
+
         GUILayout.EndArea();
     }
 

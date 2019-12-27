@@ -237,7 +237,7 @@
         i.tangent.xyz = normalize(cross(i.normal.xyz, float3(0, 0, 1))); // Recalculate the tangent
     }
 
-    void InitializeFragmentNormal (inout Interpolators i, float3 tangentSpaceNormal) //float secText, float2 roadUV, float roadContribution)
+    void InitializeFragmentNormal (inout Interpolators i, float3 tangentSpaceNormal)
     {
         #if defined(_NORMAL_PER_FRAGMENT)
             UpdateFragmentNormal(i);
@@ -267,9 +267,8 @@
     {
         float3 worldPos = mul(unity_ObjectToWorld, v.vertex);
         float2 tex = _HeightMap_TexelSize.xy;
-        float2 heightmapUV = (worldPos.xz / _TerrainSize.xz) * (1 - tex) + (0.5 * tex);
+        float2 heightmapUV = worldPos.xz / _TerrainSize.xz;
         v.vertex.y += GetDisplacedHeight(worldPos, float2(0, 0), heightmapUV, float2(0, 0)) * 0.5;
-        v.uv1 = heightmapUV;
         UpdateVertexNormal(v, worldPos, heightmapUV);
     }
 
@@ -285,13 +284,12 @@
 
         UpdateVertex(v);
 
-        FIX_UV(v.uv);
-        i.uv.xy = v.uv1; // heightmap UV
-        i.uv.zw = v.uv; // node UV
-
         i.pos = UnityObjectToClipPos(v.vertex);
         i.worldPos.xyz = mul(unity_ObjectToWorld, v.vertex);
         i.normal = v.normal;//UnityObjectToWorldNormal(v.normal);
+
+        FIX_UV(v.uv);
+        i.uv.xyz = (i.worldPos / _TerrainSize).xzy; /// Y and Z switched
         
         #if defined(BINORMAL_PER_FRAGMENT)
             i.tangent = float4(UnityObjectToWorldDir(v.tangent.xyz), v.tangent.w);
@@ -329,46 +327,36 @@
             float precomputedDistance = GetDistanceValue(i.uv.xy);
             //float4 roadInfo = GetInfo(i.worldPos.xz).x;
             contrib.road = 
-                Smootherstep(
-                        _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
-                        _RoadTransition.x, 
-                        pow(abs(precomputedDistance), _RoadTransition.w)
+            Smootherstep(
+            _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
+            _RoadTransition.x, 
+            pow(abs(precomputedDistance), _RoadTransition.w)
             );
             //contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
             acc += contrib.road;
         }
         // else
         // {
-        //     float4 roadInfo = GetInfo(i.worldPos.xz).x;
-        //     contrib.road = 
-        //         Smootherstep(
-        //                 _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
-        //                 _RoadTransition.x, 
-        //                 pow(roadInfo.x, _RoadTransition.w)
-        //     );
-        //     //contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
-        //     acc += contrib.road;
+            //     float4 roadInfo = GetInfo(i.worldPos.xz).x;
+            //     contrib.road = 
+            //         Smootherstep(
+            //                 _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
+            //                 _RoadTransition.x, 
+            //                 pow(roadInfo.x, _RoadTransition.w)
+            //     );
+            //     //contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
+            //     acc += contrib.road;
         // }
 
         /// Slope
-        contrib.slope = min(
-            1 - acc, 
-            Smootherstep(
-                    _SlopeTransition.x, 
-                    _SlopeTransition.x + _SlopeTransition.y,// * _SlopeTransition.z, 
-                    1 - pow(i.normal.y, _SlopeTransition.w)
-        ));
+        contrib.slope = min(1 - acc, 
+        Smootherstep(_SlopeTransition.x, _SlopeTransition.x + _SlopeTransition.y, /* * _SlopeTransition.z,*/ 1 - pow(i.normal.y, _SlopeTransition.w)));
         acc += contrib.slope;
 
         /// Highland
         float value = saturate((i.worldPos.y / _TerrainSize.y - 0.5) * 2);
-        contrib.highland = min(
-            1 - acc, 
-            Smootherstep(
-                    _HighlandTransition.x, 
-                    _HighlandTransition.x + _HighlandTransition.y,// * _HighlandTransition.z, 
-                    pow(value, _HighlandTransition.w)
-        ));
+        contrib.highland = min(1 - acc, 
+        Smootherstep(_HighlandTransition.x,  _HighlandTransition.x + _HighlandTransition.y, /* * _HighlandTransition.z,*/ pow(value, _HighlandTransition.w)));
         acc += contrib.highland;
 
         /// Ground
@@ -383,11 +371,23 @@
         UNITY_INITIALIZE_OUTPUT(FragmentData, frag);
 
         TexContrib contrib = GetTextureContribution(i);
-        frag.albedo = GetAlbedo(i.uv.xy, contrib);
-        frag.tangentSpaceNormal = GetTangentSpaceNormal(i.uv.xy, contrib);
-        frag.occlusion  = GetOcclusion(i.uv.xy, contrib);
-        frag.smoothness = GetSmoothness(i.uv.xy, contrib);
-        frag.specular = GetMetallic(i.uv.xy, contrib);        
+
+        #if defined(TRIPLANAR_MAPPING)
+            float3 blendAxes = abs(i.normal);
+            blendAxes /= blendAxes.x + blendAxes.y + blendAxes.z;
+
+            frag.albedo = GetAlbedo(i.uv.xzy, blendAxes, contrib);
+            frag.tangentSpaceNormal = GetTangentSpaceNormal(i.uv.xy, contrib);
+            frag.occlusion  = GetOcclusion(i.uv.xzy, blendAxes, contrib);
+            frag.smoothness = GetSmoothness(i.uv.xzy, blendAxes, contrib);
+            frag.specular = GetMetallic(i.uv.xzy, blendAxes, contrib);
+        #else
+            frag.albedo = GetAlbedo(i.uv, contrib);
+            frag.tangentSpaceNormal = GetTangentSpaceNormal(i.uv, contrib);
+            frag.occlusion  = GetOcclusion(i.uv, contrib);
+            frag.smoothness = GetSmoothness(i.uv, contrib);
+            frag.specular = GetMetallic(i.uv, contrib);        
+        #endif
 
         #if defined(WIREFRAME_ON)
             ApplyWireframe(i, frag.albedo);

@@ -33,7 +33,7 @@
         float3 normal : NORMAL;
         float4 tangent : TANGENT;
         float2 uv : TEXCOORD0;
-        float2 uv1 : TEXCOORD1;
+        float3 uv1 : TEXCOORD1;
         float2 uv2 : TEXCOORD2;
     };
 

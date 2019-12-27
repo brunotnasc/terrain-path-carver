@@ -8,6 +8,8 @@ public class PathBaker : MonoBehaviour
     public Vector4 carvingTransition;
     public bool useBlending = true;
     public bool analyticalDistance = true;
+    public bool averageHeight = true;
+    public bool averageRoots = true;
     public float blendFactor = 0.1f;
     public int iterations = 20;
     [Space]
@@ -133,6 +135,8 @@ public class PathBaker : MonoBehaviour
         pathBakerCompute.SetInt("_HashDim", 1); ///  TODO
         pathBakerCompute.SetInt("_Iterations", iterations);
         pathBakerCompute.SetFloat("_PolyBlendFactor", blendFactor);
+        pathBakerCompute.SetFloat("_AvgHeight", averageHeight ? 1 : 0);
+        pathBakerCompute.SetFloat("_AvgRoots", averageRoots ? 1 : 0);
     }
 
     public void ClearTexture()

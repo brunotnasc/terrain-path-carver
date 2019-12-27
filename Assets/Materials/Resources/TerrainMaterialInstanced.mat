@@ -9,8 +9,8 @@ Material:
   m_PrefabAsset: {fileID: 0}
   m_Name: TerrainMaterialInstanced
   m_Shader: {fileID: 4800000, guid: 219e559202868f94aa0492b3a4c14c04, type: 3}
-  m_ShaderKeywords: _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP _NORMAL_MAP _NORMAL_PER_FRAGMENT
-    _OCCLUSION_MAP _PARALLAX_MAP
+  m_ShaderKeywords: _CONTOUR_1_10_100_1000 _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP
+    _NORMAL_MAP _NORMAL_PER_FRAGMENT _OCCLUSION_MAP _PARALLAX_MAP _WIREFRAME_SMOOTH
   m_LightmapFlags: 1
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
@@ -247,7 +247,7 @@ Material:
     m_Colors:
     - _CarvingTransition: {r: 1.5, g: 12.56, b: 3.65, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _ContourColor1000m: {r: 1, g: 0, b: 0.019486427, a: 1}
+    - _ContourColor1000m: {r: 0, g: 0, b: 0, a: 1}
     - _ContourColor100m: {r: 0, g: 0, b: 0, a: 1}
     - _ContourColor10m: {r: 0, g: 0, b: 0, a: 0.85490197}
     - _ContourColor1m: {r: 0, g: 0, b: 0, a: 0.7764706}
@@ -258,7 +258,7 @@ Material:
     - _HighlandTint: {r: 1, g: 1, b: 1, a: 1}
     - _HighlandTransition: {r: 0.16, g: 0.15, b: 1, a: 3.94}
     - _RoadTint: {r: 1, g: 1, b: 1, a: 1}
-    - _RoadTransition: {r: 2, g: 0.2, b: 1, a: 1}
+    - _RoadTransition: {r: 2, g: 0.1, b: 1, a: 1}
     - _SlopeTint: {r: 1, g: 1, b: 1, a: 1}
     - _SlopeTransition: {r: 0, g: 0.4, b: 1, a: 1.57}
     - _TerrainSize: {r: 2048, g: 400, b: 2048, a: 0}

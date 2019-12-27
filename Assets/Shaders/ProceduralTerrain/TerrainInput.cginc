@@ -21,10 +21,10 @@
     #define SAMPLE_TEX2DARRAY_LOD(tex,coord) tex.SampleLevel (sampler##tex, (coord).xyz, (coord).w)
     #define TRANSFORM_TEX_TERRAIN(uv, texname) ((uv).xy * _TerrainSize.xz * _##texname##Albedo_ST.xy + _##texname##Albedo_ST.zw)
     #define GET_TEXTURE_VALUE(texUV, texName, texType, texSuffix, contribName) \
-        (UNITY_SAMPLE_TEX2D_SAMPLER(_##texName##texType, _##texName##Albedo, TRANSFORM_TEX_TERRAIN(texUV, texName)) * _##texName##texSuffix * contrib.contribName)
+    (UNITY_SAMPLE_TEX2D_SAMPLER(_##texName##texType, _##texName##Albedo, TRANSFORM_TEX_TERRAIN(texUV, texName)) * _##texName##texSuffix * contrib.contribName)
 
     #define GET_ROAD_TEXTURE_VALUE(texUV, texName, texType, texSuffix, contribName) \
-        (UNITY_SAMPLE_TEX2D_SAMPLER(_##texName##texType, _##texName##Albedo, texUV) * _##texName##texSuffix * contrib.contribName)
+    (UNITY_SAMPLE_TEX2D_SAMPLER(_##texName##texType, _##texName##Albedo, texUV) * _##texName##texSuffix * contrib.contribName)
 
     #if UNITY_UV_STARTS_AT_TOP
         #define FIX_UV(uv) { (uv).y = 1 - (uv).y; }
@@ -80,19 +80,19 @@
     float3 _TerrainSize;
 
     #define DECLARE_TEXTURE_VARIABLES(texName) \
-        UNITY_DECLARE_TEX2D(_##texName##Albedo); \
-        UNITY_DECLARE_TEX2D(_##texName##Normals); \
-        UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Smoothness); \
-        UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Metallic); \
-        UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Occlusion); \
-        float4 _##texName##Albedo_ST; \
-        float4 _##texName##Albedo_TexelSize; \
-        float3 _##texName##Tint; \
-        float _##texName##BumpScale; \
-        float _##texName##SmoothStr; \
-        float _##texName##MetalStr; \
-        float _##texName##OcclusStr; \
-        float4 _##texName##Transition;
+    UNITY_DECLARE_TEX2D(_##texName##Albedo); \
+    UNITY_DECLARE_TEX2D(_##texName##Normals); \
+    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Smoothness); \
+    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Metallic); \
+    UNITY_DECLARE_TEX2D_NOSAMPLER(_##texName##Occlusion); \
+    float4 _##texName##Albedo_ST; \
+    float4 _##texName##Albedo_TexelSize; \
+    float3 _##texName##Tint; \
+    float _##texName##BumpScale; \
+    float _##texName##SmoothStr; \
+    float _##texName##MetalStr; \
+    float _##texName##OcclusStr; \
+    float4 _##texName##Transition;
 
     // UNITY_DECLARE_TEX2D(_##texName##Smoothness); \
     // UNITY_DECLARE_TEX2D(_##texName##Metallic); \
@@ -246,14 +246,63 @@
         return albedo;
     }
 
-    float3 GetTangentSpaceNormal (float2 uv, TexContrib contrib)
+    float3 GetTangentSpaceNormal (float2 uv, TexContrib contrib, float scale = 1.0)
     {        
-        float3 road = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_RoadNormals, contrib.roadUV), _RoadBumpScale * contrib.road);
-        float3 slope = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_SlopeNormals, TRANSFORM_TEX_TERRAIN(uv, Slope)), _SlopeBumpScale * contrib.slope);
-        float3 highland = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_HighlandNormals, TRANSFORM_TEX_TERRAIN(uv, Highland)), _HighlandBumpScale * contrib.highland);
-        float3 ground = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_GroundNormals, TRANSFORM_TEX_TERRAIN(uv, Ground)), _GroundBumpScale * contrib.ground);
+        float3 road = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_RoadNormals, contrib.roadUV), _RoadBumpScale * contrib.road * scale);
+        float3 slope = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_SlopeNormals, TRANSFORM_TEX_TERRAIN(uv, Slope)), _SlopeBumpScale * contrib.slope * scale);
+        float3 highland = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_HighlandNormals, TRANSFORM_TEX_TERRAIN(uv, Highland)), _HighlandBumpScale * contrib.highland * scale);
+        float3 ground = UnpackScaleNormal(UNITY_SAMPLE_TEX2D(_GroundNormals, TRANSFORM_TEX_TERRAIN(uv, Ground)), _GroundBumpScale * contrib.ground * scale);
         return BlendNormals(road, BlendNormals(slope, BlendNormals(highland, ground)));
     }
+
+    #if defined(TRIPLANAR_MAPPING)
+
+        float GetMetallic (float3 uv, float3 blendAxes, TexContrib contrib)
+        {
+            float metallic = 0;
+            metallic += GetMetallic(uv.yz, contrib) * blendAxes.x;
+            metallic += GetMetallic(uv.xz, contrib) * blendAxes.y;
+            metallic += GetMetallic(uv.xy, contrib) * blendAxes.z;
+            return metallic;
+        }
+
+        float GetSmoothness (float3 uv, float3 blendAxes, TexContrib contrib)
+        {
+            float smoothness = 0;
+            smoothness += GetSmoothness(uv.yz, contrib) * blendAxes.x;
+            smoothness += GetSmoothness(uv.xz, contrib) * blendAxes.y;
+            smoothness += GetSmoothness(uv.xy, contrib) * blendAxes.z;
+            return smoothness;
+        }
+
+        float GetOcclusion (float3 uv, float3 blendAxes, TexContrib contrib)
+        {
+            float occlusion = 1;
+            occlusion -= GetOcclusion(uv.yz, contrib) * blendAxes.x;
+            occlusion -= GetOcclusion(uv.xz, contrib) * blendAxes.y;
+            occlusion -= GetOcclusion(uv.xy, contrib) * blendAxes.z;
+            return occlusion;
+        }
+
+        float3 GetAlbedo (float3 uv, float3 blendAxes, TexContrib contrib)
+        {
+            float3 albedo = float3(0, 0, 0);
+            albedo += GetAlbedo(uv.yz, contrib) * blendAxes.x;
+            albedo += GetAlbedo(uv.xz, contrib) * blendAxes.y;
+            albedo += GetAlbedo(uv.xy, contrib) * blendAxes.z;
+            return albedo;
+        }
+
+        float3 GetTangentSpaceNormal (float3 uv, float3 blendAxes, TexContrib contrib)
+        {        
+            float3 tgYZ = GetTangentSpaceNormal(uv.yz, contrib);//, blendAxes.x);// * blendAxes.x;
+            float3 tgXZ = GetTangentSpaceNormal(uv.xz, contrib);//, blendAxes.y);// * blendAxes.y;
+            float3 tgXY = GetTangentSpaceNormal(uv.xy, contrib);//, blendAxes.z);// * blendAxes.z;
+            return BlendNormals(tgYZ, BlendNormals(tgXZ, tgXY));
+        }
+
+    #endif
+
 
     float GetDisplacedHeight(float3 worldPos, float2 posXZOffset, float2 heightmapUV, float2 uvOffset)
     {

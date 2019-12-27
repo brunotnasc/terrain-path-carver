@@ -526,9 +526,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  carvingTransition: {x: 8, y: 12, z: 0, w: 1}
+  carvingTransition: {x: 5, y: 12, z: 0.85, w: 0.975}
   useBlending: 1
   analyticalDistance: 1
+  averageHeight: 1
+  averageRoots: 0
   blendFactor: 0.1
   iterations: 20
   debugTexture: 0

@@ -25,10 +25,10 @@ public abstract class RenderableLine<T> where T : struct
     public readonly RenderableObject line;
     public readonly RenderableObject vertex;
 
-    protected RenderableLine(Color lineColor, Color vertexColor)
+    protected RenderableLine()
     {
-        line = new RenderableObject(lineColor, true);
-        vertex = new RenderableObject(vertexColor, true);
+        line = new RenderableObject(Color.white, true);
+        vertex = new RenderableObject(Color.white, true);
     }
 
     public virtual void Render()
@@ -58,6 +58,20 @@ public abstract class RenderableLine<T> where T : struct
 /// </summary>
 public class RenderableObject
 {
+    public struct RenderingConfig
+    {
+        public Color color;
+        public bool depthTest;
+        public bool render;
+
+        public RenderingConfig(Color color, bool depthTest, bool render)
+        {
+            this.color = color;
+            this.depthTest = depthTest;
+            this.render = render;
+        }
+    }
+
     public Color color;
     public Material material;
     public Mesh mesh;

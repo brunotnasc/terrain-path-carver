@@ -173,12 +173,12 @@ public class CurveDistanceSceneManager : MonoBehaviour
             Color vertexColor = GetColor(splines.Count, nColors, 0.3f);
             if (Input.GetKey(quadraticModifierKey))
             {
-                currentSpline = new QuadraticBezierSpline2D(lineColor, vertexColor, splineSmoothness, continuity);
+                currentSpline = new QuadraticBezierSpline2D(splineSmoothness, continuity);
                 infoText = "Creating Quadratic Curve";
             }
             else
             {
-                currentSpline = new CubicBezierSpline2D(lineColor, vertexColor, splineSmoothness, continuity);
+                currentSpline = new CubicBezierSpline2D(splineSmoothness, continuity);
                 infoText = "Creating Cubic Curve";
             }
             splines.Add(currentSpline);
@@ -464,7 +464,7 @@ public class CurveDistanceSceneManager : MonoBehaviour
                 {
                     Color lineColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors, 1f, 1f);
                     Color vertexColor = Color.HSVToRGB((float)((index + 1) % (nColors + 1)) / nColors + (0.3f / (nColors + 1)), 1f, 1f);
-                    QuadraticBezierSpline2D newSpline = new QuadraticBezierSpline2D((c as CubicBezierSpline2D), lineColor, vertexColor);
+                    QuadraticBezierSpline2D newSpline = new QuadraticBezierSpline2D((c as CubicBezierSpline2D));
                     newSpline.UpdateMeshes(vertexSize);
                     newSplines.Add(newSpline);
                 }

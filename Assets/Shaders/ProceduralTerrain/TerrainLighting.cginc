@@ -267,7 +267,7 @@
     {
         float3 worldPos = mul(unity_ObjectToWorld, v.vertex);
         float2 tex = _HeightMap_TexelSize.xy;
-        float2 heightmapUV = worldPos.xz / _TerrainSize.xz;
+        float2 heightmapUV = (worldPos.xz / _TerrainSize.xz);// * (1 - tex) + (_DebugSlider3 * 10 * tex);
         v.vertex.y += GetDisplacedHeight(worldPos, float2(0, 0), heightmapUV, float2(0, 0)) * 0.5;
         UpdateVertexNormal(v, worldPos, heightmapUV);
     }

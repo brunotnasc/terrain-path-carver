@@ -85,6 +85,8 @@ public static class EditorUtils
         DoPathElementLayout("Ctrl Poly", ref s.renderControlPolygon, s.controlPolygon);
         DoPathElementLayout("Polyline", ref s.renderLine, s.line);
         DoPathElementLayout("Middle Point", ref s.renderMiddlePoint, s.middlePoint);
+        DoPathElementLayout("Tangent", ref s.renderTangent, s.tangent);
+        DoPathElementLayout("Normal", ref s.renderNormal, s.normal);
         if (s is CubicBezierSpline)
         {
             CubicBezierSpline c = s as CubicBezierSpline;

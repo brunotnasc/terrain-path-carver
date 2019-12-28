@@ -9,9 +9,6 @@ public class CubicBezierSpline3D : CubicBezierSpline
 {
     #region CONSTRUCTORS
     public CubicBezierSpline3D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
-
-    public CubicBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
-    : base(curveColor, controlPointColor, smoothness, continuity) { }
     #endregion
 
     public float[] GetInflectionPointsXZPlane(int curveIndex)
@@ -41,7 +38,7 @@ public class CubicBezierSpline3D : CubicBezierSpline
 
         try
         {
-            Vector2[] coefs = GetCoefficients(a, b, c, d);
+            Vector2[] coefs = GetCoefficients(a, b, c, d).Select(coef => coef.XY()).ToArray();
             return GetInflectionPoints(coefs[0], coefs[1], coefs[2]);
         }
         catch (System.Exception) { return new float[0]; }
@@ -110,17 +107,12 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
     #region CONSTRUCTORS
     public QuadraticBezierSpline3D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
 
-    public QuadraticBezierSpline3D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
-        : base(curveColor, controlPointColor, smoothness, continuity) { }
-
-    public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline, Color curveColor, Color controlPointColor) : base(cubicSpline, curveColor, controlPointColor) { }
-
-    public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline) : base(cubicSpline, cubicSpline.CurveColor, cubicSpline.VertexColor) { }
+    public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline) : base(cubicSpline) { }
     #endregion
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
-        CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.CurveColor, cubicSpline.VertexColor, cubicSpline.smoothness, cubicSpline.continuity);
+        CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.smoothness, cubicSpline.continuity);
 
         tmpCubic.vertexList.AddRange(cubicSpline.vertexList);
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
@@ -209,7 +201,7 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
 [System.Serializable]
 public class Polyline3D : RenderableLine<Vector3>
 {
-    public Polyline3D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
+    //public Polyline3D() : base() { }
 
     public override void PushVertex(Vector3 vertex)
     {

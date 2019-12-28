@@ -8,8 +8,7 @@ using System;
 /// </summary>
 public class CubicBezierSpline2D : CubicBezierSpline
 {
-    public CubicBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
-    : base(curveColor, controlPointColor, smoothness, continuity) { }
+    public CubicBezierSpline2D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
 
     public override void PushVertex(Vector3 vertex)
     {
@@ -56,16 +55,13 @@ public class CubicBezierSpline2D : CubicBezierSpline
 /// </summary>
 public class QuadraticBezierSpline2D : QuadraticBezierSpline
 {
-    public QuadraticBezierSpline2D(Color curveColor, Color controlPointColor, float smoothness, GeometricContinuity continuity)
-    : base(curveColor, controlPointColor, smoothness, continuity) { }
+    public QuadraticBezierSpline2D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
 
-    public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline, Color curveColor, Color controlPointColor) : base(cubicSpline, curveColor, controlPointColor) { }
-
-    public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline) : base(cubicSpline, cubicSpline.CurveColor, cubicSpline.VertexColor) { }
+    public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline) : base(cubicSpline) { }
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
-        CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.CurveColor, cubicSpline.VertexColor, cubicSpline.smoothness, cubicSpline.continuity);
+        CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.smoothness, cubicSpline.continuity);
 
         tmpCubic.vertexList.AddRange(cubicSpline.vertexList);
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
@@ -295,7 +291,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
 [System.Serializable]
 public class Polyline2D : RenderableLine<Vector2>
 {
-    public Polyline2D(Color lineColor, Color vertexColor) : base(lineColor, vertexColor) { }
+    //public Polyline2D() : base() { }
     //{
     //    CanvasPlaneNormal = -Vector3.forward; /// Camera looking at the forward (+Z) axis. Points laid in the XY plane.
     //}

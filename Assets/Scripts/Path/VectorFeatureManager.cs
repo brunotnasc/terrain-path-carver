@@ -94,6 +94,26 @@ public static class GeometryExtensions
     {
         return new Vector2(vec.y, vec.z);
     }
+
+    public static Vector2 XY(this Vector4 vec)
+    {
+        return new Vector2(vec.x, vec.y);
+    }
+
+    public static Vector2 XZ(this Vector4 vec)
+    {
+        return new Vector2(vec.x, vec.z);
+    }
+
+    public static Vector2 YZ(this Vector4 vec)
+    {
+        return new Vector2(vec.y, vec.z);
+    }
+
+    public static Vector3 XYZ(this Vector4 vec)
+    {
+        return vec; //new Vector3(vec.x, vec.y, vec.z);
+    }
 }
 
 

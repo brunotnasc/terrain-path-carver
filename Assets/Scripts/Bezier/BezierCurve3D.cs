@@ -8,7 +8,7 @@ using System.Linq;
 public class CubicBezierSpline3D : CubicBezierSpline
 {
     #region CONSTRUCTORS
-    public CubicBezierSpline3D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
+    public CubicBezierSpline3D(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, continuity) { }
     #endregion
 
     public float[] GetInflectionPointsXZPlane(int curveIndex)
@@ -105,19 +105,19 @@ public class CubicBezierSpline3D : CubicBezierSpline
 public class QuadraticBezierSpline3D : QuadraticBezierSpline
 {
     #region CONSTRUCTORS
-    public QuadraticBezierSpline3D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
+    public QuadraticBezierSpline3D(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, continuity) { }
 
     public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline) : base(cubicSpline) { }
     #endregion
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
-        CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.smoothness, cubicSpline.continuity);
+        CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.continuity);
 
         tmpCubic.vertexList.AddRange(cubicSpline.vertexList);
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
 
-        int curveCount = tmpCubic.vertexList.Count - 1;
+        int curveCount = tmpCubic.CurveCount;
         int splitCount = 0;
         for (int i = 0; i < curveCount; i++)
         {
@@ -128,7 +128,7 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
         }
 
         vertexList.AddRange(tmpCubic.vertexList);
-        for (int i = 0; i < (vertexList.Count - 1); i++)
+        for (int i = 0; i < CurveCount; i++)
         {
             Vector3 p0 = tmpCubic.vertexList[i];
             Vector3 p1 = tmpCubic.handleList[i * 2];
@@ -152,10 +152,10 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
     {
         for (int k = 0; k < 5; k++)
         {
-            for (int i = 1; i < (vertexList.Count - 1); i += 2)
+            for (int i = 1; i < CurveCount; i += 2)
                 AlignHandlesYAxis(i);
 
-            for (int i = 2; i < (vertexList.Count - 1); i += 2)
+            for (int i = 2; i < CurveCount; i += 2)
                 AlignHandlesYAxis(i);
         }
     }

@@ -479,6 +479,7 @@ MonoBehaviour:
   createPath: 284
   clearPaths: 286
   smoothness: 0.6
+  maxLateralInclination: 2
 --- !u!114 &817396428
 MonoBehaviour:
   m_ObjectHideFlags: 0

@@ -18,7 +18,7 @@
 
 ///////////////////////// VARIABLES //////////
 
-RWTexture2D<float4> _TargetTex;
+RWTexture2D<float4> _TargetTex; /// r: displacement, g: distance, b: height, a: carving strength
 float4 _TargetTex_TexelSize;
 //RWStructuredBuffer<float> _CheckEndBuffer;
 
@@ -36,7 +36,7 @@ void BakePath(uint3 id : SV_DispatchThreadID)
 
     float3 dhc;
     float displacement = (GetRoadDisplacement(worldXZPos, terrainHeight, dhc) + 1) * 0.5;    
-    _TargetTex[id.xy] = float4(displacement, dhc.x / MAX_DISTANCE, dhc.yz);
+    _TargetTex[id.xy] = float4(displacement, abs(dhc.x) / MAX_DISTANCE, dhc.yz);
 }
 
 /////////////////////////////////////////////////

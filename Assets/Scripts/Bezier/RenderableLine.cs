@@ -149,6 +149,11 @@ public class RenderableObject
         return CreateLineMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList());
     }
 
+    public static Mesh CreateLineMesh(List<Vector4> vertexList)
+    {
+        return CreateLineMesh(vertexList.Select(v => new Vector3(v.x, v.y, v.z)).ToList());
+    }
+
     public static Mesh CreateLineMesh(List<Vector3> vertexList)
     {
         if (vertexList == null) { Debug.LogError("Vertex List cannot be null!"); return null; } /// throw new System.ArgumentNullException("Vertex List cannot be null!");
@@ -171,6 +176,11 @@ public class RenderableObject
     public static Mesh CreateVertexMesh(List<Vector2> vertexList, /*Vector3 normal,*/ float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
     {
         return CreateVertexMesh(vertexList.Select(v => new Vector3(v.x, v.y, 0f)).ToList(), /*normal,*/ vertexSize, scale, meshPrimitiveType);
+    }
+
+    public static Mesh CreateVertexMesh(List<Vector4> vertexList, /*Vector3 normal,*/ float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)
+    {
+        return CreateVertexMesh(vertexList.Select(v => new Vector3(v.x, v.y, v.z)).ToList(), /*normal,*/ vertexSize, scale, meshPrimitiveType);
     }
 
     public static Mesh CreateVertexMesh(List<Vector3> vertexList,/* Vector3 normal,*/ float vertexSize, float scale = 1f, PrimitiveType meshPrimitiveType = PrimitiveType.Cube)

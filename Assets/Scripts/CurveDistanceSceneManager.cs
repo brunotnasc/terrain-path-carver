@@ -45,6 +45,8 @@ public class CurveDistanceSceneManager : MonoBehaviour
     public bool renderInflectionPoints;
     [Range(-5f, 5f)]
     public float splineSmoothness;
+    [Range(0f, 1f)]
+    public float maxLateralInclination;
     [Space]
     [Range(0.01f, 2f)]
     public float vertexSize = 0.5f;
@@ -173,12 +175,12 @@ public class CurveDistanceSceneManager : MonoBehaviour
             Color vertexColor = GetColor(splines.Count, nColors, 0.3f);
             if (Input.GetKey(quadraticModifierKey))
             {
-                currentSpline = new QuadraticBezierSpline2D(splineSmoothness, continuity);
+                currentSpline = new QuadraticBezierSpline2D(splineSmoothness, maxLateralInclination, continuity);
                 infoText = "Creating Quadratic Curve";
             }
             else
             {
-                currentSpline = new CubicBezierSpline2D(splineSmoothness, continuity);
+                currentSpline = new CubicBezierSpline2D(splineSmoothness, maxLateralInclination, continuity);
                 infoText = "Creating Cubic Curve";
             }
             splines.Add(currentSpline);
@@ -232,11 +234,11 @@ public class CurveDistanceSceneManager : MonoBehaviour
                 new SplineData
                 {
                     col = s.LineColor,
-                    pivot = new Vector2(ctrlPts.Count, (s.vertexList.Count - 1) * s.Degree + 1),
+                    pivot = new Vector2(ctrlPts.Count, s.CurveCount * s.Degree + 1),
                     degree = s.Degree
                 });
 
-            for (int i = 0; i < (s.vertexList.Count - 1); i++)
+            for (int i = 0; i < s.CurveCount; i++)
             {
                 ctrlPts.Add(s.vertexList[i]);
                 ctrlPts.Add(s.handleList[i * (s.Degree - 1)]);
@@ -365,7 +367,7 @@ public class CurveDistanceSceneManager : MonoBehaviour
 
         for (int i = 0; i < roots.Length; i++)
         {
-            float distance = (spline.Evaluate(curveIndex, Mathf.Clamp01(roots[i])) - point).sqrMagnitude;
+            float distance = (spline.Evaluate(curveIndex, Mathf.Clamp01(roots[i])).XYZ() - point).sqrMagnitude;
             if (distance < minDistance)
             {
                 minDistance = distance;
@@ -385,13 +387,13 @@ public class CurveDistanceSceneManager : MonoBehaviour
                 Vector2 mousePos = GetMousePosition();
                 mark.transform.position = mousePos;
 
-                for (int i = 0; i < (s.vertexList.Count - 1); i++)
+                for (int i = 0; i < s.CurveCount; i++)
                 {
                     float[] r = (s as QuadraticBezierSpline2D).GetCurveRoots(i, mousePos);
                     float closest = GetClosestRoot(r, i, s, mousePos);
                     Vector2 p = (s as QuadraticBezierSpline2D).Evaluate(i, Mathf.Clamp01(closest));
                     /// Gizmos must be activated in the Game window
-                    Debug.DrawRay(mousePos, p - mousePos, GetColor(i, s.vertexList.Count - 1), 1);
+                    Debug.DrawRay(mousePos, p - mousePos, GetColor(i, s.CurveCount), 1);
 
                 }
             }

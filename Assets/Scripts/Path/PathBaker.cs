@@ -53,7 +53,7 @@ public class PathBaker : MonoBehaviour
 
         List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths.Where(p => p.isActive));
         SendPathDataToGPU(quadratic2DPaths);
-        SendHashDataToGPU(quadratic2DPaths.Sum(p => p.vertexList.Count - 1));
+        SendHashDataToGPU(quadratic2DPaths.Sum(p => p.CurveCount));
 
         int kernel = (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
         SetBakeParameters(kernel, terrain);
@@ -73,7 +73,7 @@ public class PathBaker : MonoBehaviour
     private void SendPathDataToGPU(IList<QuadraticBezierSpline> paths)
     {
         int bufferSize = paths.Sum(p => p.vertexList.Count + p.handleList.Count);
-        List<Vector3> controlPoints = new List<Vector3>(bufferSize);
+        List<Vector4> controlPoints = new List<Vector4>(bufferSize);
         foreach (QuadraticBezierSpline p in paths)
         {
             controlPoints.AddRange(p.GetControlPoints());
@@ -82,7 +82,7 @@ public class PathBaker : MonoBehaviour
         if (controlPointsBuffer == null || controlPointsBuffer.count != bufferSize)
         {
             controlPointsBuffer?.Release(); /// In case it was not null.
-            controlPointsBuffer = new ComputeBuffer(bufferSize, 3 * sizeof(float));
+            controlPointsBuffer = new ComputeBuffer(bufferSize, 4 * sizeof(float));
         }
         controlPointsBuffer.SetData(controlPoints);
     }

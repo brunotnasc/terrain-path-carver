@@ -8,15 +8,15 @@ using System;
 /// </summary>
 public class CubicBezierSpline2D : CubicBezierSpline
 {
-    public CubicBezierSpline2D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
+    public CubicBezierSpline2D(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, continuity) { }
 
-    public override void PushVertex(Vector3 vertex)
+    public override void PushVertex(Vector4 vertex)
     {
         vertex.z = 0f;
         base.PushVertex(vertex);
     }
 
-    public override void InsertVertex(int index, Vector3 vertex)
+    public override void InsertVertex(int index, Vector4 vertex)
     {
         vertex.z = 0f;
         base.InsertVertex(index, vertex);
@@ -55,18 +55,18 @@ public class CubicBezierSpline2D : CubicBezierSpline
 /// </summary>
 public class QuadraticBezierSpline2D : QuadraticBezierSpline
 {
-    public QuadraticBezierSpline2D(float smoothness, GeometricContinuity continuity) : base(smoothness, continuity) { }
+    public QuadraticBezierSpline2D(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, continuity) { }
 
     public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline) : base(cubicSpline) { }
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
-        CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.smoothness, cubicSpline.continuity);
+        CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.continuity);
 
         tmpCubic.vertexList.AddRange(cubicSpline.vertexList);
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
 
-        int curveCount = tmpCubic.vertexList.Count - 1;
+        int curveCount = tmpCubic.CurveCount;
         int splitCount = 0;
         for (int i = 0; i < curveCount; i++)
         {
@@ -77,7 +77,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         }
 
         vertexList.AddRange(tmpCubic.vertexList);
-        for (int i = 0; i < (vertexList.Count - 1); i++)
+        for (int i = 0; i < CurveCount; i++)
         {
             Vector2 p0 = tmpCubic.vertexList[i];
             Vector2 p1 = tmpCubic.handleList[i * 2];
@@ -95,13 +95,13 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         }
     }
 
-    public override void PushVertex(Vector3 vertex)
+    public override void PushVertex(Vector4 vertex)
     {
         vertex.z = 0f;
         base.PushVertex(vertex);
     }
 
-    public override void InsertVertex(int index, Vector3 vertex)
+    public override void InsertVertex(int index, Vector4 vertex)
     {
         vertex.z = 0f;
         base.InsertVertex(index, vertex);
@@ -112,7 +112,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         Vector2 closest = default;
         float minSqrDistance = float.PositiveInfinity;
 
-        for (int i = 0; i < (vertexList.Count - 1); i++)
+        for (int i = 0; i < CurveCount; i++)
         {
             float[] roots = GetCurveRoots(i, point);
             foreach (float r in roots)

@@ -9,8 +9,8 @@ Material:
   m_PrefabAsset: {fileID: 0}
   m_Name: TerrainMaterialInstanced
   m_Shader: {fileID: 4800000, guid: 219e559202868f94aa0492b3a4c14c04, type: 3}
-  m_ShaderKeywords: _CONTOUR_1_10_100_1000 _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP
-    _NORMAL_MAP _NORMAL_PER_FRAGMENT _OCCLUSION_MAP _PARALLAX_MAP _WIREFRAME_SMOOTH
+  m_ShaderKeywords: _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP _NORMAL_MAP _NORMAL_PER_FRAGMENT
+    _OCCLUSION_MAP _PARALLAX_MAP
   m_LightmapFlags: 1
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
@@ -196,7 +196,7 @@ Material:
     - _Cutoff: 0.5
     - _DebugSlider1: 1
     - _DebugSlider2: 1
-    - _DebugSlider3: 1
+    - _DebugSlider3: 0
     - _DebugSwitch: 1
     - _DetailBumpScale: 0.5
     - _DetailNormalMapScale: 1

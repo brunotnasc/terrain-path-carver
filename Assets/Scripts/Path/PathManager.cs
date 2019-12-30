@@ -10,6 +10,7 @@ public class PathManager : MonoBehaviour
     public KeyCode createPath = KeyCode.F3;
     public KeyCode clearPaths = KeyCode.F5;
     public float smoothness = 0.5f;
+    public float maxLateralInclination = 1f;
 
     public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
 
@@ -28,7 +29,7 @@ public class PathManager : MonoBehaviour
     {
         if (Input.GetKeyUp(createPath))
         {
-            pathEditor.CreatePathCubic3D(smoothness, GeometricContinuity.G1);
+            pathEditor.CreatePathCubic3D(smoothness, maxLateralInclination, GeometricContinuity.G1);
         }
 
         if (Input.GetKeyUp(clearPaths))
@@ -54,7 +55,7 @@ public class PathManager : MonoBehaviour
         {
             QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
 
-            for (int i = 1; i < (b.vertexList.Count - 1); i += 2)
+            for (int i = 1; i < b.CurveCount; i += 2)
             {
                 b.AlignHandlesYAxis(i);
             }
@@ -65,7 +66,7 @@ public class PathManager : MonoBehaviour
         {
             QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
 
-            for (int i = 2; i < (b.vertexList.Count - 1); i += 2)
+            for (int i = 2; i < b.CurveCount; i += 2)
             {
                 b.AlignHandlesYAxis(i);
             }

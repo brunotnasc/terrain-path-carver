@@ -111,17 +111,17 @@ public class PathEditor : MonoBehaviour
             action.Invoke();
     }
 
-    public void CreatePathCubic3D(float smoothness, GeometricContinuity g)
+    public void CreatePathCubic3D(float smoothness, float maxLateralInclination, GeometricContinuity g)
     {
-        CreatePath(smoothness, g, typeof(CubicBezierSpline3D));
+        CreatePath(smoothness, maxLateralInclination, g, typeof(CubicBezierSpline3D));
     }
 
-    public void CreatePathQuadratic3D(float smoothness, GeometricContinuity g)
+    public void CreatePathQuadratic3D(float smoothness, float maxLateralInclination, GeometricContinuity g)
     {
-        CreatePath(smoothness, g, typeof(QuadraticBezierSpline3D));
+        CreatePath(smoothness, maxLateralInclination, g, typeof(QuadraticBezierSpline3D));
     }
 
-    private void CreatePath(float smoothness, GeometricContinuity g, System.Type pathType)
+    private void CreatePath(float smoothness, float maxLateralInclination, GeometricContinuity g, System.Type pathType)
     {
         if (currentMode != Mode.None)
         {
@@ -129,7 +129,7 @@ public class PathEditor : MonoBehaviour
                 (currentMode == Mode.Create ? "created." : "edited."));
         }
         Debug.Assert(currentPath == null, "Current spline should be null!");
-        currentPath = (GenericBezierSpline)System.Activator.CreateInstance(pathType, smoothness, g);
+        currentPath = (GenericBezierSpline)System.Activator.CreateInstance(pathType, smoothness, maxLateralInclination, g);
         currentMode = Mode.Create;
     }
 

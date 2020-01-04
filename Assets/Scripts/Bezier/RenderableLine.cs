@@ -5,7 +5,7 @@ using System.Linq;
 /// <summary>
 /// 
 /// </summary>
-/// <typeparam name="T">Vector2 or Vector3</typeparam>
+/// <typeparam name="T">Vector2, Vector3, Vector4</typeparam>
 public abstract class RenderableLine<T> where T : struct
 {
     public Color VertexColor { get => vertex.color; set => vertex.color = value; }

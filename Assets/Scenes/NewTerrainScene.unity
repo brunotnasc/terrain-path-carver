@@ -480,6 +480,7 @@ MonoBehaviour:
   clearPaths: 286
   smoothness: 0.6
   maxLateralInclination: 2
+  continuity: 2
 --- !u!114 &817396428
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -499,7 +500,7 @@ MonoBehaviour:
   completeActionKey: 32
   abortActionKey: 27
   anchorSize: 1
-  markerRelativeSize: 0.05
+  markerRelativeSize: 0.01
   markerColor: {r: 0, g: 1, b: 1, a: 1}
 --- !u!4 &817396429
 Transform:

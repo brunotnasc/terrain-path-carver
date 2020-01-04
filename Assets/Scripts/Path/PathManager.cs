@@ -11,6 +11,7 @@ public class PathManager : MonoBehaviour
     public KeyCode clearPaths = KeyCode.F5;
     public float smoothness = 0.5f;
     public float maxLateralInclination = 1f;
+    public GeometricContinuity continuity = GeometricContinuity.G1;
 
     public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
 
@@ -29,7 +30,7 @@ public class PathManager : MonoBehaviour
     {
         if (Input.GetKeyUp(createPath))
         {
-            pathEditor.CreatePathCubic3D(smoothness, maxLateralInclination, GeometricContinuity.G1);
+            pathEditor.CreatePathCubic3D(smoothness, maxLateralInclination, continuity);
         }
 
         if (Input.GetKeyUp(clearPaths))

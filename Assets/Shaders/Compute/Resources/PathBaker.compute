@@ -23,6 +23,7 @@ float4 _TargetTex_TexelSize;
 //RWStructuredBuffer<float> _CheckEndBuffer;
 
 ///////////////////////// FUNCTIONS //////////
+#define DIV float4(1.0, 1.0/MAX_DISTANCE, 1.0, 1.0/MAX_INCLINATION)
 
 [numthreads(8, 8, 1)]
 void BakePath(uint3 id : SV_DispatchThreadID)
@@ -31,18 +32,19 @@ void BakePath(uint3 id : SV_DispatchThreadID)
     
     float2 heightmapUV = ((float2)id.xy + 0.5) * _TargetTex_TexelSize.xy;
     float2 worldXZPos = ((float2)id.xy / (_TargetTex_TexelSize.zw - 1)) * _TerrainSize.xz;
-
     float terrainHeight = GetTerrainHeight(heightmapUV);
-
-    float3 dhc;
-    float displacement = (GetRoadDisplacement(worldXZPos, terrainHeight, dhc) + 1) * 0.5;    
-    _TargetTex[id.xy] = float4(displacement, abs(dhc.x) / MAX_DISTANCE, dhc.yz);
+    float4 roadInfo = GetRoadInfo(worldXZPos, terrainHeight); /// displacement, distance, height, curvature
+    //roadInfo.y = abs(roadInfo.y);
+    roadInfo = (roadInfo * DIV + 1) * 0.5; /// [0 - 1] /// these value are normalized just so they can be viewed in the texture
+    _TargetTex[id.xy] = roadInfo;
 }
+
+#undef DIV
 
 /////////////////////////////////////////////////
 /////////////////////////////////////////////////
 [numthreads(8, 8, 1)]
 void ClearTexture(uint3 id : SV_DispatchThreadID)
 {
-    _TargetTex[id.xy] = float4(0.5, 0.5, 0, 1);
+    _TargetTex[id.xy] = float4(0.5, 1, 0.5, 1);
 }

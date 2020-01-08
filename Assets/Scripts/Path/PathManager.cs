@@ -96,7 +96,7 @@ public class PathManager : MonoBehaviour
             }
             ProceduralTerrain terrain = FindObjectOfType<ProceduralTerrain>();
             if (pathBaker != null)
-                pathBaker.BakePath(paths, terrain);
+                pathBaker.BakePath(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain);
         }
     }
 

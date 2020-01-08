@@ -322,31 +322,22 @@
 
         /// Road
         UNITY_BRANCH
-        if(_DebugSwitch)
+        if(_RoadTransition.w)
         {
-            float precomputedDistance = GetDistanceValue(i.uv.xy);
-            //float4 roadInfo = GetInfo(i.worldPos.xz).x;
-            contrib.road = 
-            Smootherstep(
-            _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
-            _RoadTransition.x, 
-            pow(abs(precomputedDistance), _RoadTransition.w)
-            );
-            //contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
+            /// Precomputed values
+            float preDistance = abs(GetDistanceValue(i.uv.xy));
+            float preCurvature = abs(GetDistanceValue(i.uv.xy));
+            
+            float2 halfTrack = float2(preDistance, preCurvature * preDistance);
+            float d = _DebugSwitch ? preDistance : length(halfTrack);
+
+            contrib.road =  Smootherstep(
+                _RoadTransition.x + max(0.001, _RoadTransition.y),
+                _RoadTransition.x, 
+                d);
+            
             acc += contrib.road;
         }
-        // else
-        // {
-            //     float4 roadInfo = GetInfo(i.worldPos.xz).x;
-            //     contrib.road = 
-            //         Smootherstep(
-            //                 _RoadTransition.x + _RoadTransition.y,// * _RoadTransition.z, 
-            //                 _RoadTransition.x, 
-            //                 pow(roadInfo.x, _RoadTransition.w)
-            //     );
-            //     //contrib.roadUV = GetRoadUV(roadInfo, contrib.road, i.worldPos);
-            //     acc += contrib.road;
-        // }
 
         /// Slope
         contrib.slope = min(1 - acc, 

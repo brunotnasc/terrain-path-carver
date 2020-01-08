@@ -289,7 +289,7 @@
         return float3(distance, closestHeight, closestCurvature);
     }
 
-    float GetRoadDisplacement(float2 worldXZPos, float terrainHeight, out float3 dhc)
+    float4 GetRoadInfo(float2 worldXZPos, float terrainHeight)
     {
         // UNITY_BRANCH
         //if(!_CarvingEnabled)
@@ -298,13 +298,11 @@
             //return 0;
         //}
 
-        dhc = EvalPointInCell(worldXZPos, GetHashCell(worldXZPos));
-        dhc.y = ((dhc.y / _TerrainSize.y) - 0.5) * 2; /// normalized height
-        //float c = sign(dhc.x);
+        float3 dhc = EvalPointInCell(worldXZPos, GetHashCell(worldXZPos));
         float str = CARVE_STRENGTH(abs(dhc.x));
-        float roadDisplacement = (dhc.y - terrainHeight/* + (1 - dhc.z) * c * 0.1*/) * str;
-        dhc.z = str;
-        return clamp(roadDisplacement, -1, 1);
+        dhc.y = ((dhc.y / _TerrainSize.y) - 0.5) * 2; /// normalized height
+        float displacement = clamp((dhc.y - terrainHeight) * str, -1, 1);
+        return float4(displacement, dhc);
     }
 
 #endif

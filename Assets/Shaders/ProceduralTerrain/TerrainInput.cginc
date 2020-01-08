@@ -33,6 +33,7 @@
     #endif
 
     #define MAX_DISTANCE 100.0
+    #define MAX_INCLINATION 1.0
 
     #include "UnityPBSLighting.cginc"
     #include "AutoLight.cginc"
@@ -151,14 +152,21 @@
 
     float GetDistanceValue(float2 uv, float2 offset)
     {
-        float2 dist = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(uv + offset, 0, 0)).gb;
-        return dist.x * MAX_DISTANCE * (dist.y < 0 ? -1 : 1);
+        float dist = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(uv + offset, 0, 0)).g * 2 - 1;
+        return dist * MAX_DISTANCE;
+    }
+
+    float GetCurvatureValue(float2 uv, float2 offset)
+    {
+        float curv = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(uv + offset, 0, 0)).a * 2 - 1;
+        return curv * MAX_INCLINATION;
     }
 
     /// Overloads without offset
     float GetTerrainHeight(float2 uv)     { return GetTerrainHeight(uv, float2(0, 0)); }
     float GetDisplacementValue(float2 uv) { return GetDisplacementValue(uv, float2(0, 0)); }
     float GetDistanceValue(float2 uv)     { return GetDistanceValue(uv, float2(0, 0)); }
+    float GetCurvatureValue(float2 uv)     { return GetCurvatureValue(uv, float2(0, 0)); }
 
     #include "VectorFeatures.cginc"
 

@@ -478,11 +478,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   createPath: 284
   clearPaths: 286
-  smoothness: 0.6
-  maxLateralInclination: 0.75
-  inclinationMultiplier: 40
+  smoothness: 0.667
+  maxLateralInclination: 2
+  inclinationMultiplier: 80
   continuity: 2
-  anchorSize: 1
+  anchorSize: 0.5
 --- !u!114 &817396428
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -529,7 +529,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  carvingParameters: {x: 5, y: 12, z: 0.85, w: 0.975}
+  carvingParameters: {x: 7, y: 12, z: 0.85, w: 0.975}
   inclinationParameters: {x: 0, y: 1, z: 0, w: 0}
   useBlending: 1
   useInclination: 1

@@ -69,13 +69,16 @@ public class ProceduralTerrain : MonoBehaviour
         HeightmapGenerator.OnTextureCreated += (res) => Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
         HeightmapGenerator.Initialize(heightmapResolution);
         HeightmapGenerator.OnTextureCreated += (res) => PathBaker.CreateTexture(res);
-        HeightmapGenerator.OnHeighmapGenerated += () => PathBaker.BakePath(PathManager.paths, this);
+        //HeightmapGenerator.OnHeighmapGenerated += () => PathBaker.BakePath(PathManager.paths, this);
 
         PathBaker.OnTextureCreated += (res) => Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
         PathBaker.Initialize(heightmapResolution);
 
         //PathEditor.OnPathCreated += (p) => PathBaker.ClearTexture(DisplacementMap);
         //PathEditor.OnPathCreated += (p) => PathBaker.BakePath(new GenericBezierSpline[] { p }, this);
+
+        /// GUI
+        channelSelectorMaterial = Resources.Load<Material>("ChannelSelectorMaterial");
     }
 
     private void Start()
@@ -134,11 +137,12 @@ public class ProceduralTerrain : MonoBehaviour
         }
     }
 
+    #region FPS
     float accTime = 0f;
     int accFrames = 0;
     float fps = 0;
 
-    private void OnGUI()
+    private void UpdateFPS()
     {
         accTime += Time.deltaTime;
         accFrames++;
@@ -149,6 +153,16 @@ public class ProceduralTerrain : MonoBehaviour
             fps = accFrames;
             accFrames = 0;
         }
+    }
+    #endregion
+
+    #region GUI
+    private Material channelSelectorMaterial;
+    private Vector4 texChannels = Vector4.one;
+
+    private void OnGUI()
+    {
+        UpdateFPS();
 
         GUIStyle style = new GUIStyle(GUI.skin.box);
         style.normal.textColor = Color.green;
@@ -161,10 +175,17 @@ public class ProceduralTerrain : MonoBehaviour
 
         DoToggleButton("Toggle Heightmap Texture", ref HeightmapGenerator.debugTexture);
         if (HeightmapGenerator.debugTexture)
+        {
             GUILayout.Box(Heightmap, GUILayout.Height(400));
+        }
         DoToggleButton("Toggle Displacement Texture", ref PathBaker.debugTexture);
         if (PathBaker.debugTexture)
-            GUILayout.Box(DisplacementMap, GUILayout.Height(400));
+        {
+            DoChannelSelector();
+            channelSelectorMaterial.SetVector("_Channels", texChannels);
+            GUILayout.Box("", GUILayout.Height(400)); /// Just to set the last rect
+            Graphics.DrawTexture(GUILayoutUtility.GetLastRect(), DisplacementMap, channelSelectorMaterial);
+        }
 
         DoToggleButton("Toggle Freeze Selection", ref Quadtree.freezeSelection);
         DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
@@ -196,7 +217,6 @@ public class ProceduralTerrain : MonoBehaviour
         GUILayout.EndArea();
     }
 
-
     private void ExportMaps()
     {
         ExportRenderTexture(Heightmap, "HeightmapClip.png", TextureFormat.RGBAFloat);
@@ -225,6 +245,24 @@ public class ProceduralTerrain : MonoBehaviour
         style.hover.textColor = style.normal.textColor;
         if (GUILayout.Button(text, style)) variable = !variable;
     }
+
+    private void DoChannelSelector()
+    {
+        bool r = texChannels.x > 0, g = texChannels.y > 0, b = texChannels.z > 0, a = texChannels.w > 0;
+
+        GUILayout.BeginHorizontal();
+        DoToggleButton("Displacement", ref r);
+        DoToggleButton("Distance", ref g);
+        DoToggleButton("Height", ref b);
+        DoToggleButton("Curvature", ref a);
+        GUILayout.EndHorizontal();
+
+        texChannels.x = r ? 1f : 0f;
+        texChannels.y = g ? 1f : 0f;
+        texChannels.z = b ? 1f : 0f;
+        texChannels.w = a ? 1f : 0f;
+    }
+    #endregion
 
     //Coroutine cameraFollow;
     //void MakeCameraFollowPath()

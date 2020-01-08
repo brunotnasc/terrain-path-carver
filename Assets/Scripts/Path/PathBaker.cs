@@ -186,7 +186,7 @@ public class PathBakerEditor : UnityEditor.Editor
                 PathManager pm = FindObjectOfType<PathManager>();
                 ProceduralTerrain pt = FindObjectOfType<ProceduralTerrain>();
                 //(target as PathBaker).BakePath(pm.paths.Take(1).ToList(), pt);
-                (target as PathBaker).BakePath(pm.paths.Where(p => p is CubicBezierSpline).ToList(), pt);
+                (target as PathBaker).BakePath(pm.paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), pt);
             }
             if (GUILayout.Button("Clear"))
             {

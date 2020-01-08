@@ -11,15 +11,19 @@ public class PathManager : MonoBehaviour
     public KeyCode clearPaths = KeyCode.F5;
     public float smoothness = 0.5f;
     public float maxLateralInclination = 1f;
+    public float inclinationMultiplier = 1f;
     public GeometricContinuity continuity = GeometricContinuity.G1;
+    public float anchorSize = 1f;
 
     public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
 
     private PathEditor pathEditor;
+    private PathBaker pathBaker;
 
     private void Start()
     {
         pathEditor = GetComponent<PathEditor>();
+        pathBaker = GetComponent<PathBaker>();
 
         pathEditor.OnAction += HandleAction;
         pathEditor.OnPathCreated += (GenericBezierSpline p) => { if (p.vertexList.Count > 0) paths.Add(p); }; /// Add new path.
@@ -30,7 +34,7 @@ public class PathManager : MonoBehaviour
     {
         if (Input.GetKeyUp(createPath))
         {
-            pathEditor.CreatePathCubic3D(smoothness, maxLateralInclination, continuity);
+            pathEditor.CreatePathCubic3D(smoothness, maxLateralInclination, inclinationMultiplier, continuity);
         }
 
         if (Input.GetKeyUp(clearPaths))
@@ -52,40 +56,53 @@ public class PathManager : MonoBehaviour
         GUILayout.BeginArea(new Rect(500, 10, 300, 150), GUI.skin.textField);
         pathEditor.DrawGUI();
 
-        if (GUILayout.Button("Fix1"))
-        {
-            QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
+        //if (GUILayout.Button("Fix1"))
+        //{
+        //    QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
 
-            for (int i = 1; i < b.CurveCount; i += 2)
-            {
-                b.AlignHandlesYAxis(i);
-            }
-            b.UpdateMeshes(1f);
-        }
+        //    for (int i = 1; i < b.CurveCount; i += 2)
+        //    {
+        //        b.AlignHandlesYAxis(i);
+        //    }
+        //    b.UpdateMeshes(1f);
+        //}
 
-        if (GUILayout.Button("Fix2"))
-        {
-            QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
+        //if (GUILayout.Button("Fix2"))
+        //{
+        //    QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
 
-            for (int i = 2; i < b.CurveCount; i += 2)
-            {
-                b.AlignHandlesYAxis(i);
-            }
-            b.UpdateMeshes(1f);
-        }
-
-        if (GUILayout.Button("Update Curvatures"))
-        {
-            GenericBezierSpline s = paths.First();
-            s.UpdateCurvatures();
-        }
+        //    for (int i = 2; i < b.CurveCount; i += 2)
+        //    {
+        //        b.AlignHandlesYAxis(i);
+        //    }
+        //    b.UpdateMeshes(1f);
+        //}
 
         GUILayout.EndArea();
     }
 
+    private void OnValidate()
+    {
+        if (Application.isPlaying)
+        {
+            foreach (GenericBezierSpline p in paths)
+            {
+                if (p is CubicBezierSpline)
+                {
+                    p.UpdateHandles(smoothness, continuity);
+                    p.UpdateCurvatures(maxLateralInclination, inclinationMultiplier);
+                }
+                p.UpdateMeshes(anchorSize);
+            }
+            ProceduralTerrain terrain = FindObjectOfType<ProceduralTerrain>();
+            if (pathBaker != null)
+                pathBaker.BakePath(paths, terrain);
+        }
+    }
+
     private void HandleAction(GenericBezierSpline path, PathEditor.Mode mode, PathEditor.Action action)
     {
-        Debug.Log("Handle action!");
+        //Debug.Log("Handle action!");
     }
 }
 

@@ -27,8 +27,8 @@
     #endif
 
     #define CARVE_STRENGTH(dist) smoothstep( \
-    _CarvingTransition.x * 0.5 + _CarvingTransition.y + 0.0001, \
-    _CarvingTransition.x * 0.5, \
+    _CarvingParameters.x * 0.5 + _CarvingParameters.y + 0.0001, \
+    _CarvingParameters.x * 0.5, \
     dist)
 
     StructuredBuffer<int2> _Hash;
@@ -39,12 +39,14 @@
     float _CarvingEnabled;
     float _Carving;
     float _LateralSmoothing;
-    float4 _CarvingTransition; /// x: width | y: smoothing | z: unused | w: power
+    float4 _CarvingParameters; /// x: width | y: smoothing | z: | w: 
+    float4 _InclinationParameters; /// x: | y: | z: | w:
     float _BlendFactor;
     int _Iterations;
 
     float _AvgHeight;
     float _AvgRoots;
+    float _UseInclination;
 
     ////////////////////////////////////////////////////////////////////////
 
@@ -82,10 +84,11 @@
         return DistLineSeg(a, b, p, t);
     }
 
-    float DistLineSeg(float2 a, float2 b, float2 p, out float t, out float side)
+    float DistLineSeg(float2 a, float2 b, float2 p, out float t, out float s)
     {
         float2 pa = p - a, ba = b - a;
-        side = (pa.x * ba.y - pa.y * ba.x) < 0 ? -1 : 1;
+        s = sign(Cross2D(ba, pa)); /// +1: point on the left | -1: point on the right
+        s += s == 0; /// prevent s == 0;
         t = saturate(dot(pa, ba) / dot(ba, ba));
         return length(pa - ba * t);
     }
@@ -112,6 +115,14 @@
     EVAL_QUADRATIC(float3, EvalQuadratic3D)
     EVAL_QUADRATIC(float4, EvalQuadratic4D)
 
+    float GetQuadraticBezierSign(float2 a, float2 b, float t, float2 pos)
+    {
+        float2 g = 2.0 * a * t + b; /// gradient
+        float s = -sign(Cross2D(g, pos)); /// +1: point on the left | -1: point on the right
+        s += s == 0; /// prevent s == 0;
+        return s;
+    }
+
     /// https://iquilezles.org/www/articles/distfunctions2d/distfunctions2d.htm
     float3 DistQuadraticAnalytical(float4 p0, float4 p1, float4 p2, float2 pos)
     {    
@@ -119,7 +130,6 @@
         float2 b = p0.xz - 2.0 * p1.xz + p2.xz;
         float2 c = a * 2.0;
         float2 d = p0.xz - pos;
-        float S = sign(Cross2D(p1.xz - p2.xz, p0.xz - p2.xz));
         float kk = 1.0 / dot(b,b);
         float kx = kk * dot(a,b);
         float ky = kk * (2.0 * dot(a,a) + dot(d,b)) / 3.0;
@@ -134,9 +144,9 @@
             float2 uv = sign(x) * pow(abs(x), 1.0/3.0);
             float t = saturate(uv.x + uv.y - kx);
             float2 qos = d + (c + b * t) * t;
-            float2 g = 2.0 * b * t + c; /// gradient
-            float s = sign(Cross2D(g, qos)) * S; /// sign
-            return float3(EvalQuadratic2D(p0.yw, p1.yw, p2.yw, t), s * sqrt(dot(qos, qos)));
+
+            float s = GetQuadraticBezierSign(b, c, t, qos);
+            return float3(EvalQuadratic2D(p0.yw, p1.yw, p2.yw, t), s * length(qos));
         }
         else
         {
@@ -147,14 +157,12 @@
             float3 t = saturate(float3(m + m, -n - m, n - m) * z - kx);
             float2 qos1 = d + (c + b * t.x) * t.x; /// point at 1st root
             float2 qos2 = d + (c + b * t.y) * t.y; /// point at 2nd root
-            float d1 = dot(qos1, qos1);
-            float d2 = dot(qos2, qos2);
-
-            float4 closest = d1 < d2 ? float4(qos1.xy, d1, t.x) : float4(qos2.xy, d2, t.y);
+            float sqrD1 = dot(qos1, qos1);
+            float sqrD2 = dot(qos2, qos2);
+            float4 closest = sqrD1 < sqrD2 ? float4(qos1.xy, sqrD1, t.x) : float4(qos2.xy, sqrD2, t.y);
             /// 3rd root can be ignored
 
-            float2 g = 2.0 * b * closest.w + c; /// gradient
-            float s = sign(Cross2D(g, closest.xy)) * S; /// sign
+            float s = GetQuadraticBezierSign(b, c, closest.w, closest.xy);
             return float3(EvalQuadratic2D(p0.yw, p1.yw, p2.yw, closest.w), s * sqrt(closest.z));
 
             // UNITY_BRANCH
@@ -177,35 +185,35 @@
     }
 
     /// Brute force
-    float4 DistQuadraticIterative(float3 p0, float3 p1, float3 p2, float2 pos, int iterations)
+    float3 DistQuadraticIterative(float4 p0, float4 p1, float4 p2, float2 pos, int iterations)
     {
-        float4 res = float4(0,0,0, MAX_FLOAT);
+        float3 res = float3(0, 0, MAX_FLOAT);
         for(int k = 0; k < iterations; k++)
         {
             float ta = float(k) / float(iterations);
             float tb = float(k + 1) / float(iterations);
-            float3 pa = EvalQuadratic3D(p0, p1, p2, ta);
-            float3 pb = EvalQuadratic3D(p0, p1, p2, tb);
-            float t;
-            float d = DistLineSeg(pa.xz, pb.xz, pos, t); /// XZ plane
-            if(d < res.w) res = float4(pa+t*(pb-pa), d);
+            float4 pa = EvalQuadratic4D(p0, p1, p2, ta);
+            float4 pb = EvalQuadratic4D(p0, p1, p2, tb);
+            float t, s;
+            float d = DistLineSeg(pa.xz, pb.xz, pos, t, s); /// XZ plane
+            if(d < abs(res.z)) res = float3((pa+t*(pb-pa)).yw, d * s);
         }
         return res;
     }
 
     /// Brute force
-    float4 DistCubicIterative(float3 p0, float3 p1, float3 p2, float3 p3, float2 pos, int iterations)
+    float3 DistCubicIterative(float4 p0, float4 p1, float4 p2, float4 p3, float2 pos, int iterations)
     {
-        float4 res = float4(0,0,0, MAX_FLOAT);
+        float3 res = float3(0, 0, MAX_FLOAT);
         for(int k = 0; k < iterations; k++)
         {
             float ta = float(k) / float(iterations);
             float tb = float(k + 1) / float(iterations);
-            float3 pa = EvalCubic3D(p0, p1, p2, p3, ta);
-            float3 pb = EvalCubic3D(p0, p1, p2, p3, tb);
-            float t;
-            float d = DistLineSeg(pa.xz, pb.xz, pos, t); /// XZ plane
-            if(d < res.w) res = float4(pa+t*(pb-pa), d);
+            float4 pa = EvalCubic4D(p0, p1, p2, p3, ta);
+            float4 pb = EvalCubic4D(p0, p1, p2, p3, tb);
+            float t, s;
+            float d = DistLineSeg(pa.xz, pb.xz, pos, t, s); /// XZ plane
+            if(d < abs(res.z)) res = float3((pa+t*(pb-pa)).yw, d * s);
         }
         return res;
     }
@@ -218,6 +226,17 @@
         return _Hash[cell.x + cell.y * _HashDim];
     }
 
+    float GetInclinationOffset(float curvature, float distance)
+    {
+        //UNITY_BRANCH
+        //if(!_UseInclination) return 0;
+
+        float str = CARVE_STRENGTH(abs(distance));
+        float inclStr = smoothstep(_InclinationParameters.x, _InclinationParameters.y, str);
+        float offset = curvature * distance * pow(inclStr, _InclinationParameters.z);
+        return -offset;
+    }
+
     float3 EvalPointInCell(float2 worldXZPos, int2 hashCell)
     {
         float distance = MAX_FLOAT;
@@ -227,14 +246,17 @@
         float accStrength = 0;
         float s = 0;
 
+        float accCurvature = 0;
+
         /// For each Bézier curve
         for(int i = hashCell.x; i < (hashCell.x + hashCell.y); i++)
         {
-            int k = _HashTable[i] * DEGREE;
+            int k = _HashTable[i]; /// Curve first control points index
             float3 res = DIST_FUNCTION(k, worldXZPos, _Iterations); /// x: height, y: curvature, z: distance
             float absDist = abs(res.z);
             float str = CARVE_STRENGTH(absDist);
             accHeight += str * res.x;
+            accCurvature += str * res.y;
             accStrength += str;
             if(absDist < abs(distance))
             {
@@ -249,8 +271,19 @@
         if(_AvgHeight)
         {
             float avgHeight = accHeight / max(0.001, accStrength);
-            float str = smoothstep(_CarvingTransition.z, _CarvingTransition.w, CARVE_STRENGTH(distance));
+            float str = smoothstep(_CarvingParameters.z, _CarvingParameters.w, CARVE_STRENGTH(abs(distance)));
             closestHeight = lerp(avgHeight, closestHeight, str);
+        }
+
+        UNITY_BRANCH
+        if(_UseInclination)
+        {
+            float rrr = 1.0 / (sqrt(abs(closestCurvature) * abs(closestCurvature) + 1));
+
+
+
+            //closestHeight += GetInclinationOffset(closestCurvature, distance * rrr);
+            closestHeight += GetInclinationOffset(accCurvature / max(0.001, accStrength), distance * rrr);
         }
 
         return float3(distance, closestHeight, closestCurvature);
@@ -268,9 +301,9 @@
         dhc = EvalPointInCell(worldXZPos, GetHashCell(worldXZPos));
         dhc.y = ((dhc.y / _TerrainSize.y) - 0.5) * 2; /// normalized height
         //float c = sign(dhc.x);
-        dhc.z = CARVE_STRENGTH(abs(dhc.x));
-
-        float roadDisplacement = (dhc.y - terrainHeight/* + (1 - dhc.z) * c * 0.1*/) * dhc.z;
+        float str = CARVE_STRENGTH(abs(dhc.x));
+        float roadDisplacement = (dhc.y - terrainHeight/* + (1 - dhc.z) * c * 0.1*/) * str;
+        dhc.z = str;
         return clamp(roadDisplacement, -1, 1);
     }
 

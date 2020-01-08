@@ -8,7 +8,7 @@ using System.Linq;
 public class CubicBezierSpline3D : CubicBezierSpline
 {
     #region CONSTRUCTORS
-    public CubicBezierSpline3D(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, continuity) { }
+    public CubicBezierSpline3D(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, inclinationMultiplier, continuity) { }
     #endregion
 
     public float[] GetInflectionPointsXZPlane(int curveIndex)
@@ -55,7 +55,7 @@ public class CubicBezierSpline3D : CubicBezierSpline
         List<int> toRemove = new List<int>();
         for (int i = 0; i < infPts.Count; i++)
         {
-            if (Mathf.Abs(1f - infPts[i]) < Threshold)
+            if (infPts[i] < Threshold || infPts[i] > (1f - Threshold))
                 toRemove.Add(i);
 
             if (toRemove.Contains(i))
@@ -105,14 +105,14 @@ public class CubicBezierSpline3D : CubicBezierSpline
 public class QuadraticBezierSpline3D : QuadraticBezierSpline
 {
     #region CONSTRUCTORS
-    public QuadraticBezierSpline3D(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, continuity) { }
+    public QuadraticBezierSpline3D(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, inclinationMultiplier, continuity) { }
 
     public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline) : base(cubicSpline) { }
     #endregion
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
-        CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.continuity);
+        CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.inclinationMultiplier, cubicSpline.continuity);
 
         tmpCubic.vertexList.AddRange(cubicSpline.vertexList);
         tmpCubic.handleList.AddRange(cubicSpline.handleList);
@@ -130,18 +130,22 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
         vertexList.AddRange(tmpCubic.vertexList);
         for (int i = 0; i < CurveCount; i++)
         {
-            Vector3 p0 = tmpCubic.vertexList[i];
-            Vector3 p1 = tmpCubic.handleList[i * 2];
-            Vector3 p2 = tmpCubic.handleList[i * 2 + 1];
-            Vector3 p3 = tmpCubic.vertexList[i + 1];
+            Vector4 p0 = tmpCubic.vertexList[i];
+            Vector4 p1 = tmpCubic.handleList[i * 2];
+            Vector4 p2 = tmpCubic.handleList[i * 2 + 1];
+            Vector4 p3 = tmpCubic.vertexList[i + 1];
+            float curvature = tmpCubic.Evaluate(i, 0.5f).w;
+
             try
             {
                 Vector2 newHandle = DeriveHandleFromCubicCurve2D(p0.XZ(), p1.XZ(), p2.XZ(), p3.XZ());
-                handleList.Add(new Vector3(newHandle.x, (p1.y + p2.y) * 0.5f, newHandle.y));
+                handleList.Add(new Vector4(newHandle.x, (p1.y + p2.y) * 0.5f, newHandle.y, curvature));
             }
             catch (System.Exception)
             {
-                handleList.Add((p1 + p2) * 0.5f);
+                Vector4 avgPoint = (p1 + p2) * 0.5f;
+                avgPoint.w = curvature;
+                handleList.Add(avgPoint);
             }
         }
 

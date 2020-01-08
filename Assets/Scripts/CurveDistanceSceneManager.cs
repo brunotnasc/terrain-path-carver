@@ -47,6 +47,8 @@ public class CurveDistanceSceneManager : MonoBehaviour
     public float splineSmoothness;
     [Range(0f, 1f)]
     public float maxLateralInclination;
+    [Range(-10f, 10f)]
+    public float inclinationMultiplier;
     [Space]
     [Range(0.01f, 2f)]
     public float vertexSize = 0.5f;
@@ -175,12 +177,12 @@ public class CurveDistanceSceneManager : MonoBehaviour
             Color vertexColor = GetColor(splines.Count, nColors, 0.3f);
             if (Input.GetKey(quadraticModifierKey))
             {
-                currentSpline = new QuadraticBezierSpline2D(splineSmoothness, maxLateralInclination, continuity);
+                currentSpline = new QuadraticBezierSpline2D(splineSmoothness, maxLateralInclination, inclinationMultiplier, continuity);
                 infoText = "Creating Quadratic Curve";
             }
             else
             {
-                currentSpline = new CubicBezierSpline2D(splineSmoothness, maxLateralInclination, continuity);
+                currentSpline = new CubicBezierSpline2D(splineSmoothness, maxLateralInclination, inclinationMultiplier, continuity);
                 infoText = "Creating Cubic Curve";
             }
             splines.Add(currentSpline);

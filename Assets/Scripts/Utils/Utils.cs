@@ -90,7 +90,7 @@ public static class EditorUtils
         if (s is CubicBezierSpline)
         {
             CubicBezierSpline c = s as CubicBezierSpline;
-            DoPathElementLayout("Reflection Points", ref c.renderInflectionPoint, c.inflectionPoint);
+            DoPathElementLayout("Inflection Points", ref c.renderInflectionPoint, c.inflectionPoint);
         }
     }
 

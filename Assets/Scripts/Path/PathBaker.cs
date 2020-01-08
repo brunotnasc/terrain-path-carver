@@ -5,8 +5,10 @@ using UnityEngine;
 
 public class PathBaker : MonoBehaviour
 {
-    public Vector4 carvingTransition;
+    public Vector4 carvingParameters;
+    public Vector4 inclinationParameters;
     public bool useBlending = true;
+    public bool useInclination = true;
     public bool analyticalDistance = true;
     public bool averageHeight = true;
     public bool averageRoots = true;
@@ -53,7 +55,7 @@ public class PathBaker : MonoBehaviour
 
         List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths.Where(p => p.isActive));
         SendPathDataToGPU(quadratic2DPaths);
-        SendHashDataToGPU(quadratic2DPaths.Sum(p => p.CurveCount));
+        SendHashDataToGPU(quadratic2DPaths);
 
         int kernel = (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
         SetBakeParameters(kernel, terrain);
@@ -91,14 +93,25 @@ public class PathBaker : MonoBehaviour
     /// THIS IS A TEMPORARY IMPLEMENTATION. REDO THIS!
     /// </summary>
     /// <param name="curveCount"></param>
-    private void SendHashDataToGPU(int curveCount)
+    private void SendHashDataToGPU(IList<QuadraticBezierSpline> paths)
     {
+        int curveCount = paths.Sum(p => p.CurveCount);
+
         /// Hash (cells) TODO
         Vector2Int[] hash = new Vector2Int[] { new Vector2Int(0, curveCount) };
 
         /// Hash Table TODO
         int[] hashTable = new int[curveCount];
-        for (int i = 0; i < hashTable.Length; i++) { hashTable[i] = i; }
+        int curveIndex = 0;
+        for (int i = 0; i < paths.Count; i++)
+        {
+            for (int j = 0; j < paths[i].CurveCount; j++)
+            {
+                int k = curveIndex + j;
+                hashTable[k] = i + k * paths[i].Degree;
+            }
+            curveIndex += paths[i].CurveCount;
+        }
 
         /// Send Hash (cells)
         if (hashBuffer == null || hashBuffer.count != hash.Length)
@@ -131,12 +144,14 @@ public class PathBaker : MonoBehaviour
         pathBakerCompute.SetBuffer(kernel, "_HashTable", hashTableBuffer);
         pathBakerCompute.SetVector("_TerrainSize", terrain.sizeWorld);
         pathBakerCompute.SetVector("_TargetTex_TexelSize", new Vector4(1f / w, 1f / h, w, h));
-        pathBakerCompute.SetVector("_CarvingTransition", carvingTransition);
+        pathBakerCompute.SetVector("_CarvingParameters", carvingParameters);
+        pathBakerCompute.SetVector("_InclinationParameters", inclinationParameters);
         pathBakerCompute.SetInt("_HashDim", 1); ///  TODO
         pathBakerCompute.SetInt("_Iterations", iterations);
         pathBakerCompute.SetFloat("_PolyBlendFactor", blendFactor);
-        pathBakerCompute.SetFloat("_AvgHeight", averageHeight ? 1 : 0);
-        pathBakerCompute.SetFloat("_AvgRoots", averageRoots ? 1 : 0);
+        pathBakerCompute.SetFloat("_AvgHeight", averageHeight ? 1f : 0f);
+        pathBakerCompute.SetFloat("_AvgRoots", averageRoots ? 1f : 0f);
+        pathBakerCompute.SetFloat("_UseInclination", useInclination ? 1f : 0f);
     }
 
     public void ClearTexture()
@@ -170,7 +185,8 @@ public class PathBakerEditor : UnityEditor.Editor
             {
                 PathManager pm = FindObjectOfType<PathManager>();
                 ProceduralTerrain pt = FindObjectOfType<ProceduralTerrain>();
-                (target as PathBaker).BakePath(pm.paths.Take(1).ToList(), pt);
+                //(target as PathBaker).BakePath(pm.paths.Take(1).ToList(), pt);
+                (target as PathBaker).BakePath(pm.paths.Where(p => p is CubicBezierSpline).ToList(), pt);
             }
             if (GUILayout.Button("Clear"))
             {

@@ -44,6 +44,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     public GeometricContinuity continuity;
     public float smoothness;
     public float maxLateralInclination; /// [0 - 1] x 100%
+    public float inclinationMultiplier;
 
     public bool renderCurve = true;
     public bool renderControlPolygon;
@@ -61,7 +62,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     public readonly RenderableObject tangent;
     public readonly RenderableObject normal;
 
-    protected GenericBezierSpline(float smoothness, float maxLateralInclination, int degree, GeometricContinuity continuity) : base()
+    protected GenericBezierSpline(float smoothness, float maxLateralInclination, float inclinationMultiplier, int degree, GeometricContinuity continuity) : base()
     {
         if (degree != 2 && degree != 3) throw new System.ArgumentException("Degree must be 2 or 3!");
 
@@ -69,6 +70,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         this.continuity = continuity;
         this.smoothness = smoothness;
         this.maxLateralInclination = maxLateralInclination;
+        this.inclinationMultiplier = inclinationMultiplier;
 
         curve = new RenderableObject(Color.white, true);
         controlPolygon = new RenderableObject(Color.white, true);
@@ -96,24 +98,25 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     /// <param name="curveIndex">Index of the Bézier curve.</param>
     /// <param name="t">The parameter along the curve.</param>
     /// <returns>The signed curvature at the point defined by the parameter <paramref name="t"/>.</returns>
-    protected abstract float GetCurvature(int curveIndex, float t);
+    protected abstract float CalculateCurvature(int curveIndex, float t);
 
     protected abstract Vector3 GetTangent(int curveIndex, float t);
 
-    protected /*abstract*/ Vector3 GetNormal(int curveIndex, float t)
-    {
-        float c = GetCurvature(curveIndex, t);
-        Vector3 tan = GetTangent(curveIndex, t);
-        Vector3 s = Vector3.Cross(tan, Vector3.up);
-        return (s * c * 5f + Vector3.Cross(s, tan)).normalized;
-    }
+    protected abstract Vector3 GetSecondDerivative(int curveIndex, float t);
 
-    protected /*abstract*/ Vector3 GetInclination(int curveIndex, float t)
+    //protected Vector3 GetNormal(int curveIndex, float t)
+    //{
+    //    float c = GetCurvature(curveIndex, t);
+    //    Vector3 tan = GetTangent(curveIndex, t);
+    //    Vector3 s = Vector3.Cross(tan, Vector3.up);
+    //    return (s * c + Vector3.Cross(s, tan)).normalized;
+    //}
+
+    protected Vector3 GetInclination(int curveIndex, float t)
     {
         float c = Evaluate(curveIndex, t).w; /// Curvature
         Vector3 tan = GetTangent(curveIndex, t);
-        Vector3 b = Vector3.Cross(tan, Vector3.up);
-        //return (b * c + Vector3.Cross(b, tan)).normalized;
+        Vector3 b = Vector3.Cross(tan, Vector3.up); /// Note: Unity is left-handed
         return (b * c + Vector3.up).normalized;
     }
 
@@ -147,8 +150,11 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     /// <summary>
     /// Updates all normals.
     /// </summary>
-    public void UpdateCurvatures()
+    public void UpdateCurvatures(float maxLateralInclination, float inclinationMultiplier)
     {
+        this.maxLateralInclination = maxLateralInclination;
+        this.inclinationMultiplier = inclinationMultiplier;
+
         for (int i = 0; i < CurveCount; i++)
         {
             UpdateCurvatures(i);
@@ -249,7 +255,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         void AddTangentAndNormal(int i, float t)
         {
             Vector3 v = Evaluate(i, t);
-            Vector3 tan = GetTangent(i, t);
+            Vector3 tan = GetTangent(i, t); ///GetSecondDerivative(i, t);
             Vector3 n = GetInclination(i, t);
 
             int index = tangentMeshVertexList.Count;
@@ -426,7 +432,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     public readonly RenderableObject inflectionPoint;
 
     #region CONSTRUCTORS
-    protected CubicBezierSpline(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, 3, continuity)
+    protected CubicBezierSpline(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, inclinationMultiplier, 3, continuity)
     {
         inflectionPoint = new RenderableObject(Color.white, true);
     }
@@ -467,14 +473,14 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         throw new System.NotImplementedException();
     }
 
-    protected override float GetCurvature(int curveIndex, float t)
+    protected override float CalculateCurvature(int curveIndex, float t)
     {
         Vector2[] coefs = GetCoefficients(curveIndex).Select(coef => coef.XZ()).ToArray(); /// XZ plane
         Vector2 dt = (3f * coefs[0] * t + 2f * coefs[1]) * t + coefs[2]; /// f'(t) = 3At^2 + 2Bt + C
         Vector2 ddt = 6f * coefs[0] * t + 2f * coefs[1]; /// f''(t) = 6At + 2B
         float m = dt.magnitude;
-        float c = MathUtils.Cross2D(dt, ddt) / (m * m * m);
-        return Mathf.Sign(c) * Mathf.Min(Mathf.Abs(c * 10f), maxLateralInclination);
+        float c = MathUtils.Cross2D(dt, ddt) / (m * m * m) * inclinationMultiplier;
+        return Mathf.Sign(c) * Mathf.Min(Mathf.Abs(c), maxLateralInclination);
     }
 
     protected override Vector3 GetTangent(int curveIndex, float t)
@@ -482,6 +488,13 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         Vector3[] coefs = GetCoefficients(curveIndex);
         Vector3 tan = (3f * coefs[0] * t + 2f * coefs[1]) * t + coefs[2]; /// f'(t) = 3At^2 + 2Bt + C /// tangent
         return tan.normalized;
+    }
+
+    protected override Vector3 GetSecondDerivative(int curveIndex, float t)
+    {
+        Vector3[] coefs = GetCoefficients(curveIndex);
+        Vector3 ddt = 6f * coefs[0] * t + 2f * coefs[1]; /// f''(t) = 6At + 2B second derivative
+        return ddt.normalized;
     }
 
     //protected override Vector3 GetNormal(int curveIndex, float t)
@@ -577,14 +590,20 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         Vector4 p2 = handleList[curveIndex * 2 + 1];
         Vector4 p3 = vertexList[curveIndex + 1];
 
-        float c0 = GetCurvature(curveIndex, 0f);
-        float c1 = GetCurvature(curveIndex, 1f / 3f);
-        float c2 = GetCurvature(curveIndex, 2f / 3f);
-        float c3 = GetCurvature(curveIndex, 1f);
+        float c0 = CalculateCurvature(curveIndex, 0f);
+        float c1 = CalculateCurvature(curveIndex, 1f / 3f);
+        float c2 = CalculateCurvature(curveIndex, 2f / 3f);
+        float c3 = CalculateCurvature(curveIndex, 1f);
+
+        {
+            /// Forces the first and last vertices in a spline to be flat
+            if (curveIndex == 0) c0 = 0f;
+            if (curveIndex == (CurveCount - 1)) c3 = 0f;
+        }
 
         if (curveIndex > 0)
         {
-            float cPrev = GetCurvature(curveIndex - 1, 1f);
+            float cPrev = CalculateCurvature(curveIndex - 1, 1f);
             float wPrev = 1;// (vertexList[curveIndex] - vertexList[curveIndex - 1]).XZ().magnitude;
             float w0 = 1;// (vertexList[curveIndex + 1] - vertexList[curveIndex]).XZ().magnitude;
             c0 = (c0 * w0 + cPrev * wPrev) / (w0 + wPrev);
@@ -663,7 +682,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         Vector3 q1 = p2 * u + t * p3;
         Vector3 r0 = p0 * u * u + 2 * t * u * p1 + t * t * p2;
         Vector3 r1 = p1 * u * u + 2 * t * u * p2 + t * t * p3;
-        Vector3 s = Evaluate(curveIndex, t);
+        Vector4 s = Evaluate(curveIndex, t);
 
         int newCurveIndex = curveIndex + 1;
         /// Splitter vertex
@@ -683,11 +702,12 @@ public abstract class CubicBezierSpline : GenericBezierSpline
 public abstract class QuadraticBezierSpline : GenericBezierSpline
 {
     #region CONSTRUCTORS
-    protected QuadraticBezierSpline(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, 2, continuity) { }
+    protected QuadraticBezierSpline(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, inclinationMultiplier, 2, continuity) { }
 
-    protected QuadraticBezierSpline(CubicBezierSpline cubicSpline) : this(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.continuity)
+    protected QuadraticBezierSpline(CubicBezierSpline cubicSpline) : this(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.inclinationMultiplier, cubicSpline.continuity)
     {
         ConvertCubicToQuadratic(cubicSpline);
+        //UpdateCurvatures(maxLateralInclination, inclinationMultiplier);
     }
     #endregion
 
@@ -762,13 +782,13 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         throw new System.NotImplementedException();
     }
 
-    protected override float GetCurvature(int curveIndex, float t)
+    protected override float CalculateCurvature(int curveIndex, float t)
     {
         Vector2[] coefs = GetCoefficients(curveIndex).Select(coef => coef.XZ()).ToArray(); /// XZ plane
         Vector2 dt = 2f * coefs[0] * t + coefs[1]; /// f'(t) = 2At + B
         Vector2 ddt = 2f * coefs[0]; /// f''(t) = 2A
         float m = dt.magnitude;
-        float c = MathUtils.Cross2D(dt, ddt) / (m * m * m);
+        float c = MathUtils.Cross2D(dt, ddt) / (m * m * m) * inclinationMultiplier;
         return Mathf.Sign(c) * Mathf.Min(Mathf.Abs(c), maxLateralInclination);
     }
 
@@ -777,6 +797,13 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         Vector3[] coefs = GetCoefficients(curveIndex);
         Vector3 tan = 2f * coefs[0] * t + coefs[1]; /// f'(t) = 2At + B /// tangent
         return tan.normalized;
+    }
+
+    protected override Vector3 GetSecondDerivative(int curveIndex, float t)
+    {
+        Vector3[] coefs = GetCoefficients(curveIndex);
+        Vector3 ddt = 2f * coefs[0]; /// f'(t) = 2A /// second derivative
+        return ddt.normalized;
     }
 
     //protected override Vector3 GetNormal(int curveIndex, float t)
@@ -828,13 +855,19 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         Vector4 p1 = handleList[curveIndex];
         Vector4 p2 = vertexList[curveIndex + 1];
 
-        float c0 = GetCurvature(curveIndex, 0f);
-        float c1 = GetCurvature(curveIndex, 0.5f);
-        float c2 = GetCurvature(curveIndex, 1f);
+        float c0 = CalculateCurvature(curveIndex, 0f);
+        float c1 = CalculateCurvature(curveIndex, 0.5f);
+        float c2 = CalculateCurvature(curveIndex, 1f);
+
+        {
+            /// Forces the first and last vertices in a spline to be flat
+            if (curveIndex == 0) c0 = 0f;
+            if (curveIndex == (CurveCount - 1)) c2 = 0f;
+        }
 
         if (curveIndex > 0)
         {
-            float cPrev = GetCurvature(curveIndex - 1, 1f);
+            float cPrev = CalculateCurvature(curveIndex - 1, 1f);
             float wPrev = 1;// (vertexList[curveIndex] - vertexList[curveIndex - 1]).XZ().magnitude;
             float w0 = 1;// (vertexList[curveIndex + 1] - vertexList[curveIndex]).XZ().magnitude;
             c0 = (c0 * w0 + cPrev * wPrev) / (w0 + wPrev);

@@ -21,11 +21,8 @@ public class PathEditor : MonoBehaviour
     public KeyCode completeActionKey = KeyCode.Space;
     public KeyCode abortActionKey = KeyCode.Escape;
 
-    [Space]
-    public float anchorSize = 0.5f;
-
     [Header("Marker")]
-    public float markerRelativeSize = 0.05f;
+    public float markerRelativeSize = 0.01f;
     public Color markerColor = Color.cyan;
 
     public System.Action<GenericBezierSpline, Mode, Action> OnAction { get; set; }
@@ -42,6 +39,8 @@ public class PathEditor : MonoBehaviour
     private bool discardNextInput;
     private Mode currentMode = Mode.None;
     private Action currentAction = Action.None;
+
+    private const float AnchorSize = 1f;
 
     private void Start()
     {
@@ -111,17 +110,17 @@ public class PathEditor : MonoBehaviour
             action.Invoke();
     }
 
-    public void CreatePathCubic3D(float smoothness, float maxLateralInclination, GeometricContinuity g)
+    public void CreatePathCubic3D(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity g)
     {
-        CreatePath(smoothness, maxLateralInclination, g, typeof(CubicBezierSpline3D));
+        CreatePath(smoothness, maxLateralInclination, inclinationMultiplier, g, typeof(CubicBezierSpline3D));
     }
 
-    public void CreatePathQuadratic3D(float smoothness, float maxLateralInclination, GeometricContinuity g)
+    public void CreatePathQuadratic3D(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity g)
     {
-        CreatePath(smoothness, maxLateralInclination, g, typeof(QuadraticBezierSpline3D));
+        CreatePath(smoothness, maxLateralInclination, inclinationMultiplier, g, typeof(QuadraticBezierSpline3D));
     }
 
-    private void CreatePath(float smoothness, float maxLateralInclination, GeometricContinuity g, System.Type pathType)
+    private void CreatePath(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity g, System.Type pathType)
     {
         if (currentMode != Mode.None)
         {
@@ -129,7 +128,7 @@ public class PathEditor : MonoBehaviour
                 (currentMode == Mode.Create ? "created." : "edited."));
         }
         Debug.Assert(currentPath == null, "Current spline should be null!");
-        currentPath = (GenericBezierSpline)System.Activator.CreateInstance(pathType, smoothness, maxLateralInclination, g);
+        currentPath = (GenericBezierSpline)System.Activator.CreateInstance(pathType, smoothness, maxLateralInclination, inclinationMultiplier, g);
         currentMode = Mode.Create;
     }
 
@@ -188,7 +187,7 @@ public class PathEditor : MonoBehaviour
         CheckIfActionIsValid(Action.Push);
         Vector3 pos = positionSampler.LastSampledPosition;
         currentPath.PushVertex(pos);
-        currentPath.UpdateMeshes(anchorSize);
+        currentPath.UpdateMeshes(AnchorSize);
         OnAction?.Invoke(currentPath, currentMode, Action.Push);
     }
 
@@ -197,7 +196,7 @@ public class PathEditor : MonoBehaviour
         CheckIfActionIsValid(Action.Insert);
         Vector3 pos = positionSampler.LastSampledPosition;
         throw new System.NotImplementedException();
-        currentPath.UpdateMeshes(anchorSize);
+        currentPath.UpdateMeshes(AnchorSize);
         OnAction?.Invoke(currentPath, currentMode, Action.Insert);
     }
 
@@ -205,7 +204,7 @@ public class PathEditor : MonoBehaviour
     {
         CheckIfActionIsValid(Action.Pop);
         currentPath.PopVertex();
-        currentPath.UpdateMeshes(anchorSize);
+        currentPath.UpdateMeshes(AnchorSize);
         OnAction?.Invoke(currentPath, currentMode, Action.Pop);
     }
 
@@ -213,7 +212,7 @@ public class PathEditor : MonoBehaviour
     {
         CheckIfActionIsValid(Action.Remove);
         throw new System.NotImplementedException();
-        currentPath.UpdateMeshes(anchorSize);
+        currentPath.UpdateMeshes(AnchorSize);
         OnAction?.Invoke(currentPath, currentMode, Action.Remove);
     }
 

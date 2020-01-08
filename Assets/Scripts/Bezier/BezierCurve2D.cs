@@ -8,7 +8,7 @@ using System;
 /// </summary>
 public class CubicBezierSpline2D : CubicBezierSpline
 {
-    public CubicBezierSpline2D(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, continuity) { }
+    public CubicBezierSpline2D(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, inclinationMultiplier, continuity) { }
 
     public override void PushVertex(Vector4 vertex)
     {
@@ -55,13 +55,13 @@ public class CubicBezierSpline2D : CubicBezierSpline
 /// </summary>
 public class QuadraticBezierSpline2D : QuadraticBezierSpline
 {
-    public QuadraticBezierSpline2D(float smoothness, float maxLateralInclination, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, continuity) { }
+    public QuadraticBezierSpline2D(float smoothness, float maxLateralInclination, float inclinationMultiplier, GeometricContinuity continuity) : base(smoothness, maxLateralInclination, inclinationMultiplier, continuity) { }
 
     public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline) : base(cubicSpline) { }
 
     protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
-        CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.continuity);
+        CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.inclinationMultiplier, cubicSpline.continuity);
 
         tmpCubic.vertexList.AddRange(cubicSpline.vertexList);
         tmpCubic.handleList.AddRange(cubicSpline.handleList);

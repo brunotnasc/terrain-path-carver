@@ -24,6 +24,9 @@
         #define WIREFRAME_ON
 
         #if defined(_WIREFRAME_FLAT) && !defined(_FLAT_SHADING)
+            #if defined(_NORMAL_PER_FRAGMENT)
+                #undef _NORMAL_PER_FRAGMENT
+            #endif
             #define _FLAT_SHADING
         #endif
 

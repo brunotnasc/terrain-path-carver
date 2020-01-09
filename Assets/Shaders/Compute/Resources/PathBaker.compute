@@ -31,8 +31,9 @@ void BakePath(uint3 id : SV_DispatchThreadID)
     //UNITY_BRANCH
     //if(id.x >= _TargetTex_TexelSize.z || id.y >= _TargetTex_TexelSize.w) return;
     
-    float2 heightmapUV = ((float2)id.xy + 0.5) * _TargetTex_TexelSize.xy;
-    float2 worldXZPos = ((float2)id.xy / (_TargetTex_TexelSize.zw - 1.0)) * _TerrainSize.xz;
+    float2 heightmapUV = (float2(id.xy) + 0.5) * _TargetTex_TexelSize.xy;
+    float2 worldXZPos = heightmapUV * _TerrainSize.xz;
+    FIX_UV(heightmapUV);
     float terrainHeight = GetTerrainHeight(heightmapUV);
     float4 roadInfo = GetRoadInfo(worldXZPos, terrainHeight); /// displacement, distance, height, curvature
     roadInfo.y = abs(roadInfo.y);

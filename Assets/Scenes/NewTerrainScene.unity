@@ -171,7 +171,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sizeWorld: {x: 2048, y: 400, z: 2048}
-  lodCount: 5
+  lodCount: 6
   heightmapResolution: 2048
   nodeResolution: 128
   maxNodesToRender: 150

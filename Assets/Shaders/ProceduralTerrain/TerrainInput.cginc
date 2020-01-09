@@ -27,7 +27,7 @@
     (UNITY_SAMPLE_TEX2D_SAMPLER(_##texName##texType, _##texName##Albedo, texUV) * _##texName##texSuffix * contrib.contribName)
 
     #if UNITY_UV_STARTS_AT_TOP
-        #define FIX_UV(uv) { (uv).y = 1 - (uv).y; }
+        #define FIX_UV(uv) { (uv).y = 1.0 - (uv).y; }
     #else
         #define FIX_UV(uv) { }
     #endif

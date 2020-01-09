@@ -242,8 +242,8 @@
         #if defined(_NORMAL_PER_FRAGMENT)
             UpdateFragmentNormal(i);
         #elif defined(_FLAT_SHADING)
-            float3 dpdx = ddx(i.normal); // screen-space derivative X
-            float3 dpdy = ddy(i.normal); // screen-space derivative Y
+            float3 dpdx = ddx(i.worldPos); // screen-space derivative X
+            float3 dpdy = ddy(i.worldPos); // screen-space derivative Y
             i.normal = cross(dpdy, dpdx); // flat shading
             i.normal.y /= _NormalStrength;
             i.normal = normalize(i.normal);

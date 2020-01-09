@@ -28,13 +28,14 @@ float4 _TargetTex_TexelSize;
 [numthreads(8, 8, 1)]
 void BakePath(uint3 id : SV_DispatchThreadID)
 {
-    if (id.x >= _TargetTex_TexelSize.z || id.y >= _TargetTex_TexelSize.w) return;
+    //UNITY_BRANCH
+    //if(id.x >= _TargetTex_TexelSize.z || id.y >= _TargetTex_TexelSize.w) return;
     
     float2 heightmapUV = ((float2)id.xy + 0.5) * _TargetTex_TexelSize.xy;
-    float2 worldXZPos = ((float2)id.xy / (_TargetTex_TexelSize.zw - 1)) * _TerrainSize.xz;
+    float2 worldXZPos = ((float2)id.xy / (_TargetTex_TexelSize.zw - 1.0)) * _TerrainSize.xz;
     float terrainHeight = GetTerrainHeight(heightmapUV);
     float4 roadInfo = GetRoadInfo(worldXZPos, terrainHeight); /// displacement, distance, height, curvature
-    //roadInfo.y = abs(roadInfo.y);
+    roadInfo.y = abs(roadInfo.y);
     roadInfo = (roadInfo * DIV + 1) * 0.5; /// [0 - 1] /// these value are normalized just so they can be viewed in the texture
     _TargetTex[id.xy] = roadInfo;
 }

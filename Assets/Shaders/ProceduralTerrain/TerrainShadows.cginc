@@ -84,14 +84,6 @@
 
     ///////////////////////// FUNCTIONS //////////
 
-    void UpdateShadowVertex(inout VertexData v)
-    {
-        float3 worldPos = mul(unity_ObjectToWorld, v.vertex);
-        float2 tex = _HeightMap_TexelSize.xy;
-        float2 heightmapUV = (worldPos.xz / _TerrainSize.xz) * (1 - tex) + (0.5 * tex);
-        v.vertex.y += GetDisplacedHeight(worldPos, float3(0, 0, 0), heightmapUV, float2(0, 0)) * 0.5;
-    }
-
     /////////////////////////////////////////////////////////////
     // Vertex Program
     /////////////////////////////////////////////////////////////
@@ -102,7 +94,7 @@
         UNITY_SETUP_INSTANCE_ID(v);
         UNITY_TRANSFER_INSTANCE_ID(v, i);
 
-        UpdateShadowVertex(v);
+        UpdateVertex(v);
 
         #if SHADOWS_NEED_UV
             i.uv = TRANSFORM_TEX(v.uv, _MainTex);

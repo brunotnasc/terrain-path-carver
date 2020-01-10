@@ -263,15 +263,6 @@
         );
     }
 
-    void UpdateVertex(inout VertexData v)
-    {
-        float3 worldPos = mul(unity_ObjectToWorld, v.vertex);
-        float2 tex = _HeightMap_TexelSize.xy;
-        float2 heightmapUV = (worldPos.xz / _TerrainSize.xz);// * (1 - tex) + (_DebugSlider3 * 10 * tex);
-        v.vertex.y += GetDisplacedHeight(worldPos, float2(0, 0), heightmapUV, float2(0, 0)) * 0.5;
-        UpdateVertexNormal(v, worldPos, heightmapUV);
-    }
-
     /////////////////////////////////////////////////////////////
     // Vertex Program
     /////////////////////////////////////////////////////////////
@@ -286,7 +277,8 @@
 
         i.pos = UnityObjectToClipPos(v.vertex);
         i.worldPos.xyz = mul(unity_ObjectToWorld, v.vertex);
-        i.normal = v.normal;//UnityObjectToWorldNormal(v.normal);
+        UpdateVertexNormal(v, i.worldPos, (i.worldPos.xz / _TerrainSize.xz));
+        i.normal = v.normal;
 
         FIX_UV(v.uv);
         i.uv.xyz = (i.worldPos / _TerrainSize).xzy; /// Y and Z switched

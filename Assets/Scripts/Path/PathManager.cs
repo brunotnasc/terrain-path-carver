@@ -53,6 +53,8 @@ public class PathManager : MonoBehaviour
         }
     }
 
+    private bool foldout = true;
+
     public void DrawGUI()
     {
         pathEditor.DrawGUI();
@@ -60,36 +62,42 @@ public class PathManager : MonoBehaviour
         pathBaker.DrawGUI();
         GUILayout.Space(5);
 
-        if (GUILayout.Button("Bake"))
+        foldout = GUIUtils.DoSectionTitle(foldout, "Path Manager");
+        if (foldout)
         {
-            pathBaker.BakePath(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain);
+            GUIUtils.DoButtonAction(
+                new GUIContent(clearPaths.ToString() + ": Delete All", "Deletes all paths."),
+                () => paths.Clear());
+            GUILayout.Space(5);
+            GUIUtils.DoButtonAction(
+                new GUIContent("Bake", "Converts all Bézier curves to quadratic and fills the Displacement Map."),
+                () => pathBaker.BakePath(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain));
+            GUIUtils.DoButtonAction(
+                new GUIContent("Reset", "Clears the Displacement Map."),
+                () => pathBaker.ClearTexture());
+
+            //if (GUILayout.Button("Fix1"))
+            //{
+            //    QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
+
+            //    for (int i = 1; i < b.CurveCount; i += 2)
+            //    {
+            //        b.AlignHandlesYAxis(i);
+            //    }
+            //    b.UpdateMeshes(1f);
+            //}
+
+            //if (GUILayout.Button("Fix2"))
+            //{
+            //    QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
+
+            //    for (int i = 2; i < b.CurveCount; i += 2)
+            //    {
+            //        b.AlignHandlesYAxis(i);
+            //    }
+            //    b.UpdateMeshes(1f);
+            //}
         }
-        if (GUILayout.Button("Reset"))
-        {
-            pathBaker.ClearTexture();
-        }
-
-        //if (GUILayout.Button("Fix1"))
-        //{
-        //    QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
-
-        //    for (int i = 1; i < b.CurveCount; i += 2)
-        //    {
-        //        b.AlignHandlesYAxis(i);
-        //    }
-        //    b.UpdateMeshes(1f);
-        //}
-
-        //if (GUILayout.Button("Fix2"))
-        //{
-        //    QuadraticBezierSpline3D b = paths.First(p => p is QuadraticBezierSpline) as QuadraticBezierSpline3D;
-
-        //    for (int i = 2; i < b.CurveCount; i += 2)
-        //    {
-        //        b.AlignHandlesYAxis(i);
-        //    }
-        //    b.UpdateMeshes(1f);
-        //}
     }
 
     private void OnValidate()

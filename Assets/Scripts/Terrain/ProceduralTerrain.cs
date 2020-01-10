@@ -168,6 +168,8 @@ public class ProceduralTerrain : MonoBehaviour
     private Vector4 texChannels = Vector4.one;
     private Vector2 scrool = Vector2.zero;
     private string mapsExportPath = @"C:" + System.IO.Path.DirectorySeparatorChar;
+    private bool mapsSection = true;
+    private bool terrainQuadtreeSection;
 
     private void OnGUI()
     {
@@ -180,52 +182,57 @@ public class ProceduralTerrain : MonoBehaviour
         GUI.Box(boxRect, Texture2D.blackTexture);
         GUILayout.BeginArea(menuRect);
 
-        GUIUtils.DoToggleButton("F1: Menu", ref showGUI);
+        GUIUtils.DoToggleButton(toggleGUIKey.ToString() + ": Menu", ref showGUI);
         if (!showGUI)
         {
             GUILayout.EndArea();
             return;
         }
 
-        GUILayoutOption labelWidth = GUILayout.Width(80f);
-
         /// Maps
         GUILayout.Space(5);
-        GUILayout.Label("Maps", GUIUtils.BoldLabelStyle);
-        GUIUtils.DoToggleButton("Height Map", ref HeightmapGenerator.debugTexture);
-        GUILayoutOption textureHeight = GUILayout.Height(menuRect.size.x - 10);
-        if (HeightmapGenerator.debugTexture)
+        mapsSection = GUIUtils.DoSectionTitle(mapsSection, "Maps");
+        if (mapsSection)
         {
-            GUILayout.Box(Heightmap, textureHeight);
-        }
-        GUIUtils.DoToggleButton("Displacement Map", ref PathBaker.debugTexture);
-        if (PathBaker.debugTexture)
-        {
-            GUIUtils.DoChannelSelector(ref texChannels);
-            channelSelectorMaterial.SetVector("_Channels", texChannels);
-            RenderTexture activeRenderTarget = RenderTexture.active;
-            RenderTexture tmp = RenderTexture.GetTemporary(DisplacementMap.descriptor);
-            Graphics.SetRenderTarget(tmp);
-            Graphics.Blit(DisplacementMap, channelSelectorMaterial);
-            RenderTexture.active = activeRenderTarget;
-            GUILayout.Box(tmp, textureHeight);
-            RenderTexture.ReleaseTemporary(tmp);
-        }
-        {
-            GUILayout.BeginHorizontal();
-            GUILayout.Label("Export Dir", labelWidth);
-            mapsExportPath = GUILayout.TextField(mapsExportPath);
-            if (GUILayout.Button("Export Maps")) ExportMaps(mapsExportPath);
-            GUILayout.EndHorizontal();
+            GUIUtils.DoToggleButton("Height Map", ref HeightmapGenerator.debugTexture);
+            GUILayoutOption textureHeight = GUILayout.Height(menuRect.size.x - 10);
+            if (HeightmapGenerator.debugTexture)
+            {
+                GUILayout.Box(Heightmap, textureHeight);
+            }
+            GUIUtils.DoToggleButton("Displacement Map", ref PathBaker.debugTexture);
+            if (PathBaker.debugTexture)
+            {
+                GUIUtils.DoChannelSelector(ref texChannels);
+                channelSelectorMaterial.SetVector("_Channels", texChannels);
+                RenderTexture activeRenderTarget = RenderTexture.active;
+                RenderTexture tmp = RenderTexture.GetTemporary(DisplacementMap.descriptor);
+                Graphics.SetRenderTarget(tmp);
+                Graphics.Blit(DisplacementMap, channelSelectorMaterial);
+                RenderTexture.active = activeRenderTarget;
+                GUILayout.Box(tmp, textureHeight);
+                RenderTexture.ReleaseTemporary(tmp);
+            }
+            {
+                GUILayout.BeginHorizontal();
+                GUILayout.Label("Export Dir:");
+                mapsExportPath = GUILayout.TextField(mapsExportPath);
+                if (GUILayout.Button("Export Maps")) ExportMaps(mapsExportPath);
+                GUILayout.EndHorizontal();
+            }
+
         }
 
         /// Quadtree
         scrool = GUILayout.BeginScrollView(scrool, false, true);
         GUILayout.Space(5);
-        GUILayout.Label("Terrain Quadtree", GUIUtils.BoldLabelStyle);
-        GUIUtils.DoToggleButton("Freeze Quadtree", ref Quadtree.freezeSelection);
-        GUILayout.Label("Selection Count: " + Quadtree.SelectionCount, labelWidth);
-        GUILayout.Label("Nodes In Use: " + Quadtree.NodePool.NodesInUse, labelWidth);
+        terrainQuadtreeSection = GUIUtils.DoSectionTitle(terrainQuadtreeSection, "Terrain Quadtree");
+        if (terrainQuadtreeSection)
+        {
+            GUIUtils.DoToggleButton(new GUIContent("Freeze Quadtree", "Stops updating the terrain quadtree."), ref Quadtree.freezeSelection);
+            GUIUtils.DoHorizontalLabels(new string[] { "Selection Count: ", Quadtree.SelectionCount.ToString() });
+            GUIUtils.DoHorizontalLabels(new string[] { "Nodes In Use: ", Quadtree.NodePool.NodesInUse.ToString() });
+        }
         //GUIUtils.DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
         //GUIUtils.DoToggleButton("Toggle Debug Selected", ref Quadtree.debugSelected);
         //GUIUtils.DoToggleButton("Toggle Debug Frustum", ref Quadtree.debugFrustum);
@@ -264,21 +271,8 @@ public class ProceduralTerrain : MonoBehaviour
 
     private void ExportMaps(string path)
     {
-        ExportRenderTexture(Heightmap, path + "HeightmapClip.png", TextureFormat.RGBAFloat);
-        ExportRenderTexture(DisplacementMap, path + "DisplacementClip.png", TextureFormat.RGBAFloat);
-    }
-
-    private void ExportRenderTexture(RenderTexture renderTex, string filepath, TextureFormat format)
-    {
-        RenderTexture activeRenderTarget = RenderTexture.active;
-        RenderTexture.active = renderTex;
-        Texture2D outTex = new Texture2D(renderTex.width, renderTex.height, format, false, true);
-        outTex.ReadPixels(new Rect(0, 0, renderTex.width, renderTex.height), 0, 0);
-        outTex.Apply();
-        byte[] data = outTex.EncodeToJPG(100);
-        System.IO.File.WriteAllBytes(filepath, data);
-
-        RenderTexture.active = activeRenderTarget;
+        TextureUtils.ExportRenderTexture(Heightmap, path + "HeightmapClip.png", TextureFormat.RGBAFloat);
+        TextureUtils.ExportRenderTexture(DisplacementMap, path + "DisplacementClip.png", TextureFormat.RGBAFloat);
     }
     #endregion
 

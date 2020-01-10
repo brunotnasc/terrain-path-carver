@@ -18,7 +18,7 @@
 
 ///////////////////////// VARIABLES //////////
 
-RWTexture2D<float4> _TargetTex; /// r: displacement, g: distance, b: height, a: carving strength
+RWTexture2D<float4> _TargetTex; /// r: displacement, g: distance, b: height, a: curvature
 float4 _TargetTex_TexelSize;
 //RWStructuredBuffer<float> _CheckEndBuffer;
 

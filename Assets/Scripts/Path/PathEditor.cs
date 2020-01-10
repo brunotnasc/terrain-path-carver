@@ -225,21 +225,16 @@ public class PathEditor : MonoBehaviour
             throw new System.Exception("Can't " + actionName + " a vertex with a null path!");
     }
 
-    //private void RenderAll()
-    //{
-    //    if (currentPath != null)
-    //    {
-    //        currentPath.Render();
-    //    }
-
-    //    //foreach (GenericBezierSpline s in paths) s.Render();
-    //}
+    private bool foldout = true;
 
     public void DrawGUI()
     {
-        GUILayout.Label("Path Editor", GUIUtils.BoldLabelStyle);
-        GUILayout.Label("Current Mode: " + currentMode.ToString());
-        GUILayout.Label("Current Action: " + currentAction.ToString());
+        foldout = GUIUtils.DoSectionTitle(foldout, "Path Editor");
+        if (foldout)
+        {
+            GUIUtils.DoHorizontalLabels(new string[] { "Current Mode:", currentMode.ToString() });
+            GUIUtils.DoHorizontalLabels(new string[] { "Current Action:", currentAction.ToString() });
+        }
     }
 
     private void OnRenderObject()

@@ -6,12 +6,20 @@
 #if !defined(TERRAIN_INSTANCING_INCLUDED)
     #define TERRAIN_INSTANCING_INCLUDED
 
-#include "TerrainInput.cginc"
+    #include "TerrainInput.cginc"
 
-#define _NodePosition unity_ObjectToWorld._14_24_34
-#define _NodeScale unity_ObjectToWorld._11_22_33
-#define _InverseNodeScale unity_WorldToObject._11_22_33
+    #define _NodePosition unity_ObjectToWorld._14_24_34
+    #define _NodeScale unity_ObjectToWorld._11_22_33
+    #define _InverseNodeScale unity_WorldToObject._11_22_33
 
+    void UpdateVertex(inout VertexData v)
+    {
+        float3 worldPos = mul(unity_ObjectToWorld, v.vertex);
+        float2 tex = _HeightMap_TexelSize.xy;
+        float2 heightmapUV = (worldPos.xz / _TerrainSize.xz);
+        v.vertex.y += GetDisplacedHeight(worldPos, float2(0, 0), heightmapUV, float2(0, 0)) * 0.5;        
+    }
+    
     void terrain_instancing_setup()
     {
         #if defined(UNITY_PROCEDURAL_INSTANCING_ENABLED)

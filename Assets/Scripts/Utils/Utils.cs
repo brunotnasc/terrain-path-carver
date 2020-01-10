@@ -68,11 +68,38 @@ public static class TextureUtils
         tex.Create();
         return tex;
     }
+
+    public static void ExportRenderTexture(RenderTexture renderTex, string filepath, TextureFormat format)
+    {
+        RenderTexture activeRenderTarget = RenderTexture.active;
+        RenderTexture.active = renderTex;
+        Texture2D outTex = new Texture2D(renderTex.width, renderTex.height, format, false, true);
+        outTex.ReadPixels(new Rect(0, 0, renderTex.width, renderTex.height), 0, 0);
+        outTex.Apply();
+        byte[] data = outTex.EncodeToJPG(100);
+        System.IO.File.WriteAllBytes(filepath, data);
+
+        RenderTexture.active = activeRenderTarget;
+    }
 }
 
 public static class GUIUtils
 {
-    public static GUIStyle BoldLabelStyle { get => new GUIStyle(GUI.skin.textArea) { fontStyle = FontStyle.Bold }; }
+    public static GUIStyle BoldLabelStyle { get => new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold }; }
+
+    public static GUIStyle SectionTitleStyle { get => GUI.skin.FindStyle("sectionTitle"); }
+
+    public static GUIStyle VectorLabelStyle { get => GUI.skin.FindStyle("vectorLabel"); }
+
+    public static void DoButtonAction(GUIContent guiContent, System.Action action, params GUILayoutOption[] options)
+    {
+        if (GUILayout.Button(guiContent, options)) action.Invoke();
+    }
+
+    public static void DoButtonAction(string label, System.Action action, params GUILayoutOption[] options)
+    {
+        DoButtonAction(new GUIContent(label, string.Empty), action, options);
+    }
 
     public static void DoToggleButton(GUIContent guiContent, ref bool variable, params GUILayoutOption[] options)
     {
@@ -82,16 +109,16 @@ public static class GUIUtils
         if (GUILayout.Button(guiContent, style, options)) variable = !variable;
     }
 
-    public static void DoToggleButton(string text, ref bool variable, params GUILayoutOption[] options)
+    public static void DoToggleButton(string label, ref bool variable, params GUILayoutOption[] options)
     {
-        DoToggleButton(new GUIContent(text, string.Empty), ref variable, options);
+        DoToggleButton(new GUIContent(label, string.Empty), ref variable, options);
     }
 
-    public static void DoIntField(GUIContent guiContent, ref int variable, params GUILayoutOption[] options)
+    public static void DoIntField(GUIContent guiContent, ref int variable, params GUILayoutOption[] labelOptions)
     {
-        GUILayout.BeginHorizontal(options);
-        GUILayout.Label(guiContent.text);
-        GUIStyle style = new GUIStyle(GUI.skin.textField) { fixedWidth = 50f };
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(guiContent, labelOptions);
+        GUIStyle style = new GUIStyle(GUI.skin.textField) { fixedWidth = 45f };
         if (int.TryParse(GUILayout.TextField(variable.ToString(), style), out int result))
         {
             variable = result;
@@ -103,16 +130,16 @@ public static class GUIUtils
         GUILayout.EndHorizontal();
     }
 
-    public static void DoIntField(string text, ref int variable, params GUILayoutOption[] options)
+    public static void DoIntField(string label, ref int variable, params GUILayoutOption[] labelOptions)
     {
-        DoIntField(new GUIContent(text, string.Empty), ref variable, options);
+        DoIntField(new GUIContent(label, string.Empty), ref variable, labelOptions);
     }
 
-    public static void DoFloatField(GUIContent guiContent, ref float variable, params GUILayoutOption[] options)
+    public static void DoFloatField(GUIContent guiContent, ref float variable, params GUILayoutOption[] labelOptions)
     {
-        GUILayout.BeginHorizontal(options);
-        GUILayout.Label(guiContent.text);
-        GUIStyle style = new GUIStyle(GUI.skin.textField) { fixedWidth = 50f };
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(guiContent, labelOptions);
+        GUIStyle style = new GUIStyle(GUI.skin.textField) { fixedWidth = 45f };
         if (float.TryParse(GUILayout.TextField(variable.ToString("F03", System.Globalization.CultureInfo.CreateSpecificCulture("en-US")), style), out float result))
         {
             variable = result;
@@ -124,28 +151,36 @@ public static class GUIUtils
         GUILayout.EndHorizontal();
     }
 
-    public static void DoFloatField(string text, ref float variable, params GUILayoutOption[] options)
+    public static void DoFloatField(string label, ref float variable, params GUILayoutOption[] labelOptions)
     {
-        DoFloatField(new GUIContent(text, string.Empty), ref variable, options);
+        DoFloatField(new GUIContent(label, string.Empty), ref variable, labelOptions);
     }
 
-    public static void DoVectorField(GUIContent guiContent, ref Vector4 variable, params GUILayoutOption[] options)
+    public static void DoVectorField(GUIContent guiContent, ref Vector4 variable, params GUILayoutOption[] labelOptions)
     {
         GUILayout.BeginHorizontal();
-        GUILayout.Label(guiContent.text, options);
+        GUILayout.Label(guiContent, VectorLabelStyle, labelOptions);
         float x = variable.x, y = variable.y, z = variable.z, w = variable.w;
-        GUILayoutOption width = GUILayout.Width(20f);
-        DoFloatField("x", ref x, width);
-        DoFloatField("y", ref y, width);
-        DoFloatField("z", ref z, width);
-        DoFloatField("w", ref w, width);
+        GUILayoutOption labelWidth = GUILayout.Width(12f);
+        DoFloatField("x", ref x, labelWidth);
+        DoFloatField("y", ref y, labelWidth);
+        DoFloatField("z", ref z, labelWidth);
+        DoFloatField("w", ref w, labelWidth);
         variable = new Vector4(x, y, z, w);
         GUILayout.EndHorizontal();
     }
 
-    public static void DoVectorField(string text, ref Vector4 variable, params GUILayoutOption[] options)
+    public static void DoVectorField(string label, ref Vector4 variable, params GUILayoutOption[] options)
     {
-        DoVectorField(new GUIContent(text, string.Empty), ref variable, options);
+        DoVectorField(new GUIContent(label, string.Empty), ref variable, options);
+    }
+
+    public static void DoHorizontalLabels(string[] labels, params GUILayoutOption[] labelOptions)
+    {
+        GUILayout.BeginHorizontal();
+        foreach (string text in labels)
+            GUILayout.Label(text, labelOptions);
+        GUILayout.EndHorizontal();
     }
 
     public static void DoChannelSelector(ref Vector4 channels)
@@ -163,6 +198,35 @@ public static class GUIUtils
         channels.y = g ? 1f : 0f;
         channels.z = b ? 1f : 0f;
         channels.w = a ? 1f : 0f;
+    }
+
+    public static bool DoSectionTitle(bool foldout, string label)
+    {
+        GUIContent content = new GUIContent(label, "Click to " + (foldout ? "fold." : "unfold."));
+        GUIStyle style = new GUIStyle(SectionTitleStyle);
+        Rect rect = GUILayoutUtility.GetRect(content, style);
+        Event current = Event.current;
+        if (rect.Contains(current.mousePosition))
+        {
+            if (current.type == EventType.Repaint)
+            {
+                style.normal = SectionTitleStyle.hover;
+            }
+            if (current.type == EventType.MouseUp)
+            {
+                if (Input.GetKeyUp(KeyCode.Mouse0))
+                {
+                    current.Use();
+                    foldout = !foldout;
+                }
+            }
+        }
+        //if (!foldout)
+        //{
+        //    style.normal.background = GUI.skin.textField.normal.background;
+        //}
+        GUI.Label(rect, content, style);
+        return foldout;
     }
 }
 

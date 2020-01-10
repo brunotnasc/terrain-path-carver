@@ -70,6 +70,102 @@ public static class TextureUtils
     }
 }
 
+public static class GUIUtils
+{
+    public static GUIStyle BoldLabelStyle { get => new GUIStyle(GUI.skin.textArea) { fontStyle = FontStyle.Bold }; }
+
+    public static void DoToggleButton(GUIContent guiContent, ref bool variable, params GUILayoutOption[] options)
+    {
+        GUIStyle style = new GUIStyle(GUI.skin.button);
+        style.normal.textColor = variable ? Color.green : style.normal.textColor;
+        style.hover.textColor = style.normal.textColor;
+        if (GUILayout.Button(guiContent, style, options)) variable = !variable;
+    }
+
+    public static void DoToggleButton(string text, ref bool variable, params GUILayoutOption[] options)
+    {
+        DoToggleButton(new GUIContent(text, string.Empty), ref variable, options);
+    }
+
+    public static void DoIntField(GUIContent guiContent, ref int variable, params GUILayoutOption[] options)
+    {
+        GUILayout.BeginHorizontal(options);
+        GUILayout.Label(guiContent.text);
+        GUIStyle style = new GUIStyle(GUI.skin.textField) { fixedWidth = 50f };
+        if (int.TryParse(GUILayout.TextField(variable.ToString(), style), out int result))
+        {
+            variable = result;
+        }
+        else
+        {
+            variable = 0;
+        }
+        GUILayout.EndHorizontal();
+    }
+
+    public static void DoIntField(string text, ref int variable, params GUILayoutOption[] options)
+    {
+        DoIntField(new GUIContent(text, string.Empty), ref variable, options);
+    }
+
+    public static void DoFloatField(GUIContent guiContent, ref float variable, params GUILayoutOption[] options)
+    {
+        GUILayout.BeginHorizontal(options);
+        GUILayout.Label(guiContent.text);
+        GUIStyle style = new GUIStyle(GUI.skin.textField) { fixedWidth = 50f };
+        if (float.TryParse(GUILayout.TextField(variable.ToString("F03", System.Globalization.CultureInfo.CreateSpecificCulture("en-US")), style), out float result))
+        {
+            variable = result;
+        }
+        else
+        {
+            variable = 0f;
+        }
+        GUILayout.EndHorizontal();
+    }
+
+    public static void DoFloatField(string text, ref float variable, params GUILayoutOption[] options)
+    {
+        DoFloatField(new GUIContent(text, string.Empty), ref variable, options);
+    }
+
+    public static void DoVectorField(GUIContent guiContent, ref Vector4 variable, params GUILayoutOption[] options)
+    {
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(guiContent.text, options);
+        float x = variable.x, y = variable.y, z = variable.z, w = variable.w;
+        GUILayoutOption width = GUILayout.Width(20f);
+        DoFloatField("x", ref x, width);
+        DoFloatField("y", ref y, width);
+        DoFloatField("z", ref z, width);
+        DoFloatField("w", ref w, width);
+        variable = new Vector4(x, y, z, w);
+        GUILayout.EndHorizontal();
+    }
+
+    public static void DoVectorField(string text, ref Vector4 variable, params GUILayoutOption[] options)
+    {
+        DoVectorField(new GUIContent(text, string.Empty), ref variable, options);
+    }
+
+    public static void DoChannelSelector(ref Vector4 channels)
+    {
+        bool r = channels.x > 0, g = channels.y > 0, b = channels.z > 0, a = channels.w > 0;
+
+        GUILayout.BeginHorizontal();
+        DoToggleButton("Displacement", ref r);
+        DoToggleButton("Distance", ref g);
+        DoToggleButton("Height", ref b);
+        DoToggleButton("Curvature", ref a);
+        GUILayout.EndHorizontal();
+
+        channels.x = r ? 1f : 0f;
+        channels.y = g ? 1f : 0f;
+        channels.z = b ? 1f : 0f;
+        channels.w = a ? 1f : 0f;
+    }
+}
+
 #if UNITY_EDITOR
 public static class EditorUtils
 {

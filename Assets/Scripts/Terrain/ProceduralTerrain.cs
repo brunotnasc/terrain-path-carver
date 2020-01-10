@@ -32,6 +32,7 @@ public class ProceduralTerrain : MonoBehaviour
     [Header("GUI Config")]
     public bool showGUI;
     public KeyCode toggleGUIKey = KeyCode.F1;
+    public GUISkin skin;
 
     //[Header("Camera Animation")]
     //public Vector3 cameraOffset;
@@ -138,8 +139,8 @@ public class ProceduralTerrain : MonoBehaviour
     }
 
     #region FPS
-    float accTime = 0f;
     int accFrames = 0;
+    float accTime = 0f;
     float fps = 0;
 
     private void UpdateFPS()
@@ -153,114 +154,131 @@ public class ProceduralTerrain : MonoBehaviour
             fps = accFrames;
             accFrames = 0;
         }
+
+        GUIStyle fpsStyle = new GUIStyle(GUI.skin.box);
+        fpsStyle.normal.textColor = Color.green;
+        fpsStyle.fontSize += 2;
+        Rect fpsRect = new Rect(Screen.width - 160, 10, 150, 30);
+        GUI.Box(fpsRect, "FPS: " + fps, fpsStyle);
     }
     #endregion
 
     #region GUI
     private Material channelSelectorMaterial;
     private Vector4 texChannels = Vector4.one;
+    private Vector2 scrool = Vector2.zero;
+    private string mapsExportPath = @"C:" + System.IO.Path.DirectorySeparatorChar;
 
     private void OnGUI()
     {
+        GUI.skin = skin;
+
         UpdateFPS();
 
-        GUIStyle style = new GUIStyle(GUI.skin.box);
-        style.normal.textColor = Color.green;
-        style.fontSize += 18;
-        GUI.Box(new Rect(900, 10, 150, 30), "FPS: " + fps, style);
+        Rect boxRect = new Rect(10, 10, 400, showGUI ? Screen.height - 20 : 45);
+        Rect menuRect = new Rect(20, 20, boxRect.size.x - 20, boxRect.size.y - 20);
+        GUI.Box(boxRect, Texture2D.blackTexture);
+        GUILayout.BeginArea(menuRect);
 
-        if (!showGUI) return;
+        GUIUtils.DoToggleButton("F1: Menu", ref showGUI);
+        if (!showGUI)
+        {
+            GUILayout.EndArea();
+            return;
+        }
 
-        GUILayout.BeginArea(new Rect(10, 10, 400, 800));
+        GUILayoutOption labelWidth = GUILayout.Width(80f);
 
-        DoToggleButton("Toggle Heightmap Texture", ref HeightmapGenerator.debugTexture);
+        /// Maps
+        GUILayout.Space(5);
+        GUILayout.Label("Maps", GUIUtils.BoldLabelStyle);
+        GUIUtils.DoToggleButton("Height Map", ref HeightmapGenerator.debugTexture);
+        GUILayoutOption textureHeight = GUILayout.Height(menuRect.size.x - 10);
         if (HeightmapGenerator.debugTexture)
         {
-            GUILayout.Box(Heightmap, GUILayout.Height(400));
+            GUILayout.Box(Heightmap, textureHeight);
         }
-        DoToggleButton("Toggle Displacement Texture", ref PathBaker.debugTexture);
+        GUIUtils.DoToggleButton("Displacement Map", ref PathBaker.debugTexture);
         if (PathBaker.debugTexture)
         {
-            DoChannelSelector();
+            GUIUtils.DoChannelSelector(ref texChannels);
             channelSelectorMaterial.SetVector("_Channels", texChannels);
-            GUILayout.Box("", GUILayout.Height(400)); /// Just to set the last rect
-            Graphics.DrawTexture(GUILayoutUtility.GetLastRect(), DisplacementMap, channelSelectorMaterial);
+            RenderTexture activeRenderTarget = RenderTexture.active;
+            RenderTexture tmp = RenderTexture.GetTemporary(DisplacementMap.descriptor);
+            Graphics.SetRenderTarget(tmp);
+            Graphics.Blit(DisplacementMap, channelSelectorMaterial);
+            RenderTexture.active = activeRenderTarget;
+            GUILayout.Box(tmp, textureHeight);
+            RenderTexture.ReleaseTemporary(tmp);
+        }
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Export Dir", labelWidth);
+            mapsExportPath = GUILayout.TextField(mapsExportPath);
+            if (GUILayout.Button("Export Maps")) ExportMaps(mapsExportPath);
+            GUILayout.EndHorizontal();
         }
 
-        DoToggleButton("Toggle Freeze Selection", ref Quadtree.freezeSelection);
-        DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
-        DoToggleButton("Toggle Debug Selected", ref Quadtree.debugSelected);
-        DoToggleButton("Toggle Debug Frustum", ref Quadtree.debugFrustum);
-        DoToggleButton("Toggle Debug LOD Distances", ref Quadtree.debugLODDistances);
-        DoToggleButton("Toggle Debug Render Bounds", ref Renderer.debugRenderBounds);
-        DoToggleButton("Toggle Debug Nodes Mesh", ref Renderer.debugNodesMesh);
-
-        GUILayout.Space(10);
-        GUILayout.Label("Selection Count: " + Quadtree.SelectionCount);
-        GUILayout.Label("Nodes In Use: " + Quadtree.NodePool.NodesInUse);
+        /// Quadtree
+        scrool = GUILayout.BeginScrollView(scrool, false, true);
         GUILayout.Space(5);
+        GUILayout.Label("Terrain Quadtree", GUIUtils.BoldLabelStyle);
+        GUIUtils.DoToggleButton("Freeze Quadtree", ref Quadtree.freezeSelection);
+        GUILayout.Label("Selection Count: " + Quadtree.SelectionCount, labelWidth);
+        GUILayout.Label("Nodes In Use: " + Quadtree.NodePool.NodesInUse, labelWidth);
+        //GUIUtils.DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
+        //GUIUtils.DoToggleButton("Toggle Debug Selected", ref Quadtree.debugSelected);
+        //GUIUtils.DoToggleButton("Toggle Debug Frustum", ref Quadtree.debugFrustum);
+        //GUIUtils.DoToggleButton("Toggle Debug LOD Distances", ref Quadtree.debugLODDistances);
+        //GUIUtils.DoToggleButton("Toggle Debug Render Bounds", ref Renderer.debugRenderBounds);
+        //GUIUtils.DoToggleButton("Toggle Debug Nodes Mesh", ref Renderer.debugNodesMesh);
+        //GUILayout.Space(5);
         //GUILayout.Label("Bezier Points: " + PathCreator.BezierCurvePoints.Count);
         //GUILayout.Label("Bezier LUT Size: " + PathCreator.BezierLUTPoints.Count);
-
         //GUILayout.Space(10);
         //if (GUILayout.Button((cameraFollow == null ? "Start" : "Stop") + " Camera Animation")) MakeCameraFollowPath();
-
         //GUILayout.Space(10);
         //if (GUILayout.Button("Save Path")) PathCreator.SavePath();
         //if (GUILayout.Button("Load Path")) PathCreator.LoadPath();
-        //GUILayout.Space(10);
-        if (GUILayout.Button("Export Maps")) ExportMaps();
-
         //if (GUILayout.Button("Rebake")) PathBaker.BakePath(PathManager.paths.Take(1).ToList(), this);
         //if (GUILayout.Button("Clear")) PathBaker.ClearTexture();
+
+        GUILayout.Space(5);
+        PathManager.DrawGUI();
+
+        GUILayout.EndScrollView();
+
+        /// Tooltip
+        GUILayout.Space(5);
+        GUIStyle tooltipStyle = new GUIStyle(skin.box)
+        {
+            //stretchHeight = true,
+            padding = new RectOffset(10, 10, 4, 4),
+            alignment = TextAnchor.MiddleLeft,
+            fixedHeight = 50
+        };
+        GUILayout.Box(GUI.tooltip, tooltipStyle);
 
         GUILayout.EndArea();
     }
 
-    private void ExportMaps()
+    private void ExportMaps(string path)
     {
-        ExportRenderTexture(Heightmap, "HeightmapClip.png", TextureFormat.RGBAFloat);
-        ExportRenderTexture(DisplacementMap, "DisplacementClip.png", TextureFormat.RGBAFloat);
+        ExportRenderTexture(Heightmap, path + "HeightmapClip.png", TextureFormat.RGBAFloat);
+        ExportRenderTexture(DisplacementMap, path + "DisplacementClip.png", TextureFormat.RGBAFloat);
     }
 
-    private void ExportRenderTexture(RenderTexture renderTex, string filename, TextureFormat format)
+    private void ExportRenderTexture(RenderTexture renderTex, string filepath, TextureFormat format)
     {
-        RenderTexture tmp = RenderTexture.active;
-
+        RenderTexture activeRenderTarget = RenderTexture.active;
         RenderTexture.active = renderTex;
-
         Texture2D outTex = new Texture2D(renderTex.width, renderTex.height, format, false, true);
         outTex.ReadPixels(new Rect(0, 0, renderTex.width, renderTex.height), 0, 0);
         outTex.Apply();
-        byte[] data = outTex.EncodeToPNG();
-        System.IO.File.WriteAllBytes(@"D:\" + filename, data);
+        byte[] data = outTex.EncodeToJPG(100);
+        System.IO.File.WriteAllBytes(filepath, data);
 
-        RenderTexture.active = tmp;
-    }
-
-    private void DoToggleButton(string text, ref bool variable)
-    {
-        GUIStyle style = new GUIStyle(GUI.skin.button);
-        style.normal.textColor = variable ? Color.red : style.normal.textColor;
-        style.hover.textColor = style.normal.textColor;
-        if (GUILayout.Button(text, style)) variable = !variable;
-    }
-
-    private void DoChannelSelector()
-    {
-        bool r = texChannels.x > 0, g = texChannels.y > 0, b = texChannels.z > 0, a = texChannels.w > 0;
-
-        GUILayout.BeginHorizontal();
-        DoToggleButton("Displacement", ref r);
-        DoToggleButton("Distance", ref g);
-        DoToggleButton("Height", ref b);
-        DoToggleButton("Curvature", ref a);
-        GUILayout.EndHorizontal();
-
-        texChannels.x = r ? 1f : 0f;
-        texChannels.y = g ? 1f : 0f;
-        texChannels.z = b ? 1f : 0f;
-        texChannels.w = a ? 1f : 0f;
+        RenderTexture.active = activeRenderTarget;
     }
     #endregion
 
@@ -314,59 +332,6 @@ public class ProceduralTerrain : MonoBehaviour
     //    }
 
     //    cameraFollow = null;
-    //}
-
-    //public void SendBezierToGPU(Material material)
-    //{
-    //    material.SetInt("_BezierPointsCount", PathCreator.BezierCurvePoints.Count);
-
-    //    if (PathCreator.BezierCurvePoints.Count < 4) return; /// Not one patch
-
-    //    material.SetBuffer("_BezierPoints", PathCreator.BezierPointsBuffer);
-    //    //material.SetInt("_BezierPointsCount", PathCreator.BezierPointsBuffer.count);
-
-    //    material.SetBuffer("_BezierLUTPoints", PathCreator.BezierLUTBuffer);
-    //    material.SetInt("_BezierLUTPointsCount", PathCreator.BezierLUTBuffer.count);
-
-    //    material.SetBuffer("_BezierLUTHash", PathCreator.LUTHashBuffer);
-    //    material.SetInt("_BezierLUTHashDim", PathCreator.hashDim);
-
-    //    material.SetBuffer("_BezierLUTIndices", PathCreator.LUTIndicesBuffer);
-    //    material.SetInt("_BezierLUTIndicesCount", PathCreator.LUTIndicesBuffer.count);
-
-    //    material.SetInt("_PatchLUTSize", PathCreator.bezierPatchLUTSize);
-    //    material.SetInt("_RefinementSteps", PathCreator.refinementSteps);
-
-    //    //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
-    //    //material.SetVector("_MinMaxPointsHeight", minmax);
-
-    //    //Debug.Log("Material updated. " + PathCreator.refinementSteps);
-    //}
-
-    //public void SendBezierToGPU(ComputeShader compute, int kernel)
-    //{
-    //    compute.SetInt("_BezierPointsCount", PathCreator.BezierCurvePoints.Count);
-    //    if (PathCreator.BezierCurvePoints.Count < 4) return; /// Not one patch
-
-    //    compute.SetBuffer(kernel, "_BezierPoints", PathCreator.BezierPointsBuffer);
-    //    //compute.SetInt("_BezierPointsCount", PathCreator.BezierPointsBuffer.count);
-
-    //    compute.SetBuffer(kernel, "_BezierLUTPoints", PathCreator.BezierLUTBuffer);
-    //    compute.SetInt("_BezierLUTPointsCount", PathCreator.BezierLUTBuffer.count);
-
-    //    compute.SetBuffer(kernel, "_BezierLUTHash", PathCreator.LUTHashBuffer);
-    //    compute.SetInt("_BezierLUTHashDim", PathCreator.hashDim);
-
-    //    compute.SetBuffer(kernel, "_BezierLUTIndices", PathCreator.LUTIndicesBuffer);
-    //    compute.SetInt("_BezierLUTIndicesCount", PathCreator.LUTIndicesBuffer.count);
-
-    //    compute.SetInt("_PatchLUTSize", PathCreator.bezierPatchLUTSize);
-    //    compute.SetInt("_RefinementSteps", PathCreator.refinementSteps);
-
-    //    //Vector2 minmax = new Vector2(PathCreator.BezierCurvePoints.Min(a => a.y), PathCreator.BezierCurvePoints.Max(a => a.y));
-    //    //compute.SetVector("_MinMaxPointsHeight", minmax);
-
-    //    //Debug.Log("Compute updated. " + PathCreator.refinementSteps);
     //}
 }
 

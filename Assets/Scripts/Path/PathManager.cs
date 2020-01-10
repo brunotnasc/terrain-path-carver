@@ -19,11 +19,13 @@ public class PathManager : MonoBehaviour
 
     private PathEditor pathEditor;
     private PathBaker pathBaker;
+    private ProceduralTerrain terrain;
 
     private void Start()
     {
         pathEditor = GetComponent<PathEditor>();
         pathBaker = GetComponent<PathBaker>();
+        terrain = FindObjectOfType<ProceduralTerrain>();
 
         pathEditor.OnAction += HandleAction;
         pathEditor.OnPathCreated += (GenericBezierSpline p) => { if (p.vertexList.Count > 0) paths.Add(p); }; /// Add new path.
@@ -51,10 +53,21 @@ public class PathManager : MonoBehaviour
         }
     }
 
-    private void OnGUI()
+    public void DrawGUI()
     {
-        GUILayout.BeginArea(new Rect(500, 10, 300, 150), GUI.skin.textField);
         pathEditor.DrawGUI();
+        GUILayout.Space(5);
+        pathBaker.DrawGUI();
+        GUILayout.Space(5);
+
+        if (GUILayout.Button("Bake"))
+        {
+            pathBaker.BakePath(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain);
+        }
+        if (GUILayout.Button("Reset"))
+        {
+            pathBaker.ClearTexture();
+        }
 
         //if (GUILayout.Button("Fix1"))
         //{
@@ -77,8 +90,6 @@ public class PathManager : MonoBehaviour
         //    }
         //    b.UpdateMeshes(1f);
         //}
-
-        GUILayout.EndArea();
     }
 
     private void OnValidate()
@@ -94,9 +105,10 @@ public class PathManager : MonoBehaviour
                 }
                 p.UpdateMeshes(anchorSize);
             }
-            ProceduralTerrain terrain = FindObjectOfType<ProceduralTerrain>();
             if (pathBaker != null)
+            {
                 pathBaker.BakePath(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain);
+            }
         }
     }
 

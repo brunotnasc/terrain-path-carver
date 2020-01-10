@@ -12,8 +12,6 @@ public class PathEditor : MonoBehaviour
     public enum Action { None, Push, Pop, Insert, Remove, Complete, Abort }
     #endregion
 
-    public GUISkin skin;
-
     [Header("Keys")]
     public KeyCode pushVertexKey = KeyCode.LeftControl;
     public KeyCode popVertexKey = KeyCode.LeftShift;
@@ -239,6 +237,7 @@ public class PathEditor : MonoBehaviour
 
     public void DrawGUI()
     {
+        GUILayout.Label("Path Editor", GUIUtils.BoldLabelStyle);
         GUILayout.Label("Current Mode: " + currentMode.ToString());
         GUILayout.Label("Current Action: " + currentAction.ToString());
     }

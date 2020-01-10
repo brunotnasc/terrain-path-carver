@@ -5,9 +5,9 @@ using UnityEngine;
 
 public class PathBaker : MonoBehaviour
 {
-    public Vector4 carvingParameters;
+    public Vector4 bakingParameters;
     public Vector4 inclinationParameters;
-    public bool useBlending = true;
+    public bool useBlending = false;
     public bool useInclination = true;
     public bool analyticalDistance = true;
     public bool averageHeight = true;
@@ -144,7 +144,7 @@ public class PathBaker : MonoBehaviour
         pathBakerCompute.SetBuffer(kernel, "_HashTable", hashTableBuffer);
         pathBakerCompute.SetVector("_TerrainSize", terrain.sizeWorld);
         pathBakerCompute.SetVector("_TargetTex_TexelSize", new Vector4(1f / w, 1f / h, w, h));
-        pathBakerCompute.SetVector("_CarvingParameters", carvingParameters);
+        pathBakerCompute.SetVector("_CarvingParameters", bakingParameters);
         pathBakerCompute.SetVector("_InclinationParameters", inclinationParameters);
         pathBakerCompute.SetInt("_HashDim", 1); ///  TODO
         pathBakerCompute.SetInt("_Iterations", iterations);
@@ -168,6 +168,22 @@ public class PathBaker : MonoBehaviour
         controlPointsBuffer?.Release();
         hashBuffer?.Release();
         hashTableBuffer?.Release();
+    }
+
+    public void DrawGUI()
+    {
+        GUILayoutOption width = GUILayout.Width(80f);
+        GUILayout.Label("Path Baking", GUIUtils.BoldLabelStyle);
+        GUIUtils.DoVectorField(new GUIContent("Baking Params", "x: width | y: smoothing | z: min height blend | w: max height blend"), ref bakingParameters, width);
+        GUIUtils.DoVectorField(new GUIContent("Inclination Params", "x: min | y: max | zw: unused"), ref inclinationParameters, width);
+        //GUIUtils.DoToggleButton(new GUIContent("Use Blending", "Smoothly blends the minimum distances between nearby paths."), ref useBlending);
+        GUIUtils.DoToggleButton(new GUIContent("Use Inclination", "Consider the path curvature when baking"), ref useInclination);
+        GUIUtils.DoToggleButton(new GUIContent("Average Height", "Average the height of nearby paths to get a smoother transition"), ref averageHeight);
+        GUIUtils.DoToggleButton(new GUIContent("Analytical Distance", "Calculates the distance to the quadratic Bézier curve analyticaly, instead of iterating."), ref analyticalDistance);
+        if (!analyticalDistance)
+        {
+            GUIUtils.DoIntField(new GUIContent("Iterations", "Number of iterations used to calculate the approximate distance to the Bézier curve."), ref iterations);
+        }
     }
 }
 

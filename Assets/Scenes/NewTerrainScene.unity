@@ -177,6 +177,7 @@ MonoBehaviour:
   maxNodesToRender: 150
   showGUI: 1
   toggleGUIKey: 282
+  skin: {fileID: 11400000, guid: 1d1d7482ae9381446bc4ccb1cc7341b3, type: 2}
 --- !u!4 &101878701
 Transform:
   m_ObjectHideFlags: 0
@@ -495,7 +496,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b783ac144dc7e2e41be3cab7c04cdfa8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  skin: {fileID: 11400000, guid: f9b5103321dcbd843ad03731796f75aa, type: 2}
   pushVertexKey: 306
   popVertexKey: 304
   modifierKey: 308
@@ -529,9 +529,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  carvingParameters: {x: 7, y: 12, z: 0.85, w: 0.975}
+  bakingParameters: {x: 7, y: 12, z: 0.85, w: 0.975}
   inclinationParameters: {x: 0, y: 1, z: 0, w: 0}
-  useBlending: 1
+  useBlending: 0
   useInclination: 1
   analyticalDistance: 1
   averageHeight: 1

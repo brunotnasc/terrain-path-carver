@@ -31,6 +31,8 @@ public class PathEditor : MonoBehaviour
     public GenericBezierSpline currentPath;
     //[System.NonSerialized] public int currentPathIndex;
 
+    public Rect creationMenuRect = new Rect(10, 10, 100, 100);
+
     private Camera cam;
     private PositionSampler positionSampler;
     private RenderableObject marker;
@@ -68,7 +70,7 @@ public class PathEditor : MonoBehaviour
         DoActionOnKeyUp(CompleteAction, completeActionKey);
 
         /// Current Action
-        bool modKey = Input.GetKey(modifierKey);
+        bool modKey = false; //Input.GetKey(modifierKey);
         bool pushKey = Input.GetKey(pushVertexKey);
         bool popKey = Input.GetKey(popVertexKey);
         if (pushKey && !popKey)
@@ -226,15 +228,46 @@ public class PathEditor : MonoBehaviour
     }
 
     private bool foldout = true;
+    private bool showCreationMenu = false;
+    private float newPathSmoothness = 0.5f;
+    private float newPathMaxLateralInclination = 1f;
+    private float newPathInclinationMultiplier = 1f;
+    private GeometricContinuity newPathContinuity = GeometricContinuity.G2;
 
     public void DrawGUI()
     {
         foldout = GUIUtils.DoSectionTitle(foldout, "Path Editor");
         if (foldout)
         {
+            if (currentMode != Mode.Create)
+            {
+                GUIUtils.DoButtonAction("Create New Path", () => showCreationMenu = true);
+            }
             GUIUtils.DoHorizontalLabels(new string[] { "Current Mode:", currentMode.ToString() });
             GUIUtils.DoHorizontalLabels(new string[] { "Current Action:", currentAction.ToString() });
         }
+    }
+
+    public void DoPathCreationMenu()
+    {
+        if (!showCreationMenu) return;
+
+        GUI.Box(creationMenuRect, Texture2D.blackTexture);
+        GUILayout.BeginArea(creationMenuRect);
+
+        GUILayout.Label("New Path", GUIUtils.BoldLabelStyle);
+
+        GUIUtils.DoFloatField("Smoothness", ref newPathSmoothness);
+        GUIUtils.DoFloatField("Max Inclination", ref newPathMaxLateralInclination);
+        GUIUtils.DoFloatField("Inclination Multiplier", ref newPathInclinationMultiplier);
+        /// TODO: path continuity enum
+
+        GUILayout.BeginHorizontal();
+        GUIUtils.DoButtonAction("Create", () => showCreationMenu = false);
+        GUIUtils.DoButtonAction("Abort", () => showCreationMenu = false);
+        GUILayout.EndHorizontal();
+
+        GUILayout.EndArea();
     }
 
     private void OnRenderObject()

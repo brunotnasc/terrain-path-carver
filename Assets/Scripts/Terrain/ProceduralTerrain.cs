@@ -267,6 +267,8 @@ public class ProceduralTerrain : MonoBehaviour
         GUILayout.Box(GUI.tooltip, tooltipStyle);
 
         GUILayout.EndArea();
+
+        PathEditor.DoPathCreationMenu();
     }
 
     private void ExportMaps(string path)

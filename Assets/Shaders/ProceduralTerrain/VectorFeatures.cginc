@@ -27,7 +27,7 @@
     #endif
 
     #define CARVE_STRENGTH(dist) smoothstep( \
-    _CarvingParameters.x * 0.5 + _CarvingParameters.y + 0.0001, \
+    _CarvingParameters.x * 0.5 + max(0.001, _CarvingParameters.y), \
     _CarvingParameters.x * 0.5, \
     dist)
 
@@ -36,17 +36,14 @@
     StructuredBuffer<float4> _CtrlPts;
     int _HashDim;
 
-    float _CarvingEnabled;
-    float _Carving;
-    float _LateralSmoothing;
     float4 _CarvingParameters; /// x: width | y: smoothing | z: | w: 
-    float4 _InclinationParameters; /// x: | y: | z: | w:
-    float _BlendFactor;
-    int _Iterations;
+    float4 _InclinationParameters; /// x: | y: | z: | w: not used
 
-    float _AvgHeight;
-    float _AvgRoots;
+    int _Iterations;
+    float _BlendFactor;
     float _UseInclination;
+    float _AvgHeight;
+    //float _AvgRoots;
 
     ////////////////////////////////////////////////////////////////////////
 
@@ -278,12 +275,8 @@
         UNITY_BRANCH
         if(_UseInclination)
         {
-            float rrr = 1.0 / (sqrt(abs(closestCurvature) * abs(closestCurvature) + 1));
-
-
-
-            //closestHeight += GetInclinationOffset(closestCurvature, distance * rrr);
-            closestHeight += GetInclinationOffset(accCurvature / max(0.001, accStrength), distance * rrr);
+            float f = 1.0 / (sqrt(abs(closestCurvature) * abs(closestCurvature) + 1));
+            closestHeight += GetInclinationOffset(accCurvature / max(0.001, accStrength), distance * f);
         }
 
         return float3(distance, closestHeight, closestCurvature);
@@ -291,17 +284,10 @@
 
     float4 GetRoadInfo(float2 worldXZPos, float terrainHeight)
     {
-        // UNITY_BRANCH
-        //if(!_CarvingEnabled)
-        //{
-            //dh = float2(MAX_DISTANCE, 0);
-            //return 0;
-        //}
-
         float3 dhc = EvalPointInCell(worldXZPos, GetHashCell(worldXZPos));
         float str = CARVE_STRENGTH(abs(dhc.x));
-        dhc.y = ((dhc.y / _TerrainSize.y) - 0.5) * 2; /// normalized height
-        float displacement = clamp((dhc.y - terrainHeight) * str, -1, 1);
+        dhc.y = ((dhc.y / _TerrainSize.y) - 0.5) * 2.0; /// normalized height
+        float displacement = clamp((dhc.y - terrainHeight) * str, -1.0, 1.0);
         return float4(displacement, dhc);
     }
 

@@ -20,6 +20,7 @@ public class HeightmapGenerator : MonoBehaviour
         fillTextureKernel = fBmGenerator.FindKernel("FillTexture");
         CreateTexture(resolution);
         terrainNoise.OnValuesUpdated += GenerateHeightmap;
+        GenerateHeightmap();
     }
 
     public void CreateTexture(int resolution)

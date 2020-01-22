@@ -36,7 +36,7 @@ void BakePath(uint3 id : SV_DispatchThreadID)
     FIX_UV(heightmapUV);
     float terrainHeight = GetTerrainHeight(heightmapUV);
     float4 roadInfo = GetRoadInfo(worldXZPos, terrainHeight); /// displacement, distance, height, curvature
-    roadInfo.y = abs(roadInfo.y);
+    roadInfo.y = abs(roadInfo.y); /// absolute distance
     roadInfo = (roadInfo * DIV + 1) * 0.5; /// [0 - 1] /// these value are normalized just so they can be viewed in the texture
     _TargetTex[id.xy] = roadInfo;
 }

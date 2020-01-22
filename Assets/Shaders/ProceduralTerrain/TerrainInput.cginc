@@ -80,6 +80,8 @@
 
     float3 _TerrainSize;
 
+    float _CarvingEnabled;
+
     #define DECLARE_TEXTURE_VARIABLES(texName) \
     UNITY_DECLARE_TEX2D(_##texName##Albedo); \
     UNITY_DECLARE_TEX2D(_##texName##Normals); \

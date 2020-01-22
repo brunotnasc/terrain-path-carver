@@ -40,7 +40,8 @@ public class PathEditor : MonoBehaviour
     private Mode currentMode = Mode.None;
     private Action currentAction = Action.None;
 
-    private const float AnchorSize = 1f;
+    private const float PointSize = 0.5f;
+    private const float SampleDistance = 1.0f;
 
     private void Start()
     {
@@ -52,7 +53,7 @@ public class PathEditor : MonoBehaviour
         }
 
         marker = new RenderableObject(markerColor, true);
-        marker.mesh = RenderableObject.CreateVertexMesh(new List<Vector3> { Vector3.zero }, 1f, 1f, PrimitiveType.Sphere);
+        marker.mesh = MeshGenerator.CreatePointMesh(new List<Vector3> { Vector3.zero }, 1f, MeshGenerator.PointShape.Sphere);
     }
 
     private void Update()
@@ -187,7 +188,7 @@ public class PathEditor : MonoBehaviour
         CheckIfActionIsValid(Action.Push);
         Vector3 pos = positionSampler.LastSampledPosition;
         currentPath.PushVertex(pos);
-        currentPath.UpdateMeshes(AnchorSize);
+        currentPath.UpdateMeshes(PointSize, SampleDistance);
         OnAction?.Invoke(currentPath, currentMode, Action.Push);
     }
 
@@ -196,7 +197,7 @@ public class PathEditor : MonoBehaviour
         CheckIfActionIsValid(Action.Insert);
         Vector3 pos = positionSampler.LastSampledPosition;
         throw new System.NotImplementedException();
-        currentPath.UpdateMeshes(AnchorSize);
+        currentPath.UpdateMeshes(PointSize, SampleDistance);
         OnAction?.Invoke(currentPath, currentMode, Action.Insert);
     }
 
@@ -204,7 +205,7 @@ public class PathEditor : MonoBehaviour
     {
         CheckIfActionIsValid(Action.Pop);
         currentPath.PopVertex();
-        currentPath.UpdateMeshes(AnchorSize);
+        currentPath.UpdateMeshes(PointSize, SampleDistance);
         OnAction?.Invoke(currentPath, currentMode, Action.Pop);
     }
 
@@ -212,7 +213,7 @@ public class PathEditor : MonoBehaviour
     {
         CheckIfActionIsValid(Action.Remove);
         throw new System.NotImplementedException();
-        currentPath.UpdateMeshes(AnchorSize);
+        currentPath.UpdateMeshes(PointSize, SampleDistance);
         OnAction?.Invoke(currentPath, currentMode, Action.Remove);
     }
 

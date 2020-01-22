@@ -7,13 +7,15 @@ using Newtonsoft.Json;
 [RequireComponent(typeof(PathEditor))]
 public class PathManager : MonoBehaviour
 {
-    public KeyCode createPath = KeyCode.F3;
-    public KeyCode clearPaths = KeyCode.F5;
+    public KeyCode bakePathsKey = KeyCode.F2;
+    public KeyCode createPathKey = KeyCode.F3;
+    public KeyCode clearPathsKey = KeyCode.F5;
     public float smoothness = 0.5f;
     public float maxLateralInclination = 1f;
     public float inclinationMultiplier = 1f;
     public GeometricContinuity continuity = GeometricContinuity.G1;
-    public float anchorSize = 1f;
+    [Range(0.1f, 5.0f)] public float pointSize = 0.5f;
+    [Range(0.1f, 50.0f)] public float sampleDistance = 1.0f;
 
     public List<GenericBezierSpline> paths = new List<GenericBezierSpline>();
 
@@ -34,12 +36,17 @@ public class PathManager : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyUp(createPath))
+        if (Input.GetKeyUp(createPathKey))
         {
             pathEditor.CreatePathCubic3D(smoothness, maxLateralInclination, inclinationMultiplier, continuity);
         }
 
-        if (Input.GetKeyUp(clearPaths))
+        if (Input.GetKeyUp(bakePathsKey))
+        {
+            BakeAll();
+        }
+
+        if (Input.GetKeyUp(clearPathsKey))
         {
             paths.Clear();
         }
@@ -53,7 +60,13 @@ public class PathManager : MonoBehaviour
         }
     }
 
+    public void BakeAll()
+    {
+        pathBaker.BakePaths(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain);
+    }
+
     private bool foldout = true;
+    private bool pathsFoldout = true;
 
     public void DrawGUI()
     {
@@ -65,16 +78,30 @@ public class PathManager : MonoBehaviour
         foldout = GUIUtils.DoSectionTitle(foldout, "Path Manager");
         if (foldout)
         {
-            GUIUtils.DoButtonAction(
-                new GUIContent(clearPaths.ToString() + ": Delete All", "Deletes all paths."),
-                () => paths.Clear());
-            GUILayout.Space(5);
-            GUIUtils.DoButtonAction(
-                new GUIContent("Bake", "Converts all Bézier curves to quadratic and fills the Displacement Map."),
-                () => pathBaker.BakePath(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain));
-            GUIUtils.DoButtonAction(
-                new GUIContent("Reset", "Clears the Displacement Map."),
-                () => pathBaker.ClearTexture());
+            GUIUtils.DoButtonAction(new GUIContent(bakePathsKey.ToString() + ": Bake All", "Converts all Bézier curves to quadratic and fills the Displacement Map."), BakeAll);
+            GUIUtils.DoButtonAction(new GUIContent("Reset", "Clears the Displacement Map."), () => pathBaker.ClearTexture());
+
+            GUILayout.Space(5f);
+            GUILayout.BeginHorizontal();
+            GUIStyle s = new GUIStyle(GUIUtils.SplineTitleStyle) { fontStyle = FontStyle.Bold };
+            pathsFoldout = GUIUtils.DoSectionTitle(pathsFoldout, "Paths | " + paths.Count, s);
+            GUIUtils.DoButtonAction(new GUIContent(clearPathsKey.ToString() + ": Delete All", "Deletes all paths."), () => paths.Clear());
+            GUILayout.EndHorizontal();
+
+            if (pathsFoldout)
+            {
+                GUILayout.Space(5f);
+                bool delete = false;
+                for (int i = 0; i < paths.Count; i++)
+                {
+                    paths[i].DrawGUI("Path", i, BakeAll, () => delete = true);
+                    if (delete)
+                    {
+                        paths.RemoveAt(i);
+                        break;
+                    }
+                }
+            }
 
             //if (GUILayout.Button("Fix1"))
             //{
@@ -100,25 +127,25 @@ public class PathManager : MonoBehaviour
         }
     }
 
-    private void OnValidate()
-    {
-        if (Application.isPlaying)
-        {
-            foreach (GenericBezierSpline p in paths)
-            {
-                if (p is CubicBezierSpline)
-                {
-                    p.UpdateHandles(smoothness, continuity);
-                    p.UpdateCurvatures(maxLateralInclination, inclinationMultiplier);
-                }
-                p.UpdateMeshes(anchorSize);
-            }
-            if (pathBaker != null)
-            {
-                pathBaker.BakePath(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain);
-            }
-        }
-    }
+    //private void OnValidate()
+    //{
+    //    if (Application.isPlaying)
+    //    {
+    //        foreach (GenericBezierSpline p in paths)
+    //        {
+    //            if (p is CubicBezierSpline)
+    //            {
+    //                p.UpdateSplineHandles(smoothness, continuity);
+    //                p.UpdateSplineCurvatures(maxLateralInclination, inclinationMultiplier);
+    //            }
+    //            p.UpdateMeshes(pointSize, sampleDistance);
+    //        }
+    //        if (pathBaker != null)
+    //        {
+    //            pathBaker.BakePath(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain);
+    //        }
+    //    }
+    //}
 
     private void HandleAction(GenericBezierSpline path, PathEditor.Mode mode, PathEditor.Action action)
     {
@@ -150,7 +177,7 @@ public class PathManagerEditor : Editor
                 if (s is CubicBezierSpline)
                 {
                     pathManager.paths.Add(new QuadraticBezierSpline3D(s as CubicBezierSpline3D));
-                    pathManager.paths.Last().UpdateMeshes(1);
+                    pathManager.paths.Last().UpdateMeshes(pathManager.pointSize, pathManager.sampleDistance);
                 }
             }
         }
@@ -165,7 +192,9 @@ public class PathManagerEditor : Editor
                 s.isActive = EditorGUILayout.Toggle("Path " + i.ToString(), s.isActive);
                 EditorGUI.indentLevel--;
                 GUI.enabled = s.isActive;
+                EditorGUI.BeginChangeCheck();
                 EditorUtils.DoPathLayout(pathManager.paths[i]);
+                s.GUIDirty |= EditorGUI.EndChangeCheck(); /// Forces the hex color string to be updated in the spline's GUI.
                 EditorGUILayout.Space();
                 GUI.enabled = true;
             }

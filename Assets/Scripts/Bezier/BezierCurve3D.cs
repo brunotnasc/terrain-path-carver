@@ -29,6 +29,7 @@ public class CubicBezierSpline3D : CubicBezierSpline
         Vector3 p2 = handleList[curveIndex * 2 + 1];
         Vector3 p3 = vertexList[curveIndex + 1];
 
+        /// Projects the curve onto the plane defined by the chord and the Y-axis.
         Vector3 u = (p3 - p0).normalized;
         MathUtils.Matrix3x2 mat = new MathUtils.Matrix3x2(u, Vector3.up);
         Vector2 a = Vector2.zero;
@@ -121,7 +122,6 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
         int splitCount = 0;
         for (int i = 0; i < curveCount; i++)
         {
-            /// Times 2 because the curves are being split in two, so the curve index is actually higher
             try { splitCount += tmpCubic.SplitCurveAtInflectionPoint(i + splitCount); }
             /// If there are no inflection points, split at the middle
             catch (System.Exception) { tmpCubic.SplitCurveAt(i + splitCount, 0.5f); splitCount++; }
@@ -149,12 +149,12 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
             }
         }
 
-        FixHandleHeights();
+        SmoothHandleHeights(5);
     }
 
-    private void FixHandleHeights()
+    private void SmoothHandleHeights(int steps)
     {
-        for (int k = 0; k < 5; k++)
+        for (int k = 0; k < steps; k++)
         {
             for (int i = 1; i < CurveCount; i += 2)
                 AlignHandlesYAxis(i);
@@ -205,8 +205,6 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
 [System.Serializable]
 public class Polyline3D : RenderableLine<Vector3>
 {
-    //public Polyline3D() : base() { }
-
     public override void PushVertex(Vector3 vertex)
     {
         vertexList.Add(vertex);
@@ -235,9 +233,9 @@ public class Polyline3D : RenderableLine<Vector3>
         vertexList.Clear();
     }
 
-    public override void UpdateMeshes(float vertexSize)
+    public override void UpdateMeshes(float pointSize, float sampleDistance)
     {
-        line.mesh = RenderableObject.CreateLineMesh(vertexList);
-        vertex.mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
+        vertex.mesh = MeshGenerator.CreatePointMesh(vertexList, pointSize, MeshGenerator.PointShape.Sphere);
+        line.mesh = MeshGenerator.CreateLineMesh(vertexList);
     }
 }

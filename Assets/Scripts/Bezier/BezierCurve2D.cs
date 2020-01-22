@@ -70,7 +70,6 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
         int splitCount = 0;
         for (int i = 0; i < curveCount; i++)
         {
-            /// Times 2 because the curves are being split in two, so the curve index is actually higher
             try { splitCount += tmpCubic.SplitCurveAtInflectionPoint(i + splitCount); }
             /// If there are no inflection points, split at the middle
             catch (System.Exception) { tmpCubic.SplitCurveAt(i + splitCount, 0.5f); splitCount++; }
@@ -291,11 +290,6 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
 [System.Serializable]
 public class Polyline2D : RenderableLine<Vector2>
 {
-    //public Polyline2D() : base() { }
-    //{
-    //    CanvasPlaneNormal = -Vector3.forward; /// Camera looking at the forward (+Z) axis. Points laid in the XY plane.
-    //}
-
     public override void PushVertex(Vector2 vertex)
     {
         vertexList.Add(vertex);
@@ -324,10 +318,10 @@ public class Polyline2D : RenderableLine<Vector2>
         vertexList.Clear();
     }
 
-    public override void UpdateMeshes(float vertexSize)
+    public override void UpdateMeshes(float vertexSize, float sampleDistance)
     {
-        line.mesh = RenderableObject.CreateLineMesh(vertexList);
-        vertex.mesh = RenderableObject.CreateVertexMesh(vertexList, /*CanvasPlaneNormal,*/ vertexSize, 1f, PrimitiveType.Sphere);
+        vertex.mesh = MeshGenerator.CreatePointMesh(vertexList, vertexSize, MeshGenerator.PointShape.Sphere);
+        line.mesh = MeshGenerator.CreateLineMesh(vertexList);
     }
 
     public static float DistancePointToLineSegment(Vector2 a, Vector2 b, Vector2 p, out float t, out float side)

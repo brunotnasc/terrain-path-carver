@@ -5,7 +5,7 @@ using UnityEngine;
 
 public class PathBaker : MonoBehaviour
 {
-    public Vector4 bakingParameters;
+    public Vector4 carvingParameters;
     public Vector4 inclinationParameters;
     public bool useBlending = false;
     public bool useInclination = true;
@@ -49,7 +49,7 @@ public class PathBaker : MonoBehaviour
         }
     }
 
-    public void BakePath(IList<GenericBezierSpline> paths, ProceduralTerrain terrain)
+    public void BakePaths(IList<GenericBezierSpline> paths, ProceduralTerrain terrain)
     {
         if (paths == null || paths.Count == 0) return;
 
@@ -64,6 +64,8 @@ public class PathBaker : MonoBehaviour
         int gy = Mathf.CeilToInt(DisplacementTexture.height / 8f);
         pathBakerCompute.Dispatch(kernel, gx, gy, 1);
         OnPathBaked?.Invoke();
+
+        //Debug.Log("Bake");
     }
 
     private List<QuadraticBezierSpline> GetAsQuadratic(IEnumerable<GenericBezierSpline> paths)
@@ -78,7 +80,8 @@ public class PathBaker : MonoBehaviour
         List<Vector4> controlPoints = new List<Vector4>(bufferSize);
         foreach (QuadraticBezierSpline p in paths)
         {
-            controlPoints.AddRange(p.GetControlPoints());
+            Vector4 offset = new Vector4(p.position.x, p.position.y, p.position.z, 0f);
+            controlPoints.AddRange(p.GetControlPoints().Select(c => c + offset));
         }
         Debug.Assert(controlPoints.Count == bufferSize, "Error getting the control points!");
         if (controlPointsBuffer == null || controlPointsBuffer.count != bufferSize)
@@ -144,14 +147,16 @@ public class PathBaker : MonoBehaviour
         pathBakerCompute.SetBuffer(kernel, "_HashTable", hashTableBuffer);
         pathBakerCompute.SetVector("_TerrainSize", terrain.sizeWorld);
         pathBakerCompute.SetVector("_TargetTex_TexelSize", new Vector4(1f / w, 1f / h, w, h));
-        pathBakerCompute.SetVector("_CarvingParameters", bakingParameters);
+        pathBakerCompute.SetVector("_CarvingParameters", carvingParameters);
         pathBakerCompute.SetVector("_InclinationParameters", inclinationParameters);
         pathBakerCompute.SetInt("_HashDim", 1); ///  TODO
         pathBakerCompute.SetInt("_Iterations", iterations);
-        pathBakerCompute.SetFloat("_PolyBlendFactor", blendFactor);
-        pathBakerCompute.SetFloat("_AvgHeight", averageHeight ? 1f : 0f);
-        pathBakerCompute.SetFloat("_AvgRoots", averageRoots ? 1f : 0f);
+        //pathBakerCompute.SetFloat("_BlendFactor", blendFactor);
         pathBakerCompute.SetFloat("_UseInclination", useInclination ? 1f : 0f);
+        pathBakerCompute.SetFloat("_AvgHeight", averageHeight ? 1f : 0f);
+        //pathBakerCompute.SetFloat("_AvgRoots", averageRoots ? 1f : 0f);
+
+        pathBakerCompute.SetFloat("_DebugSwitch", terrain.TerrainMaterial.GetFloat("_DebugSwitch"));
     }
 
     public void ClearTexture()
@@ -174,11 +179,11 @@ public class PathBaker : MonoBehaviour
 
     public void DrawGUI()
     {
-        foldout = GUIUtils.DoSectionTitle(foldout, "Path Baking");
+        foldout = GUIUtils.DoSectionTitle(foldout, "Path Baker");
         if (foldout)
         {
-            GUIUtils.DoVectorField(new GUIContent("Baking Params:", "x: width | y: smoothing | z: min height blend | w: max height blend"), ref bakingParameters);
-            GUIUtils.DoVectorField(new GUIContent("Inclination Params:", "x: min | y: max | zw: unused"), ref inclinationParameters);
+            GUIUtils.DoVectorField(new GUIContent("Carving Parameters:", "x: width | y: smoothing | z: min height blend | w: max height blend"), ref carvingParameters);
+            GUIUtils.DoVectorField(new GUIContent("Inclination Parameters:", "x: min | y: max | zw: unused"), ref inclinationParameters);
             //GUIUtils.DoToggleButton(new GUIContent("Use Blending", "Smoothly blends the minimum distances between nearby paths."), ref useBlending);
             GUIUtils.DoToggleButton(new GUIContent("Use Inclination", "Considers the path curvature when baking."), ref useInclination);
             GUIUtils.DoToggleButton(new GUIContent("Average Height", "Averages the height of nearby paths to get a smoother transition."), ref averageHeight);
@@ -201,14 +206,15 @@ public class PathBakerEditor : UnityEditor.Editor
 
         if (Application.isPlaying)
         {
-            if (GUILayout.Button("Bake"))
+            if (GUILayout.Button("Bake All"))
             {
                 PathManager pm = FindObjectOfType<PathManager>();
-                ProceduralTerrain pt = FindObjectOfType<ProceduralTerrain>();
-                //(target as PathBaker).BakePath(pm.paths.Take(1).ToList(), pt);
-                (target as PathBaker).BakePath(pm.paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), pt);
+                pm.BakeAll();
+                //ProceduralTerrain pt = FindObjectOfType<ProceduralTerrain>();
+                ////(target as PathBaker).BakePath(pm.paths.Take(1).ToList(), pt);
+                //(target as PathBaker).BakePaths(pm.paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), pt);
             }
-            if (GUILayout.Button("Clear"))
+            if (GUILayout.Button("Reset"))
             {
                 (target as PathBaker).ClearTexture();
             }

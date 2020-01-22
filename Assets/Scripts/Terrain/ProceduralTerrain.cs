@@ -61,7 +61,7 @@ public class ProceduralTerrain : MonoBehaviour
         PathEditor = FindObjectOfType<PathEditor>();
         PathBaker = FindObjectOfType<PathBaker>();
 
-        NodeMesh = MeshGenerator.GenGridMeshWithSkirt(nodeResolution);
+        NodeMesh = Utils.MeshGenerator.GenGridMeshWithSkirt(nodeResolution);
         /// Initialize the LODDistances before the Quadtree
         LODDistances.Initialize(lodCount, nodeResolution, 2f, LODDistances.RangeType.Exponential);
         Quadtree.Initialize(this);
@@ -120,23 +120,23 @@ public class ProceduralTerrain : MonoBehaviour
         }
     }
 
-    private void OnValidate()
-    {
-        sizeWorld = Vector3.Max(sizeWorld, new Vector3(1, 0, 1));
-        lodCount = Mathf.Max(lodCount, 1);
-        heightmapResolution = Mathf.Max(heightmapResolution, 8);
-        nodeResolution = Mathf.Max(nodeResolution, 8);
-        //shadowLod = Mathf.Clamp(shadowLod, 0, lodCount - 1);
+    //private void OnValidate()
+    //{
+    //    sizeWorld = Vector3.Max(sizeWorld, new Vector3(1, 0, 1));
+    //    lodCount = Mathf.Max(lodCount, 1);
+    //    heightmapResolution = Mathf.Max(heightmapResolution, 8);
+    //    nodeResolution = Mathf.Max(nodeResolution, 8);
+    //    //shadowLod = Mathf.Clamp(shadowLod, 0, lodCount - 1);
 
-        if (Application.isPlaying)
-        {
-            if (Quadtree != null && Quadtree.IsInitialized)
-            {
-                Quadtree.Root.RecalculateNodeBounds();
-                TerrainMaterial.SetVector("_TerrainSize", sizeWorld);
-            }
-        }
-    }
+    //    if (Application.isPlaying)
+    //    {
+    //        if (Quadtree != null && Quadtree.IsInitialized)
+    //        {
+    //            Quadtree.Root.RecalculateNodeBounds();
+    //            TerrainMaterial.SetVector("_TerrainSize", sizeWorld);
+    //        }
+    //    }
+    //}
 
     #region FPS
     int accFrames = 0;
@@ -177,7 +177,8 @@ public class ProceduralTerrain : MonoBehaviour
 
         UpdateFPS();
 
-        Rect boxRect = new Rect(10, 10, 400, showGUI ? Screen.height - 20 : 45);
+        int guiWidth = Mathf.Max(400, Mathf.CeilToInt(Screen.width * 0.25f));
+        Rect boxRect = new Rect(10, 10, guiWidth, showGUI ? Screen.height - 20 : 45);
         Rect menuRect = new Rect(20, 20, boxRect.size.x - 20, boxRect.size.y - 20);
         GUI.Box(boxRect, Texture2D.blackTexture);
         GUILayout.BeginArea(menuRect);
@@ -203,7 +204,7 @@ public class ProceduralTerrain : MonoBehaviour
             GUIUtils.DoToggleButton("Displacement Map", ref PathBaker.debugTexture);
             if (PathBaker.debugTexture)
             {
-                GUIUtils.DoChannelSelector(ref texChannels);
+                GUIUtils.DoChannelSelector(new string[] { "Displacement", "Distance", "Height", "Curvature" }, ref texChannels);
                 channelSelectorMaterial.SetVector("_Channels", texChannels);
                 RenderTexture activeRenderTarget = RenderTexture.active;
                 RenderTexture tmp = RenderTexture.GetTemporary(DisplacementMap.descriptor);

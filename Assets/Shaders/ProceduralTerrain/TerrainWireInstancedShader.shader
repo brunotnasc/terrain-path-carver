@@ -73,11 +73,10 @@ Shader "My Custom/Terrain Wireframe Instanced"
 		_HighlandTint ("Highland Tint", Color) = (1, 1, 1, 1)
 		_HighlandTransition ("Highland Transition", Vector) = (0, 0, 0, 0)
 
-		/// Road Carving
-		_CarvingTransition ("Carving Transition", Vector) = (0, 0, 0, 0)
-		_Carving ("Carving", Range(0.1, 1)) = 0.5
-		_LateralSmoothing ("Lateral Smoothing", Range(0.1, 1)) = 0.5
+		/// Carving
 		_CarvingEnabled ("Carving Enabled", Range(0, 1)) = 0.5
+		_CarvingParameters ("Carving Parameters", Vector) = (0, 0, 0, 0)
+		_InclinationParameters ("Inclination Parameters", Vector) = (0, 0, 0, 0)
 
 		/// Wireframe
 		_WireframeColor ("Wireframe Color", Color) = (0, 0, 0)

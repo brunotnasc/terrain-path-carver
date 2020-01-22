@@ -9,6 +9,7 @@ using UnityEngine.Rendering;
 /// Last update: Jul 01 2019
 /// ************************************************** ///
 
+#if UNITY_EDITOR
 public class ProceduralTerrainShaderGUI : ShaderGUI
 {
     enum ContourLines
@@ -138,15 +139,13 @@ public class ProceduralTerrainShaderGUI : ShaderGUI
     void DoCarving()
     {
         GUILayout.Label("Carving Configuration", EditorStyles.boldLabel);
-        MaterialProperty transition = FindProperty("_CarvingTransition");
-        MaterialProperty carving = FindProperty("_Carving");
-        MaterialProperty smoothing = FindProperty("_LateralSmoothing");
         MaterialProperty enabled = FindProperty("_CarvingEnabled");
+        MaterialProperty carving = FindProperty("_CarvingParameters");
+        MaterialProperty inclination = FindProperty("_InclinationParameters");
 
         enabled.floatValue = GUILayout.Toggle(enabled.floatValue > 0 ? true : false, MakeLabel(enabled)) ? 1 : 0;
-        editor.ShaderProperty(transition, MakeLabel(transition));
         editor.ShaderProperty(carving, MakeLabel(carving));
-        editor.ShaderProperty(smoothing, MakeLabel(smoothing));
+        editor.ShaderProperty(inclination, MakeLabel(inclination));
     }
 
     void DoTextureGroups()
@@ -258,8 +257,6 @@ public class ProceduralTerrainShaderGUI : ShaderGUI
         MaterialProperty slider1 = FindProperty("_DebugSlider1");
         MaterialProperty slider2 = FindProperty("_DebugSlider2");
         MaterialProperty slider3 = FindProperty("_DebugSlider3");
-        //MaterialProperty carving = FindProperty("_Carving");
-        //MaterialProperty lateralSmoothing = FindProperty("_LateralSmoothing");
 
         bool toggleValue = debugSwitch.floatValue > 0 ? true : false;
         toggleValue = GUILayout.Toggle(toggleValue, MakeLabel(debugSwitch));
@@ -268,8 +265,6 @@ public class ProceduralTerrainShaderGUI : ShaderGUI
         editor.ShaderProperty(slider1, MakeLabel(slider1));
         editor.ShaderProperty(slider2, MakeLabel(slider2));
         editor.ShaderProperty(slider3, MakeLabel(slider3));
-        //editor.ShaderProperty(carving, MakeLabel(carving));
-        //editor.ShaderProperty(lateralSmoothing, MakeLabel(lateralSmoothing));
     }
 
     void ColorProperty(string propertyName)
@@ -311,19 +306,20 @@ public class ProceduralTerrainShaderGUI : ShaderGUI
         editor.RegisterPropertyChangeUndo(label);
     }
 
-    static GUIContent staticLabel = new GUIContent();
+    static readonly GUIContent StaticLabel = new GUIContent();
 
     static GUIContent MakeLabel(string label, string tooltip = null)
     {
-        staticLabel.text = label;
-        staticLabel.tooltip = tooltip;
-        return staticLabel;
+        StaticLabel.text = label;
+        StaticLabel.tooltip = tooltip;
+        return StaticLabel;
     }
 
     static GUIContent MakeLabel(MaterialProperty property, string tooltip = null)
     {
-        staticLabel.text = property.displayName;
-        staticLabel.tooltip = tooltip;
-        return staticLabel;
+        StaticLabel.text = property.displayName;
+        StaticLabel.tooltip = tooltip;
+        return StaticLabel;
     }
 }
+#endif

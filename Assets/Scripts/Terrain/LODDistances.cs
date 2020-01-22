@@ -89,8 +89,8 @@ public class LODDistances : MonoBehaviour
         }
     }
 
-    private void OnValidate()
-    {
-        if (Application.isPlaying) CalculateDistances();
-    }
+    //private void OnValidate()
+    //{
+    //    if (Application.isPlaying) CalculateDistances();
+    //}
 }

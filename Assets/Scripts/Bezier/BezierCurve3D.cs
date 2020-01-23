@@ -98,6 +98,22 @@ public class CubicBezierSpline3D : CubicBezierSpline
 
         return infPts.Length;
     }
+
+    public override Rect GetRect(int curveIndex)
+    {
+        ValidateCurveIndex(curveIndex);
+        Vector4[] p = GetControlPoints(curveIndex);
+        Vector2 x = MathUtils.GetMinMaxCubicBezier(p[0].x, p[1].x, p[2].x, p[3].x);
+        Vector2 z = MathUtils.GetMinMaxCubicBezier(p[0].z, p[1].z, p[2].z, p[3].z);
+        Vector2 min = new Vector2(x.x, z.x);
+        Vector2 max = new Vector2(x.y, z.y);
+        return new Rect(min, max - min); /// XZ plane
+    }
+
+    public override Bounds GetBounds(int curveIndex)
+    {
+        throw new System.NotImplementedException();
+    }
 }
 
 /// <summary>
@@ -196,6 +212,22 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
 
         handleList[vertexIndex - 1] = handleA;
         handleList[vertexIndex] = handleB;
+    }
+
+    public override Rect GetRect(int curveIndex)
+    {
+        ValidateCurveIndex(curveIndex);
+        Vector4[] p = GetControlPoints(curveIndex);
+        Vector2 x = MathUtils.GetMinMaxQuadraticBezier(p[0].x, p[1].x, p[2].x);
+        Vector2 z = MathUtils.GetMinMaxQuadraticBezier(p[0].z, p[1].z, p[2].z);
+        Vector2 min = new Vector2(x.x, z.x);
+        Vector2 max = new Vector2(x.y, z.y);
+        return new Rect(min, max - min); /// XY plane
+    }
+
+    public override Bounds GetBounds(int curveIndex)
+    {
+        throw new System.NotImplementedException();
     }
 }
 

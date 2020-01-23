@@ -8,6 +8,55 @@ using UnityEditor;
 //{
 public static class MathUtils
 {
+    /// <summary>
+    /// https://www.iquilezles.org/www/articles/bezierbbox/bezierbbox.htm
+    /// </summary>
+    public static Vector2 GetMinMaxQuadraticBezier(float p0, float p1, float p2)
+    {
+        float min = Mathf.Min(p0, p2);
+        float max = Mathf.Max(p0, p2);
+        if (p1 < min || p1 > max)
+        {
+            float t = Mathf.Clamp01((p0 - p1) / (p0 - 2f * p1 + p2));
+            float s = 1f - t;
+            float q = s * s * p0 + 2.0f * s * t * p1 + t * t * p2;
+            min = Mathf.Min(min, q);
+            max = Mathf.Max(max, q);
+        }
+        return new Vector2(min, max);
+    }
+
+    /// <summary>
+    /// https://www.iquilezles.org/www/articles/bezierbbox/bezierbbox.htm
+    /// </summary>
+    public static Vector2 GetMinMaxCubicBezier(float p0, float p1, float p2, float p3)
+    {
+        float min = Mathf.Min(p0, p3);
+        float max = Mathf.Max(p0, p3);
+        float a = p3 - p0 + 3f * (p2 - p1);
+        float b = p0 - 2f * p1 + p2;
+        float c = p1 - p0;
+        float delta = b * b - a * c;
+        if (delta > 0f)
+        {
+            void Solve(float x)
+            {
+                float t = (-b + x) / a;
+                if (t > 0 && t < 1)
+                {
+                    float s = 1 - t;
+                    float q = s * s * s * p0 + 3f * s * s * t * p1 + 3f * s * t * t * p2 + t * t * t * p3;
+                    min = Mathf.Min(min, q);
+                    max = Mathf.Max(max, q);
+                }
+            }
+            delta = Mathf.Sqrt(delta);
+            Solve(+delta);
+            Solve(-delta);
+        }
+        return new Vector2(min, max);
+    }
+
     public static float Smootherstep(float a, float b, float v)
     {
         float x = Mathf.Clamp01((v - a) / (b - a));

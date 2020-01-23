@@ -111,6 +111,10 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
 
     public abstract Vector3[] GetCoefficients(int curveIndex);
 
+    public abstract Rect GetRect(int curveIndex);
+
+    public abstract Bounds GetBounds(int curveIndex);
+
     protected abstract void UpdateHandles(int curveIndex);
 
     protected abstract void UpdateCurvatures(int curveIndex);
@@ -128,6 +132,33 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         Vector3 tan = GetTangent(curveIndex, t);
         Vector3 b = Vector3.Cross(tan, Vector3.up); /// Note: Unity is left-handed
         return (b * c + Vector3.up).normalized;
+    }
+
+    public Bounds GetBounds()
+    {
+        Vector3 min = Vector3.positiveInfinity;
+        Vector3 max = Vector3.negativeInfinity;
+        for (int i = 0; i < CurveCount; i++)
+        {
+            Bounds curveBounds = GetBounds(i);
+            min = Vector3.Min(min, curveBounds.min);
+            max = Vector3.Max(max, curveBounds.max);
+        }
+        Vector3 size = max - min;
+        return new Bounds(min + size * 0.5f, size);
+    }
+
+    public Rect GetRect()
+    {
+        Vector2 min = Vector2.positiveInfinity;
+        Vector2 max = Vector2.negativeInfinity;
+        for (int i = 0; i < CurveCount; i++)
+        {
+            Rect curveRect = GetRect(i);
+            min = Vector2.Min(min, curveRect.min);
+            max = Vector2.Max(max, curveRect.max);
+        }
+        return new Rect(min, max - min);
     }
 
     /// <summary>

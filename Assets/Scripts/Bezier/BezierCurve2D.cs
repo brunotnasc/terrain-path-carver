@@ -48,6 +48,22 @@ public class CubicBezierSpline2D : CubicBezierSpline
         SplitCurveAt(curveIndex, t);
         return 1;
     }
+
+    public override Rect GetRect(int curveIndex)
+    {
+        ValidateCurveIndex(curveIndex);
+        Vector4[] p = GetControlPoints(curveIndex);
+        Vector2 x = MathUtils.GetMinMaxCubicBezier(p[0].x, p[1].x, p[2].x, p[3].x);
+        Vector2 y = MathUtils.GetMinMaxCubicBezier(p[0].y, p[1].y, p[2].y, p[3].y);
+        Vector2 min = new Vector2(x.x, y.x);
+        Vector2 max = new Vector2(x.y, y.y);
+        return new Rect(min, max - min); /// XY plane
+    }
+
+    public override Bounds GetBounds(int curveIndex)
+    {
+        throw new NotImplementedException();
+    }
 }
 
 /// <summary>
@@ -281,6 +297,22 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
             //float r3 = (n - m) * z - kx; /// Can be ignored (local maximum)
             return new Vector2(r1, r2);
         }
+    }
+
+    public override Rect GetRect(int curveIndex)
+    {
+        ValidateCurveIndex(curveIndex);
+        Vector4[] p = GetControlPoints(curveIndex);
+        Vector2 x = MathUtils.GetMinMaxQuadraticBezier(p[0].x, p[1].x, p[2].x);
+        Vector2 y = MathUtils.GetMinMaxQuadraticBezier(p[0].y, p[1].y, p[2].y);
+        Vector2 min = new Vector2(x.x, y.x);
+        Vector2 max = new Vector2(x.y, y.y);
+        return new Rect(min, max - min); /// XY plane
+    }
+
+    public override Bounds GetBounds(int curveIndex)
+    {
+        throw new NotImplementedException();
     }
 }
 

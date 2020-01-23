@@ -125,8 +125,8 @@ public class PathEditor : MonoBehaviour
     {
         if (currentMode != Mode.None)
         {
-            throw new System.Exception("Can't create a new path right now! There is already a path being " +
-                (currentMode == Mode.Create ? "created." : "edited."));
+            return;
+            //throw new System.Exception("Can't create a new path right now! There is already a path being " + (currentMode == Mode.Create ? "created." : "edited."));
         }
         Debug.Assert(currentPath == null, "Current spline should be null!");
         currentPath = (GenericBezierSpline)System.Activator.CreateInstance(pathType, smoothness, maxLateralInclination, inclinationMultiplier, g);
@@ -240,9 +240,11 @@ public class PathEditor : MonoBehaviour
         foldout = GUIUtils.DoSectionTitle(foldout, "Path Editor");
         if (foldout)
         {
-            if (currentMode != Mode.Create)
             {
-                GUIUtils.DoButtonAction("Create New Path", () => showCreationMenu = true);
+                bool guiEnabled = GUI.enabled; /// Save
+                GUI.enabled = currentMode != Mode.Create;
+                GUIUtils.DoButton("Create New Path", null, () => showCreationMenu = true);
+                GUI.enabled = guiEnabled; /// Restore
             }
             GUIUtils.DoHorizontalLabels(new string[] { "Current Mode:", currentMode.ToString() });
             GUIUtils.DoHorizontalLabels(new string[] { "Current Action:", currentAction.ToString() });
@@ -264,8 +266,8 @@ public class PathEditor : MonoBehaviour
         /// TODO: path continuity enum
 
         GUILayout.BeginHorizontal();
-        GUIUtils.DoButtonAction("Create", () => showCreationMenu = false);
-        GUIUtils.DoButtonAction("Abort", () => showCreationMenu = false);
+        GUIUtils.DoButton("Create", null, () => showCreationMenu = false);
+        GUIUtils.DoButton("Abort", GUIUtils.WarnButtonStyle, () => showCreationMenu = false);
         GUILayout.EndHorizontal();
 
         GUILayout.EndArea();
@@ -299,7 +301,7 @@ public class PathEditor : MonoBehaviour
     {
         const float MinDistance = 5f;
         const float MaxDistance = 500f;
-        const float MinRelativeSize = 0.1f;
+        const float MinRelativeSize = 0.5f;
         float distance = (markerPos - cam.transform.position).magnitude;
         float minSize = MinRelativeSize * markerRelativeSize;
         float factor = MathUtils.Smoothstep(MaxDistance, MinDistance, distance) * (markerRelativeSize - minSize) + minSize;

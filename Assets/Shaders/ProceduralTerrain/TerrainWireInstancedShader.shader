@@ -135,9 +135,13 @@ Shader "My Custom/Terrain Wireframe Instanced"
 			// #pragma shader_feature _DETAIL_ALBEDO_MAP
 			// #pragma shader_feature _DETAIL_NORMAL_MAP
 
-			#pragma shader_feature _ _NORMAL_PER_FRAGMENT _FLAT_SHADING
-			#pragma shader_feature _ _WIREFRAME_FLAT _WIREFRAME_SMOOTH
-			#pragma shader_feature _ _CONTOUR_1 _CONTOUR_10 _CONTOUR_100 _CONTOUR_1000 _CONTOUR_1_10_100_1000
+			// #pragma shader_feature _ _NORMAL_PER_FRAGMENT _FLAT_SHADING
+			// #pragma shader_feature _ _WIREFRAME_FLAT _WIREFRAME_SMOOTH
+			// #pragma shader_feature _ _CONTOUR_1 _CONTOUR_10 _CONTOUR_100 _CONTOUR_1000 _CONTOUR_1_10_100_1000
+
+			#pragma multi_compile _NORMAL_PER_FRAGMENT _FLAT_SHADING
+			#pragma multi_compile _ _WIREFRAME_SMOOTH
+			#pragma multi_compile _ _CONTOUR_1_10_100_1000
 
 			#pragma multi_compile _ SHADOWS_SCREEN
 			#pragma multi_compile_prepassfinal

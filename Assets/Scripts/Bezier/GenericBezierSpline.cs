@@ -374,18 +374,18 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     private bool foldout;
     private readonly string[] auxHexColors = new string[10];
 
-    public void DrawGUI(string label, int id, System.Action bakeAction, System.Action deleteAction)
+    public void DrawGUI(string label, int id, System.Action deleteAction)
     {
         GUILayout.BeginHorizontal();
-        foldout = GUIUtils.DoSectionTitle(foldout, label + " | " + id + " | " + this.GetType().ToString(), GUIUtils.SplineTitleStyle);
+        foldout = GUIUtils.DoSectionTitle(foldout, label + " | " + id + " | " + this.GetType().ToString(), GUIUtils.SubsectionTitleStyle);
         GUIUtils.DoToggleButton("Active", ref isActive);
-        bool delete = GUIUtils.DoButtonAction("Delete", deleteAction);
+        bool delete = GUIUtils.DoButton("Delete", GUIUtils.WarnButtonStyle, deleteAction);
         GUILayout.EndHorizontal();
 
         if (delete)
         {
             isActive = false;
-            bakeAction.Invoke(); /// Deactivate and bake to remove path from Displcament Map.
+            GUIUtils.SetFlag(GlobalFlags.BakeFlag, true);
             return;
         }
 
@@ -401,25 +401,26 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
                 GUI.enabled = false;
             }
             GUI.changed = false;
-            bool updateMeshes = false;
-            bool bake = false;
+
+            string[] flags = new string[] { GlobalFlags.BakeFlag, GlobalFlags.UpdateMeshesFlag };
+            GUIUtils.CreateFlag(GlobalFlags.UpdateMeshesFlag);
 
             /// Carving
 
             /// Smoothness Parameters
             if (this is CubicBezierSpline) DoContinuity("Continuity:", ref continuity);
             GUIUtils.DoFloatField("Smoothness:", ref smoothness, GUIUtils.Slider(0f, 2f, 0.667f));
-            updateMeshes |= bake |= CheckGUIChange(UpdateSplineHandles);
+            GUIUtils.CheckGUIChange(flags, UpdateSplineHandles);
 
             /// Inclination Parameters
             GUIUtils.DoFloatField("Maximum Inclination:", ref maxLateralInclination, GUIUtils.Slider(0f, 2f, 1f));
             GUIUtils.DoFloatField("Inclination Multiplier:", ref inclinationMultiplier, GUIUtils.Slider(0f, 100f, 10f));
-            updateMeshes |= bake |= CheckGUIChange(UpdateSplineCurvatures);
+            GUIUtils.CheckGUIChange(flags, UpdateSplineCurvatures);
 
             /// Spline Offset
             GUILayout.Space(5);
             GUIUtils.DoVectorField("Offset:", ref position);
-            bake |= CheckGUIChange();
+            GUIUtils.CheckGUIChange(GlobalFlags.BakeFlag);
 
             /// Rendering
 
@@ -427,7 +428,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             GUILayout.Space(5);
             GUIUtils.DoFloatField("Point Size:", ref meshPointSize, GUIUtils.Slider(0.1f, 2f, 0.5f));
             GUIUtils.DoFloatField("Sample Distance:", ref meshSampleDistance, GUIUtils.Slider(0.1f, 25f, 1f));
-            updateMeshes |= CheckGUIChange();
+            GUIUtils.CheckGUIChange(GlobalFlags.UpdateMeshesFlag);
 
             CurveRenderingConfig curveConfig = GetRenderingConfig();
             if (GUIDirty)
@@ -446,27 +447,14 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             DoRenderingConfig("Handle", ref curveConfig.handle, ref auxHexColors[7]);
             DoRenderingConfig("Midpoint", ref curveConfig.midpoint, ref auxHexColors[8]);
             if (this is CubicBezierSpline) DoRenderingConfig("Inflection Point", ref curveConfig.inflectionPoint, ref auxHexColors[9]);
-            CheckGUIChange(() => SetRenderingConfig(curveConfig));
-
-            if (updateMeshes) UpdateMeshes();
-            if (bake) bakeAction.Invoke();
+            GUIUtils.CheckGUIChange(() => SetRenderingConfig(curveConfig));
+            GUIUtils.CheckFlag(GlobalFlags.UpdateMeshesFlag, UpdateMeshes);
 
             /// Restore GUI state
             GUI.color = guiColor;
             GUI.enabled = guiEnabled;
             GUI.changed = guiChanged;
         }
-    }
-
-    private bool CheckGUIChange(params System.Action[] actions)
-    {
-        if (GUI.changed)
-        {
-            foreach (System.Action a in actions) a.Invoke();
-            GUI.changed = false;
-            return true;
-        }
-        return false;
     }
 
     private static void DoContinuity(string label, ref GeometricContinuity field)

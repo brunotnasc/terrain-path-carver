@@ -62,7 +62,9 @@ public class PathManager : MonoBehaviour
 
     public void BakeAll()
     {
-        pathBaker.BakePaths(paths.Where(p => p is CubicBezierSpline && p.isActive).ToList(), terrain);
+        List<GenericBezierSpline> current = new List<GenericBezierSpline>();
+        if (pathEditor.currentPath != null) current.Add(pathEditor.currentPath);
+        pathBaker.BakePaths(paths.Concat(current).Where(p => p is CubicBezierSpline && p.isActive && p.CurveCount > 0).ToList(), terrain);
     }
 
     private bool foldout = true;
@@ -78,14 +80,19 @@ public class PathManager : MonoBehaviour
         foldout = GUIUtils.DoSectionTitle(foldout, "Path Manager");
         if (foldout)
         {
-            GUIUtils.DoButtonAction(new GUIContent(bakePathsKey.ToString() + ": Bake All", "Converts all Bézier curves to quadratic and fills the Displacement Map."), BakeAll);
-            GUIUtils.DoButtonAction(new GUIContent("Reset", "Clears the Displacement Map."), () => pathBaker.ClearTexture());
+            GUIUtils.DoButton(
+                new GUIContent(bakePathsKey.ToString() + ": Bake All Active Paths", "Converts all Bézier curves to quadratic and fills the Displacement Map."),
+                null, BakeAll);
+            GUIUtils.DoButton(
+                new GUIContent("Reset Displacement", "Clears the Displacement Map."),
+                null, pathBaker.ClearTexture);
 
             GUILayout.Space(5f);
             GUILayout.BeginHorizontal();
-            GUIStyle s = new GUIStyle(GUIUtils.SplineTitleStyle) { fontStyle = FontStyle.Bold };
-            pathsFoldout = GUIUtils.DoSectionTitle(pathsFoldout, "Paths | " + paths.Count, s);
-            GUIUtils.DoButtonAction(new GUIContent(clearPathsKey.ToString() + ": Delete All", "Deletes all paths."), () => paths.Clear());
+            pathsFoldout = GUIUtils.DoSectionTitle(pathsFoldout, "Paths | " + paths.Count, GUIUtils.SubsectionTitleStyle.MakeBold());
+            GUIUtils.DoButton(
+                new GUIContent(clearPathsKey.ToString() + ": Delete All", "Deletes all paths."),
+                GUIUtils.WarnButtonStyle, paths.Clear, pathBaker.ClearTexture);
             GUILayout.EndHorizontal();
 
             if (pathsFoldout)
@@ -94,7 +101,7 @@ public class PathManager : MonoBehaviour
                 bool delete = false;
                 for (int i = 0; i < paths.Count; i++)
                 {
-                    paths[i].DrawGUI("Path", i, BakeAll, () => delete = true);
+                    paths[i].DrawGUI("Path", i, () => delete = true);
                     if (delete)
                     {
                         paths.RemoveAt(i);
@@ -150,6 +157,7 @@ public class PathManager : MonoBehaviour
     private void HandleAction(GenericBezierSpline path, PathEditor.Mode mode, PathEditor.Action action)
     {
         //Debug.Log("Handle action!");
+        BakeAll();
     }
 }
 

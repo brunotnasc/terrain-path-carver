@@ -5,12 +5,14 @@ using UnityEngine;
 
 public class PathBaker : MonoBehaviour
 {
-    public Vector4 carvingParameters;
-    public Vector4 inclinationParameters;
-    public bool useBlending = false;
+    public Vector2 carvingParams;
+    public Vector2 heightBlendParams;
+    public Vector3 inclinationParams;
+    public bool carvingEnabled = true;
+    public bool useDistanceBlending = false;
     public bool useInclination = true;
-    public bool analyticalDistance = true;
-    public bool averageHeight = true;
+    public bool useAnalyticalDistance = true;
+    public bool useHeightBlending = true;
     public bool averageRoots = true;
     public float blendFactor = 0.1f;
     public int iterations = 20;
@@ -51,13 +53,19 @@ public class PathBaker : MonoBehaviour
 
     public void BakePaths(IList<GenericBezierSpline> paths, ProceduralTerrain terrain)
     {
-        if (paths == null || paths.Count == 0) return;
+        if (paths == null || paths.Count == 0)
+        {
+            ClearTexture();
+            return;
+        }
+
+        if (!carvingEnabled) return;
 
         List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths.Where(p => p.isActive));
         SendPathDataToGPU(quadratic2DPaths);
         SendHashDataToGPU(quadratic2DPaths);
 
-        int kernel = (/*isCubic ? 4 : */ 0) | (analyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useBlending ? 1 : 0);
+        int kernel = (/*isCubic ? 4 : */ 0) | (useAnalyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useDistanceBlending ? 1 : 0);
         SetBakeParameters(kernel, terrain);
 
         int gx = Mathf.CeilToInt(DisplacementTexture.width / 8f);
@@ -147,13 +155,13 @@ public class PathBaker : MonoBehaviour
         pathBakerCompute.SetBuffer(kernel, "_HashTable", hashTableBuffer);
         pathBakerCompute.SetVector("_TerrainSize", terrain.sizeWorld);
         pathBakerCompute.SetVector("_TargetTex_TexelSize", new Vector4(1f / w, 1f / h, w, h));
-        pathBakerCompute.SetVector("_CarvingParameters", carvingParameters);
-        pathBakerCompute.SetVector("_InclinationParameters", inclinationParameters);
+        pathBakerCompute.SetVector("_CarvingParameters", new Vector4(carvingParams.x, carvingParams.y, heightBlendParams.x, heightBlendParams.y));
+        pathBakerCompute.SetVector("_InclinationParameters", inclinationParams);
         pathBakerCompute.SetInt("_HashDim", 1); ///  TODO
         pathBakerCompute.SetInt("_Iterations", iterations);
         //pathBakerCompute.SetFloat("_BlendFactor", blendFactor);
         pathBakerCompute.SetFloat("_UseInclination", useInclination ? 1f : 0f);
-        pathBakerCompute.SetFloat("_AvgHeight", averageHeight ? 1f : 0f);
+        pathBakerCompute.SetFloat("_AvgHeight", useHeightBlending ? 1f : 0f);
         //pathBakerCompute.SetFloat("_AvgRoots", averageRoots ? 1f : 0f);
 
         pathBakerCompute.SetFloat("_DebugSwitch", terrain.TerrainMaterial.GetFloat("_DebugSwitch"));
@@ -175,6 +183,7 @@ public class PathBaker : MonoBehaviour
         hashTableBuffer?.Release();
     }
 
+    #region GUI
     private bool foldout = true;
 
     public void DrawGUI()
@@ -182,18 +191,69 @@ public class PathBaker : MonoBehaviour
         foldout = GUIUtils.DoSectionTitle(foldout, "Path Baker");
         if (foldout)
         {
-            GUIUtils.DoVectorField(new GUIContent("Carving Parameters:", "x: width | y: smoothing | z: min height blend | w: max height blend"), ref carvingParameters);
-            GUIUtils.DoVectorField(new GUIContent("Inclination Parameters:", "x: min | y: max | zw: unused"), ref inclinationParameters);
-            //GUIUtils.DoToggleButton(new GUIContent("Use Blending", "Smoothly blends the minimum distances between nearby paths."), ref useBlending);
-            GUIUtils.DoToggleButton(new GUIContent("Use Inclination", "Considers the path curvature when baking."), ref useInclination);
-            GUIUtils.DoToggleButton(new GUIContent("Average Height", "Averages the height of nearby paths to get a smoother transition."), ref averageHeight);
-            GUIUtils.DoToggleButton(new GUIContent("Analytical Distance", "Calculates the distance to the quadratic Bézier curve analyticaly, instead of iterating."), ref analyticalDistance);
-            if (!analyticalDistance)
-            {
-                GUIUtils.DoIntField(new GUIContent("Iterations", "Number of iterations used to calculate the approximate distance to the Bézier curve."), ref iterations);
-            }
+            /// Save GUI state
+            bool guiChanged = GUI.changed;
+            bool guiEnabled = GUI.enabled;
+            GUI.changed = false;
+
+            GUIContent c0 = new GUIContent("Carving", "Enables baking the paths on the Displacement Map.");
+            GUIContent c1 = new GUIContent("Params:", "x: path width | y: smoothing distance"); /// Carving params
+            GUIContent c2 = new GUIContent("Blend Height", "Averages the height of nearby paths to get a smoother transition.");
+            GUIContent c3 = new GUIContent("Params:", "x: min | y: max | (xy values are realtive the carving distances)"); /// Height blending params
+            GUIContent c4 = new GUIContent("Inclination", "Considers the path curvature when carving.");
+            GUIContent c5 = new GUIContent("Params:", "x: min | y: max | z: attenuation | (xy values are realtive the carving distances)"); /// Inclination params
+            GUIContent c6 = new GUIContent("Blend Distance", "Smoothly blends the minimum distances between nearby paths.");
+            GUIContent c7 = new GUIContent("Factor:", "Factor used to blend the distances."); /// Distance blending factor
+            GUIContent c8 = new GUIContent("Analytical", "Calculates the distance to the quadratic Bézier curve analytically, instead of iterating.");
+            GUIContent c9 = new GUIContent("Iterations:", "Number of iterations used to calculate the approximate distance to the Bézier curve.");
+
+            GUIStyle labelStyle = GUIUtils.AltValueFieldLabelStyle;
+            GUIUtils.ValueFieldConfig config0 = new GUIUtils.ValueFieldConfig(true, true, true, true, 0.001f, 2f, 0.1f) { labelStyle = labelStyle };
+            GUIUtils.ValueFieldConfig config1 = new GUIUtils.ValueFieldConfig(true, true, true, true, 1, 100, 10) { labelStyle = labelStyle };
+
+            /// Carving Parameters
+            DoToggleButtonAndField(c0, ref carvingEnabled, true, () => GUIUtils.DoVectorField(c1, ref carvingParams, labelStyle));
+            GUI.enabled = carvingEnabled;
+            /// Height Blending
+            DoToggleButtonAndField(c2, ref useHeightBlending, true, () => GUIUtils.DoVectorField(c3, ref heightBlendParams, labelStyle));
+            /// Inclinations
+            DoToggleButtonAndField(c4, ref useInclination, true, () => GUIUtils.DoVectorField(c5, ref inclinationParams, labelStyle));
+            /// Distance Blending
+            //DoToggleButtonAndField(c6, ref useDistanceBlending, true, () => GUIUtils.DoFloatField(c7, ref blendFactor, config0));
+            /// Distance Calculation
+            DoToggleButtonAndField(c8, ref useAnalyticalDistance, false, () => GUIUtils.DoIntField(c9, ref iterations, config1));
+
+            ValidateParameters();
+            GUIUtils.CheckGUIChange(GlobalFlags.BakeFlag);
+
+            /// Restore GUI state
+            GUI.changed = guiChanged;
+            GUI.enabled = guiEnabled;
         }
     }
+
+    private static void DoToggleButtonAndField(GUIContent buttonContent, ref bool toggle, bool enableFieldWhenOn, System.Action doField)
+    {
+        bool guiEnabled = GUI.enabled;
+        GUILayout.BeginHorizontal();
+        GUI.enabled &= !(GUIUtils.DoToggleButton(buttonContent, ref toggle, null, GUILayout.Width(160)) ^ enableFieldWhenOn);
+        doField.Invoke();
+        GUILayout.EndHorizontal();
+        GUI.enabled = guiEnabled;
+    }
+
+    private void ValidateParameters()
+    {
+        const float margin = 0.0001f;
+        carvingParams.x = Mathf.Clamp(carvingParams.x, 0f, 50f);
+        carvingParams.y = Mathf.Clamp(carvingParams.y, 0f, 100f);
+        heightBlendParams.x = Mathf.Clamp(heightBlendParams.x, 0f, heightBlendParams.y - margin);
+        heightBlendParams.y = Mathf.Clamp(heightBlendParams.y, heightBlendParams.x + margin, 1f);
+        inclinationParams.x = Mathf.Clamp(inclinationParams.x, 0f, inclinationParams.y - margin);
+        inclinationParams.y = Mathf.Clamp(inclinationParams.y, inclinationParams.x + margin, 1f);
+        inclinationParams.z = Mathf.Clamp(inclinationParams.z, 1f, 50f);
+    }
+    #endregion
 }
 
 #if UNITY_EDITOR

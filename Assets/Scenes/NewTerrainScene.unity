@@ -503,7 +503,7 @@ MonoBehaviour:
   modifierKey: 308
   completeActionKey: 32
   abortActionKey: 27
-  markerRelativeSize: 0.01
+  markerRelativeSize: 0.015
   markerColor: {r: 0, g: 1, b: 1, a: 1}
   creationMenuRect:
     serializedVersion: 2
@@ -537,12 +537,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  carvingParameters: {x: 5, y: 12, z: 0.85, w: 0.975}
-  inclinationParameters: {x: 0.5, y: 1, z: 1, w: 0}
-  useBlending: 0
+  carvingParams: {x: 5, y: 12}
+  heightBlendParams: {x: 0.75, y: 0.985}
+  inclinationParams: {x: 0.5, y: 1, z: 1}
+  useDistanceBlending: 0
   useInclination: 1
-  analyticalDistance: 1
-  averageHeight: 1
+  useAnalyticalDistance: 1
+  useHeightBlending: 1
   averageRoots: 0
   blendFactor: 0.1
   iterations: 10

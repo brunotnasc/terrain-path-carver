@@ -50,6 +50,12 @@ public static class MathUtils
     }
 }
 
+public static class GlobalFlags
+{
+    public const string BakeFlag = "BakePaths";
+    public const string UpdateMeshesFlag = "UpdateMeshes";
+}
+
 public static class MeshGenerator
 {
     public delegate Vector3 CurveSampler(int curveIndex, float t);
@@ -396,12 +402,27 @@ public static class MeshGenerator
             throw new System.InvalidOperationException("Unexpected spline type!");
         }
 
-        return Mathf.CeilToInt(length / sampleDistance);
+        return Mathf.CeilToInt(length / Mathf.Max(0.01f, sampleDistance));
     }
 }
 
 public static class TextureUtils
 {
+    private static Texture2D m_transparentTex = null;
+    public static Texture2D TransparentTex
+    {
+        get
+        {
+            if (m_transparentTex == null)
+            {
+                m_transparentTex = new Texture2D(1, 1, TextureFormat.ARGB32, false, true);
+                m_transparentTex.SetPixel(0, 0, new Color(0, 0, 0, 0));
+                m_transparentTex.Apply(false, true);
+            }
+            return m_transparentTex;
+        }
+    }
+
     public static RenderTexture CreateRenderTexture(int width, int height, RenderTextureFormat format,
         RenderTextureReadWrite colorMode = RenderTextureReadWrite.Linear,
         FilterMode filterMode = FilterMode.Bilinear,
@@ -436,46 +457,84 @@ public static class TextureUtils
 
 public static class GUIUtils
 {
-    public class SliderConfig
+    public class ValueFieldConfig
     {
-        public float min;
-        public float max;
-        public float defaultValue;
+        public static ValueFieldConfig DefaultValueField => new ValueFieldConfig();
+        public static ValueFieldConfig DefaultVectorField => new ValueFieldConfig() { labelStyle = VectorElementLabelStyle, fieldStyle = VectorElementFieldStyle };
+
+        public bool ShowSlider { get; private set; }
+
         public bool showValue;
+        public bool clampValue;
+        public bool useMouseWheel;
+        public float minValue;
+        public float maxValue;
+        public float defaultValue;
+        public GUIStyle labelStyle;
+        public GUIStyle fieldStyle;
         public GUIStyle sliderStyle;
         public GUIStyle thumbStyle;
 
-        public SliderConfig(float min, float max, float defaultValue, bool showValue)
+        public ValueFieldConfig(bool showValue, bool showSlider, bool clampValue, bool useMouseWheel, float minValue, float maxValue, float defaultValue) : this()
         {
-            this.min = min;
-            this.max = max;
-            this.defaultValue = defaultValue;
+            this.ShowSlider = showSlider;
             this.showValue = showValue;
+            this.clampValue = clampValue;
+            this.useMouseWheel = useMouseWheel;
+            this.minValue = minValue;
+            this.maxValue = maxValue;
+            this.defaultValue = defaultValue;
             sliderStyle = GUI.skin.horizontalSlider;
             thumbStyle = GUI.skin.horizontalSliderThumb;
         }
+
+        public ValueFieldConfig()
+        {
+            ShowSlider = false;
+            showValue = true;
+            clampValue = false;
+            useMouseWheel = true;
+            labelStyle = ValueFieldLabelStyle;
+            fieldStyle = ValueFieldStyle;
+        }
+
+        public void EnableSlider(float minValue, float maxValue, float defaultValue)
+        {
+            ShowSlider = true;
+            this.minValue = minValue;
+            this.maxValue = maxValue;
+            this.defaultValue = defaultValue;
+        }
     }
 
-    public static SliderConfig Slider(float min, float max, float defaultValue, bool showValue = true) { return new SliderConfig(min, max, defaultValue, showValue); }
+    public static ValueFieldConfig Slider(float minValue, float maxValue, float defaultValue, bool showValue = true)
+    {
+        return new ValueFieldConfig(showValue, true, true, true, minValue, maxValue, defaultValue);
+    }
 
-    public static GUIStyle BoldLabelStyle { get => new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold }; }
-    public static GUIStyle SectionTitleStyle { get => GetCustom("sectionTitle"); set => SetCustom("sectionTitle", value); }
-    public static GUIStyle SplineTitleStyle { get => GetCustom("splineTitle"); set => SetCustom("splineTitle", value); }
-    public static GUIStyle VectorLabelStyle { get => GetCustom("vectorLabel"); set => SetCustom("vectorLabel", value); }
-    public static GUIStyle VectorElementLabelStyle { get => GetCustom("vectorElementLabel"); set => SetCustom("vectorElementLabel", value); }
-    public static GUIStyle VectorElementFieldStyle { get => GetCustom("vectorElementField"); set => SetCustom("vectorElementField", value); }
-    public static GUIStyle ValueFieldLabelStyle { get => GetCustom("valueFieldLabel"); set => SetCustom("valueFieldLabel", value); }
-    public static GUIStyle ValueFieldStyle { get => GetCustom("valueField"); set => SetCustom("valueField", value); }
-    public static GUIStyle ColorFieldStyle { get => GetCustom("colorField"); set => SetCustom("colorField", value); }
-    public static GUIStyle ColorFieldValueStyle { get => GetCustom("colorFieldValue"); set => SetCustom("colorFieldValue", value); }
-    public static GUIStyle HorizontalSliderValueStyle { get => GetCustom("horSliderValue"); set => SetCustom("horSliderValue", value); }
+    #region CUSTOM STYLES
+    public static GUIStyle BoldLabelStyle { get => GUI.skin.label.MakeBold(); }
+    public static GUIStyle SectionTitleStyle { get => GetCustomStyle("sectionTitle"); set => SetCustomStyle("sectionTitle", value); }
+    public static GUIStyle SubsectionTitleStyle { get => GetCustomStyle("subsectionTitle"); set => SetCustomStyle("subsectionTitle", value); }
+    //public static GUIStyle VectorLabelStyle { get => ValueFieldLabelStyle; } // GetCustomStyle("vectorLabel"); set => SetCustomStyle("vectorLabel", value); }
+    public static GUIStyle VectorElementLabelStyle { get => GetCustomStyle("vectorElementLabel"); set => SetCustomStyle("vectorElementLabel", value); }
+    public static GUIStyle VectorElementFieldStyle { get => GetCustomStyle("vectorElementField"); set => SetCustomStyle("vectorElementField", value); }
+    public static GUIStyle ValueFieldLabelStyle { get => GetCustomStyle("valueFieldLabel"); set => SetCustomStyle("valueFieldLabel", value); }
+    public static GUIStyle AltValueFieldLabelStyle { get => GetCustomStyle("altValueFieldLabel"); set => SetCustomStyle("altValueFieldLabel", value); }
+    public static GUIStyle ValueFieldStyle { get => GetCustomStyle("valueField"); set => SetCustomStyle("valueField", value); }
+    public static GUIStyle ColorFieldValueStyle { get => GetCustomStyle("colorFieldValue"); set => SetCustomStyle("colorFieldValue", value); }
+    public static GUIStyle ColorFieldStyle { get => GetCustomStyle("colorField"); set => SetCustomStyle("colorField", value); }
+    //public static GUIStyle HorizontalSliderValueStyle { get => GetCustomStyle("horSliderValue"); set => SetCustomStyle("horSliderValue", value); }
+    public static GUIStyle TooltipBoxStyle { get => GetCustomStyle("tooltipBox"); set => SetCustomStyle("tooltipBox", value); }
+    public static GUIStyle WarnButtonStyle { get => GetCustomStyle("warnButton"); set => SetCustomStyle("warnButton", value); }
+    public static GUIStyle FPSDisplayStyle { get => GetCustomStyle("fpsDisplay"); set => SetCustomStyle("fpsDisplay", value); }
 
-    public static GUIStyle GetCustom(string styleName)
+    public static GUIStyle GetCustomStyle(string styleName)
     {
         return GUI.skin.FindStyle(styleName);
     }
 
-    public static void SetCustom(string styleName, GUIStyle style)
+    public static void SetCustomStyle(string styleName, GUIStyle style)
     {
         for (int i = 0; i < GUI.skin.customStyles.Length; i++)
         {
@@ -487,163 +546,305 @@ public static class GUIUtils
             }
         }
     }
+    #endregion
 
-    public static bool DoButtonAction(GUIContent guiContent, System.Action action, params GUILayoutOption[] options)
+    static GUIUtils()
     {
-        if (GUILayout.Button(guiContent, options)) { action.Invoke(); return true; }
+        /// Set transparent backgrounds to label styles
+        SetTransparentBackground(SectionTitleStyle);
+        SetTransparentBackground(SubsectionTitleStyle);
+        //SetTransparentBackground(VectorLabelStyle);
+        SetTransparentBackground(VectorElementLabelStyle);
+        SetTransparentBackground(ValueFieldLabelStyle);
+        SetTransparentBackground(AltValueFieldLabelStyle);
+    }
+
+    #region FLAG MANAGER
+    private static Dictionary<string, bool> m_flags = new Dictionary<string, bool>();
+
+    public static void CreateFlag(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new System.ArgumentException("Invalid flag name!");
+        if (!m_flags.ContainsKey(name)) m_flags.Add(name, false);
+    }
+
+    public static bool GetFlag(string name) { return m_flags[name]; }
+
+    public static bool CheckFlag(string name, params System.Action[] actions)
+    {
+        if (m_flags[name])
+        {
+            foreach (System.Action a in actions) a.Invoke();
+            m_flags[name] = false;
+            return true;
+        }
         return false;
     }
 
-    public static bool DoButtonAction(string label, System.Action action, params GUILayoutOption[] options)
+    public static void SetFlag(string name, bool value) { m_flags[name] = value; }
+
+    public static void FlagOR(string name, bool value) { m_flags[name] |= value; }
+
+    public static void FlagXOR(string name, bool value) { m_flags[name] ^= value; }
+
+    public static void FlagAND(string name, bool value) { m_flags[name] &= value; }
+
+    public static bool CheckGUIChange(params System.Action[] actions)
     {
-        return DoButtonAction(new GUIContent(label, string.Empty), action, options);
+        if (GUI.changed)
+        {
+            foreach (System.Action a in actions) a.Invoke();
+            GUI.changed = false;
+            return true;
+        }
+        return false;
     }
 
-    public static void DoToggleButton(GUIContent guiContent, ref bool variable, params GUILayoutOption[] options)
+    public static bool CheckGUIChange(string[] flags, params System.Action[] actions)
+    {
+        if (CheckGUIChange(actions))
+        {
+            foreach (string flag in flags) SetFlag(flag, true);
+            return true;
+        }
+        return false;
+    }
+
+    public static bool CheckGUIChange(string flags)
+    {
+        return CheckGUIChange(new string[] { flags });
+    }
+    #endregion
+
+    private static void SetTransparentBackground(GUIStyle style)
+    {
+        style.normal.background = TextureUtils.TransparentTex;
+        style.hover.background = TextureUtils.TransparentTex;
+        style.active.background = TextureUtils.TransparentTex;
+        style.focused.background = TextureUtils.TransparentTex;
+        style.onNormal.background = TextureUtils.TransparentTex;
+        style.onHover.background = TextureUtils.TransparentTex;
+        style.onActive.background = TextureUtils.TransparentTex;
+        style.onFocused.background = TextureUtils.TransparentTex;
+    }
+
+    public static GUIStyle MakeBold(this GUIStyle style) { return new GUIStyle(style) { fontStyle = FontStyle.Bold }; }
+
+    public static bool DoButton(GUIContent guiContent, GUIStyle buttonStyle = null, params System.Action[] actions)
+    {
+        if (GUILayout.Button(guiContent, buttonStyle ?? GUI.skin.button))
+        {
+            foreach (System.Action a in actions) a.Invoke();
+            return true;
+        }
+        return false;
+    }
+
+    public static bool DoButton(string label, GUIStyle buttonStyle = null, params System.Action[] actions)
+    {
+        return DoButton(new GUIContent(label, string.Empty), buttonStyle, actions);
+    }
+
+
+    public static bool DoToggleButton(GUIContent guiContent, ref bool variable, System.Action action = null, params GUILayoutOption[] options)
     {
         GUIStyle style = new GUIStyle(GUI.skin.button);
         style.normal.textColor = variable ? Color.green : style.normal.textColor;
         style.hover.textColor = style.normal.textColor;
-        if (GUILayout.Button(guiContent, style, options)) variable = !variable;
+        if (GUILayout.Button(guiContent, style, options))
+        {
+            variable = !variable;
+            action?.Invoke();
+        }
+        return variable;
     }
 
-    public static void DoToggleButton(string label, ref bool variable, params GUILayoutOption[] options)
+    public static bool DoToggleButton(string label, ref bool variable, System.Action action = null, params GUILayoutOption[] options)
     {
-        DoToggleButton(new GUIContent(label, string.Empty), ref variable, options);
+        return DoToggleButton(new GUIContent(label, string.Empty), ref variable, action, options);
     }
 
-    public static void DoIntField(GUIContent guiContent, ref int variable, GUIStyle labelStyle, GUIStyle fieldStyle)
+
+    public static void DoIntField(GUIContent guiContent, ref int variable, ValueFieldConfig config = null)
     {
+        config = config ?? ValueFieldConfig.DefaultValueField;
+
         GUILayout.BeginHorizontal();
-        GUILayout.Label(guiContent, labelStyle);
-        string text = variable.ToString("G0", System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
-        text = GUILayout.TextField(text, fieldStyle);
-        try
+
+        ///Label
+        GUILayout.Box(guiContent, config.labelStyle);  /// Use Box so the label style state changes on hover.
+
+        /// Handles mouse wheel when hovering
+        Event e = Event.current;
+        if (config.useMouseWheel && e.isScrollWheel && GUILayoutUtility.GetLastRect().Contains(e.mousePosition))
         {
-            variable = int.Parse(text);
+            float WheelStrength = 0.05f * (e.shift ? 3f : 1f); /// 5%; 3 times more when shift is pressed.
+            int delta = Mathf.RoundToInt(Mathf.Clamp(Mathf.Abs(variable) * WheelStrength * Mathf.Abs(e.delta.y), 1f, 10f) * -Mathf.Sign(e.delta.y));
+            variable += delta;
+            GUI.changed |= delta != 0;
         }
-        catch (System.Exception)
+
+        /// Slider
+        if (config.ShowSlider)
         {
-            variable = 0;
+            variable = Mathf.RoundToInt(GUILayout.HorizontalSlider(variable, config.minValue, config.maxValue, config.sliderStyle, config.thumbStyle));
         }
+
+        /// Text Field
+        if (config.showValue)
+        {
+            string text = variable.ToString("G0", System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
+            text = GUILayout.TextField(text, config.fieldStyle);
+            try
+            {
+                variable = int.Parse(text);
+            }
+            catch
+            {
+                variable = Mathf.RoundToInt(config.defaultValue);
+            }
+        }
+
+        if (config.clampValue)
+        {
+            variable = Mathf.RoundToInt(Mathf.Clamp(variable, config.minValue, config.maxValue)); /// Force clamp.
+        }
+
         GUILayout.EndHorizontal();
     }
 
-    public static void DoIntField(GUIContent guiContent, ref int variable)
+    public static void DoIntField(string label, ref int variable, ValueFieldConfig config = null)
     {
-        DoIntField(guiContent, ref variable, ValueFieldLabelStyle, ValueFieldStyle);
+        DoIntField(new GUIContent(label, string.Empty), ref variable, config);
     }
 
-    public static void DoIntField(string label, ref int variable)
-    {
-        DoIntField(new GUIContent(label, string.Empty), ref variable, ValueFieldLabelStyle, ValueFieldStyle);
-    }
 
-    public static void DoIntField(string label, ref int variable, GUIStyle labelStyle, GUIStyle fieldStyle)
+    public static void DoFloatField(GUIContent guiContent, ref float variable, ValueFieldConfig config = null)
     {
-        DoIntField(new GUIContent(label, string.Empty), ref variable, labelStyle, fieldStyle);
-    }
+        config = config ?? ValueFieldConfig.DefaultValueField;
 
-    public static void DoFloatField(GUIContent guiContent, ref float variable, GUIStyle labelStyle, GUIStyle fieldStyle, SliderConfig slider = null)
-    {
         GUILayout.BeginHorizontal();
-        GUILayout.Label(guiContent, labelStyle);
 
-        if (slider != null)
+        ///Label
+        GUILayout.Box(guiContent, config.labelStyle);  /// Use Box so the label style state changes on hover.
+
+        /// Handles mouse wheel when hovering
+        Event e = Event.current;
+        if (config.useMouseWheel && e.isScrollWheel && GUILayoutUtility.GetLastRect().Contains(e.mousePosition))
         {
-            variable = GUILayout.HorizontalSlider(variable, slider.min, slider.max, slider.sliderStyle, slider.thumbStyle);
+            float WheelStrength = 0.05f * (e.shift ? 3f : 1f); /// 5%; 3 times more when shift is pressed.
+            float delta = Mathf.Clamp(Mathf.Abs(variable) * WheelStrength * Mathf.Abs(e.delta.y), 0.05f, 10f) * -Mathf.Sign(e.delta.y);
+            variable += delta;
+            GUI.changed |= delta != 0f;
         }
 
-        if (slider == null || slider.showValue)
+        /// Slider
+        if (config.ShowSlider)
+        {
+            variable = GUILayout.HorizontalSlider(variable, config.minValue, config.maxValue, config.sliderStyle, config.thumbStyle);
+        }
+
+        /// Text Field
+        if (config.showValue)
         {
             string text = variable.ToString("F03", System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
-            text = GUILayout.TextField(text, fieldStyle);
+            text = GUILayout.TextField(text, config.fieldStyle);
             try
             {
                 variable = float.Parse(text);
             }
-            catch (System.Exception)
+            catch
             {
-                variable = slider == null ? 0f : slider.defaultValue;
+                variable = config.defaultValue;
             }
+        }
+
+        if (config.clampValue)
+        {
+            variable = Mathf.Clamp(variable, config.minValue, config.maxValue); /// Force clamp.
         }
 
         GUILayout.EndHorizontal();
     }
 
-    public static void DoFloatField(GUIContent guiContent, ref float variable, SliderConfig slider = null)
+    public static void DoFloatField(string label, ref float variable, ValueFieldConfig config = null)
     {
-        DoFloatField(guiContent, ref variable, ValueFieldLabelStyle, ValueFieldStyle, slider);
+        DoFloatField(new GUIContent(label, string.Empty), ref variable, config);
     }
 
-    public static void DoFloatField(string label, ref float variable, SliderConfig slider = null)
-    {
-        DoFloatField(label, ref variable, ValueFieldLabelStyle, ValueFieldStyle, slider);
-    }
 
-    public static void DoFloatField(string label, ref float variable, GUIStyle labelStyle, GUIStyle fieldStyle, SliderConfig slider = null)
+    public static void DoVectorField(GUIContent guiContent, ref Vector4 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
     {
-        DoFloatField(new GUIContent(label, string.Empty), ref variable, labelStyle, fieldStyle, slider);
-    }
-
-    public static void DoVectorField(GUIContent guiContent, ref Vector4 variable, params GUILayoutOption[] labelOptions)
-    {
-        GUILayout.BeginHorizontal();
-        GUILayout.Label(guiContent, VectorLabelStyle, labelOptions);
         float x = variable.x, y = variable.y, z = variable.z, w = variable.w;
-        DoFloatField("x", ref x, VectorElementLabelStyle, VectorElementFieldStyle);
-        DoFloatField("y", ref y, VectorElementLabelStyle, VectorElementFieldStyle);
-        DoFloatField("z", ref z, VectorElementLabelStyle, VectorElementFieldStyle);
-        DoFloatField("w", ref w, VectorElementLabelStyle, VectorElementFieldStyle);
+        config = config ?? ValueFieldConfig.DefaultVectorField;
+        labelStyle = labelStyle ?? ValueFieldLabelStyle;
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(guiContent, labelStyle, GUILayout.Width(labelStyle.fixedWidth - 40)); /// Reduces the width to better fit the last field (w)
+        //GUILayout.FlexibleSpace();
+        DoFloatField("x", ref x, config);
+        //GUILayout.FlexibleSpace();
+        DoFloatField("y", ref y, config);
+        //GUILayout.FlexibleSpace();
+        DoFloatField("z", ref z, config);
+        //GUILayout.FlexibleSpace();
+        DoFloatField("w", ref w, config);
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
         variable = new Vector4(x, y, z, w);
-        GUILayout.EndHorizontal();
     }
 
-    public static void DoVectorField(GUIContent guiContent, ref Vector3 variable, params GUILayoutOption[] labelOptions)
+    public static void DoVectorField(GUIContent guiContent, ref Vector3 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
     {
-        GUILayout.BeginHorizontal();
-        GUILayout.Label(guiContent, VectorLabelStyle, labelOptions);
         float x = variable.x, y = variable.y, z = variable.z;
-        GUILayoutOption labelWidth = GUILayout.Width(12f);
-        DoFloatField("x", ref x, VectorElementLabelStyle, VectorElementFieldStyle);
-        DoFloatField("y", ref y, VectorElementLabelStyle, VectorElementFieldStyle);
-        DoFloatField("z", ref z, VectorElementLabelStyle, VectorElementFieldStyle);
-        variable = new Vector3(x, y, z);
-        GUILayout.EndHorizontal();
-    }
-
-    public static void DoVectorField(GUIContent guiContent, ref Vector2 variable, params GUILayoutOption[] labelOptions)
-    {
+        config = config ?? ValueFieldConfig.DefaultVectorField;
         GUILayout.BeginHorizontal();
-        GUILayout.Label(guiContent, VectorLabelStyle, labelOptions);
-        float x = variable.x, y = variable.y;
-        GUILayoutOption labelWidth = GUILayout.Width(12f);
-        DoFloatField("x", ref x, VectorElementLabelStyle, VectorElementFieldStyle);
-        DoFloatField("y", ref y, VectorElementLabelStyle, VectorElementFieldStyle);
-        variable = new Vector2(x, y);
+        GUILayout.Label(guiContent, labelStyle ?? ValueFieldLabelStyle);
+        //GUILayout.FlexibleSpace();
+        DoFloatField("x", ref x, config);
+        //GUILayout.FlexibleSpace();
+        DoFloatField("y", ref y, config);
+        //GUILayout.FlexibleSpace();
+        DoFloatField("z", ref z, config);
+        GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
+        variable = new Vector3(x, y, z);
     }
 
-    public static void DoVectorField(string label, ref Vector4 variable, params GUILayoutOption[] options)
+    public static void DoVectorField(GUIContent guiContent, ref Vector2 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
     {
-        DoVectorField(new GUIContent(label, string.Empty), ref variable, options);
+        float x = variable.x, y = variable.y;
+        config = config ?? ValueFieldConfig.DefaultVectorField;
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(guiContent, labelStyle ?? ValueFieldLabelStyle);
+        //GUILayout.FlexibleSpace();
+        DoFloatField("x", ref x, config);
+        //GUILayout.FlexibleSpace();
+        DoFloatField("y", ref y, config);
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        variable = new Vector2(x, y);
     }
 
-    public static void DoVectorField(string label, ref Vector3 variable, params GUILayoutOption[] options)
+    public static void DoVectorField(string label, ref Vector4 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
     {
-        DoVectorField(new GUIContent(label, string.Empty), ref variable, options);
+        DoVectorField(new GUIContent(label, string.Empty), ref variable, labelStyle, config);
     }
 
-    public static void DoVectorField(string label, ref Vector2 variable, params GUILayoutOption[] options)
+    public static void DoVectorField(string label, ref Vector3 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
     {
-        DoVectorField(new GUIContent(label, string.Empty), ref variable, options);
+        DoVectorField(new GUIContent(label, string.Empty), ref variable, labelStyle, config);
     }
+
+    public static void DoVectorField(string label, ref Vector2 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
+    {
+        DoVectorField(new GUIContent(label, string.Empty), ref variable, labelStyle, config);
+    }
+
 
     public static void DoHorizontalLabels(string[] labels, params GUILayoutOption[] labelOptions)
     {
         GUILayout.BeginHorizontal();
-        foreach (string text in labels)
-            GUILayout.Label(text, labelOptions);
+        foreach (string text in labels) GUILayout.Label(text, labelOptions);
         GUILayout.EndHorizontal();
     }
 
@@ -670,43 +871,17 @@ public static class GUIUtils
     public static bool DoSectionTitle(bool foldout, string label, GUIStyle labelStyle)
     {
         GUIContent content = new GUIContent(label, "Click to " + (foldout ? "fold." : "unfold."));
-        GUIStyle style = new GUIStyle(labelStyle);
-        Rect rect = GUILayoutUtility.GetRect(content, style);
-        Event current = Event.current;
-        if (rect.Contains(current.mousePosition))
+        GUILayout.Box(content, labelStyle); /// Use Box so the label style state changes on hover.
+
+        /// Handles mouse click when hovering
+        Event e = Event.current;
+        if (e.type == EventType.MouseUp && Input.GetKeyUp(KeyCode.Mouse0) && GUILayoutUtility.GetLastRect().Contains(e.mousePosition))
         {
-            if (current.type == EventType.Repaint)
-            {
-                style.normal = labelStyle.hover;
-            }
-            if (current.type == EventType.MouseUp)
-            {
-                if (Input.GetKeyUp(KeyCode.Mouse0))
-                {
-                    current.Use();
-                    foldout = !foldout;
-                }
-            }
+            e.Use();
+            foldout = !foldout;
         }
-        GUI.Label(rect, content, style);
         return foldout;
     }
-
-    //public static void DoColorField(ref Color color)
-    //{
-    //    GUILayout.BeginHorizontal();
-    //    ShowColor(color);
-
-    //    /// Hex
-    //    string hexColor = ColorUtility.ToHtmlStringRGBA(color);
-    //    hexColor = GUILayout.TextField("#" + hexColor, ColorFieldValueStyle);
-    //    if (ColorUtility.TryParseHtmlString(hexColor, out Color outColor))
-    //    {
-    //        color = outColor;
-    //    }
-
-    //    GUILayout.EndHorizontal();
-    //}
 
     public static void DoColorField(ref Color color, ref string hexString)
     {

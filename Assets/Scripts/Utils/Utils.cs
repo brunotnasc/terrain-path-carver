@@ -33,7 +33,7 @@ public static class MathUtils
     {
         float min = Mathf.Min(p0, p3);
         float max = Mathf.Max(p0, p3);
-        float a = p3 - p0 + 3f * (p2 - p1);
+        float a = p3 - p0 + 3f * (p1 - p2);
         float b = p0 - 2f * p1 + p2;
         float c = p1 - p0;
         float delta = b * b - a * c;
@@ -97,12 +97,63 @@ public static class MathUtils
 
         }
     }
+
+    /// <summary>
+    ///  Expands around the center.
+    /// </summary>
+    /// <param name="r">Source Rect.</param>
+    /// <param name="expansion">Expansion amount.</param>
+    /// <returns>New expanded Rect.</returns>
+    public static Rect Expand(this Rect r, float expansion)
+    {
+        Rect expanded = new Rect(r);
+        expanded.size += new Vector2(expansion, expansion);
+        expanded.center = r.center;
+        return expanded;
+    }
 }
 
 public static class GlobalFlags
 {
     public const string BakeFlag = "BakePaths";
     public const string UpdateMeshesFlag = "UpdateMeshes";
+    public const string LockScrollFlag = "LockScroll";
+
+    private static Dictionary<string, bool> m_flags = new Dictionary<string, bool>();
+
+    //static GlobalFlags()
+    //{
+    //    CreateFlag(BakeFlag);
+    //    CreateFlag(UpdateMeshesFlag);
+    //    CreateFlag(LockScrollFlag);
+    //}
+
+    public static void CreateFlag(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new System.ArgumentException("Invalid flag name!");
+        if (!m_flags.ContainsKey(name)) m_flags.Add(name, false);
+    }
+
+    public static bool GetFlag(string name) { return m_flags[name]; }
+
+    public static bool CheckFlag(string name, params System.Action[] actions)
+    {
+        if (m_flags[name])
+        {
+            foreach (System.Action a in actions) a.Invoke();
+            m_flags[name] = false;
+            return true;
+        }
+        return false;
+    }
+
+    public static void SetFlag(string name, bool value) { m_flags[name] = value; }
+
+    public static void FlagOR(string name, bool value) { m_flags[name] |= value; }
+
+    public static void FlagXOR(string name, bool value) { m_flags[name] ^= value; }
+
+    public static void FlagAND(string name, bool value) { m_flags[name] &= value; }
 }
 
 public static class MeshGenerator
@@ -180,42 +231,6 @@ public static class MeshGenerator
         }
 
         return CreateMesh(meshVertices, meshNormals, meshIndices.ToArray(), MeshTopology.Triangles, 0, true);
-
-        //// OLD CODE: generates circles
-        //Vector3 y_ = normal.normalized;
-        //Vector3 z_ = Vector3.Cross(normal, (normal - Vector3.right).sqrMagnitude < 0.1f ? Vector3.up : Vector3.right).normalized;
-        //Vector3 x_ = Vector3.Cross(z_, y_).normalized;
-        //Matrix4x4 m = new Matrix4x4(x_, y_, z_, new Vector4(0, 0, 0, 1));
-        //Matrix4x4 m_inv = m.inverse;
-
-        //Vector3[] meshVertices = new Vector3[vertexList.Count * (resolution + 1)];
-        //int[] meshIndices = new int[vertexList.Count * resolution * 3];
-
-        //for (int i = 0; i < vertexList.Count; i++)
-        //{
-        //    Vector3 centerVertex = vertexList[i];
-        //    int centerVertexIndex = i * (resolution + 1);
-        //    meshVertices[centerVertexIndex] = centerVertex;
-
-        //    for (int j = 0; j < resolution; j++)
-        //    {
-        //        float angle = (float)j / resolution * Mathf.PI * 2f;
-        //        float x = Mathf.Sin(angle) * radius * scale;
-        //        float z = Mathf.Cos(angle) * radius * scale;
-
-        //        Vector3 vertex = centerVertex + m_inv.MultiplyPoint3x4(new Vector3(x, 0f, z));
-
-        //        int vertexIndex = centerVertexIndex + j + 1;
-        //        meshVertices[vertexIndex] = vertex;
-
-        //        int triIndex = (i * resolution + j) * 3;
-        //        meshIndices[triIndex] = centerVertexIndex;
-        //        meshIndices[triIndex + 1] = vertexIndex;
-        //        meshIndices[triIndex + 2] = j < (resolution - 1) ? (vertexIndex + 1) : (centerVertexIndex + 1);
-        //    }
-        //}
-
-        //return CreateMesh(meshVertices.ToList(), meshIndices, MeshTopology.Triangles);
     }
 
     public static Mesh CreateLineMesh(List<Vector2> vertexList)
@@ -289,6 +304,50 @@ public static class MeshGenerator
             int j = i * 2;
             meshIndices[j] = i;
             meshIndices[j + 1] = i + 1;
+        }
+
+        return CreateMesh(meshVertexList, null, meshIndices, MeshTopology.Lines, 0, true);
+    }
+
+    public static Mesh CreateBoundsMesh(GenericBezierSpline spline)
+    {
+        if (spline.CurveCount < 1) { Debug.LogError("Spline has no curves!"); return null; }
+
+        List<Vector3> meshVertexList = new List<Vector3>(spline.CurveCount * 8);
+        int[] meshIndices = new int[spline.CurveCount * 24];
+
+        void AddBounds(Bounds b)
+        {
+            int i = meshVertexList.Count / 8 * 24;
+            int v = meshVertexList.Count;
+
+            Vector3 e = b.extents;
+            /// Right side
+            meshVertexList.Add(b.center + new Vector3(+e.x, +e.y, +e.z));
+            meshVertexList.Add(b.center + new Vector3(+e.x, -e.y, +e.z));
+            meshVertexList.Add(b.center + new Vector3(+e.x, -e.y, -e.z));
+            meshVertexList.Add(b.center + new Vector3(+e.x, +e.y, -e.z));
+            /// Left side
+            meshVertexList.Add(b.center + new Vector3(-e.x, +e.y, +e.z));
+            meshVertexList.Add(b.center + new Vector3(-e.x, -e.y, +e.z));
+            meshVertexList.Add(b.center + new Vector3(-e.x, -e.y, -e.z));
+            meshVertexList.Add(b.center + new Vector3(-e.x, +e.y, -e.z));
+
+            for (int k = 0; k < 4; k++)
+            {
+                int kk = (k + 1) % 4;
+                meshIndices[i + 2 * k] = v + k;
+                meshIndices[i + 2 * k + 1] = v + kk;
+                meshIndices[i + 8 + 2 * k] = v + k + 4;
+                meshIndices[i + 8 + 2 * k + 1] = v + kk + 4;
+                meshIndices[i + 16 + 2 * k] = v + k;
+                meshIndices[i + 16 + 2 * k + 1] = v + k + 4;
+            }
+        }
+
+        for (int i = 0; i < spline.CurveCount; i++)
+        {
+            AddBounds(spline.GetBounds(i));
         }
 
         return CreateMesh(meshVertexList, null, meshIndices, MeshTopology.Lines, 0, true);
@@ -608,36 +667,6 @@ public static class GUIUtils
         SetTransparentBackground(AltValueFieldLabelStyle);
     }
 
-    #region FLAG MANAGER
-    private static Dictionary<string, bool> m_flags = new Dictionary<string, bool>();
-
-    public static void CreateFlag(string name)
-    {
-        if (string.IsNullOrWhiteSpace(name)) throw new System.ArgumentException("Invalid flag name!");
-        if (!m_flags.ContainsKey(name)) m_flags.Add(name, false);
-    }
-
-    public static bool GetFlag(string name) { return m_flags[name]; }
-
-    public static bool CheckFlag(string name, params System.Action[] actions)
-    {
-        if (m_flags[name])
-        {
-            foreach (System.Action a in actions) a.Invoke();
-            m_flags[name] = false;
-            return true;
-        }
-        return false;
-    }
-
-    public static void SetFlag(string name, bool value) { m_flags[name] = value; }
-
-    public static void FlagOR(string name, bool value) { m_flags[name] |= value; }
-
-    public static void FlagXOR(string name, bool value) { m_flags[name] ^= value; }
-
-    public static void FlagAND(string name, bool value) { m_flags[name] &= value; }
-
     public static bool CheckGUIChange(params System.Action[] actions)
     {
         if (GUI.changed)
@@ -653,7 +682,7 @@ public static class GUIUtils
     {
         if (CheckGUIChange(actions))
         {
-            foreach (string flag in flags) SetFlag(flag, true);
+            foreach (string flag in flags) GlobalFlags.SetFlag(flag, true);
             return true;
         }
         return false;
@@ -663,7 +692,6 @@ public static class GUIUtils
     {
         return CheckGUIChange(new string[] { flags });
     }
-    #endregion
 
     private static void SetTransparentBackground(GUIStyle style)
     {
@@ -727,6 +755,7 @@ public static class GUIUtils
         Event e = Event.current;
         if (config.useMouseWheel && e.isScrollWheel && GUILayoutUtility.GetLastRect().Contains(e.mousePosition))
         {
+            e.Use();
             float WheelStrength = 0.05f * (e.shift ? 3f : 1f); /// 5%; 3 times more when shift is pressed.
             int delta = Mathf.RoundToInt(Mathf.Clamp(Mathf.Abs(variable) * WheelStrength * Mathf.Abs(e.delta.y), 1f, 10f) * -Mathf.Sign(e.delta.y));
             variable += delta;
@@ -781,6 +810,7 @@ public static class GUIUtils
         Event e = Event.current;
         if (config.useMouseWheel && e.isScrollWheel && GUILayoutUtility.GetLastRect().Contains(e.mousePosition))
         {
+            e.Use();
             float WheelStrength = 0.05f * (e.shift ? 3f : 1f); /// 5%; 3 times more when shift is pressed.
             float delta = Mathf.Clamp(Mathf.Abs(variable) * WheelStrength * Mathf.Abs(e.delta.y), 0.05f, 10f) * -Mathf.Sign(e.delta.y);
             variable += delta;
@@ -829,13 +859,9 @@ public static class GUIUtils
         labelStyle = labelStyle ?? ValueFieldLabelStyle;
         GUILayout.BeginHorizontal();
         GUILayout.Label(guiContent, labelStyle, GUILayout.Width(labelStyle.fixedWidth - 40)); /// Reduces the width to better fit the last field (w)
-        //GUILayout.FlexibleSpace();
         DoFloatField("x", ref x, config);
-        //GUILayout.FlexibleSpace();
         DoFloatField("y", ref y, config);
-        //GUILayout.FlexibleSpace();
         DoFloatField("z", ref z, config);
-        //GUILayout.FlexibleSpace();
         DoFloatField("w", ref w, config);
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
@@ -848,11 +874,8 @@ public static class GUIUtils
         config = config ?? ValueFieldConfig.DefaultVectorField;
         GUILayout.BeginHorizontal();
         GUILayout.Label(guiContent, labelStyle ?? ValueFieldLabelStyle);
-        //GUILayout.FlexibleSpace();
         DoFloatField("x", ref x, config);
-        //GUILayout.FlexibleSpace();
         DoFloatField("y", ref y, config);
-        //GUILayout.FlexibleSpace();
         DoFloatField("z", ref z, config);
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
@@ -865,13 +888,24 @@ public static class GUIUtils
         config = config ?? ValueFieldConfig.DefaultVectorField;
         GUILayout.BeginHorizontal();
         GUILayout.Label(guiContent, labelStyle ?? ValueFieldLabelStyle);
-        //GUILayout.FlexibleSpace();
         DoFloatField("x", ref x, config);
-        //GUILayout.FlexibleSpace();
         DoFloatField("y", ref y, config);
         GUILayout.FlexibleSpace();
         GUILayout.EndHorizontal();
         variable = new Vector2(x, y);
+    }
+
+    public static void DoVectorField(GUIContent guiContent, ref Vector2Int variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
+    {
+        int x = variable.x, y = variable.y;
+        config = config ?? ValueFieldConfig.DefaultVectorField;
+        GUILayout.BeginHorizontal();
+        GUILayout.Label(guiContent, labelStyle ?? ValueFieldLabelStyle);
+        DoIntField("x", ref x, config);
+        DoIntField("y", ref y, config);
+        GUILayout.FlexibleSpace();
+        GUILayout.EndHorizontal();
+        variable = new Vector2Int(x, y);
     }
 
     public static void DoVectorField(string label, ref Vector4 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
@@ -885,6 +919,11 @@ public static class GUIUtils
     }
 
     public static void DoVectorField(string label, ref Vector2 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
+    {
+        DoVectorField(new GUIContent(label, string.Empty), ref variable, labelStyle, config);
+    }
+
+    public static void DoVectorField(string label, ref Vector2Int variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
     {
         DoVectorField(new GUIContent(label, string.Empty), ref variable, labelStyle, config);
     }
@@ -986,6 +1025,7 @@ public static class EditorUtils
         DoPathElementLayout("Handle Line", ref s.renderHandleLine, s.handleLine);
         DoPathElementLayout("Polyline", ref s.renderLine, s.line);
         DoPathElementLayout("Ctrl Poly", ref s.renderControlPolygon, s.controlPolygon);
+        DoPathElementLayout("Bounds", ref s.renderBounds, s.bounds);
         DoPathElementLayout("Normal", ref s.renderNormal, s.normal);
         DoPathElementLayout("Tangent", ref s.renderTangent, s.tangent);
         DoPathElementLayout("Anchor", ref s.renderVertex, s.vertex);

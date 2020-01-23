@@ -31,10 +31,13 @@
     _CarvingParameters.x * 0.5, \
     dist)
 
-    StructuredBuffer<int2> _Hash;
+    StructuredBuffer<int2> _PivotTable;
     StructuredBuffer<int> _HashTable;
     StructuredBuffer<float4> _CtrlPts;
-    int _HashDim;
+    int2 _HashDim;
+    float2 _HashOrigin;
+    float2 _HashSize;
+    float2 _HashCellSize;
 
     float4 _CarvingParameters; /// x: width | y: smoothing | z: | w: 
     float4 _InclinationParameters; /// x: | y: | z: | w: not used
@@ -216,11 +219,18 @@
     }
 
     /////////////////////////////
-    
+
     int2 GetHashCell(float2 worldXZPos)
     {
-        int2 cell = worldXZPos * _HashDim / _TerrainSize.xz;
-        return _Hash[cell.x + cell.y * _HashDim];
+        if(any(worldXZPos < _HashOrigin) || any(worldXZPos >= (_HashOrigin + _HashSize)))
+        {
+            return int2(0, 0); /// Out of hash bounds
+        }
+        else
+        {
+            int2 cell = (worldXZPos - _HashOrigin) / _HashCellSize;
+            return _PivotTable[cell.x + cell.y * _HashDim.x];
+        }
     }
 
     float GetInclinationOffset(float curvature, float distance)
@@ -248,7 +258,7 @@
         /// For each Bézier curve
         for(int i = hashCell.x; i < (hashCell.x + hashCell.y); i++)
         {
-            int k = _HashTable[i]; /// Curve first control points index
+            int k = _HashTable[i]; /// Curve's first control points index
             float3 res = DIST_FUNCTION(k, worldXZPos, _Iterations); /// x: height, y: curvature, z: distance
             float absDist = abs(res.z);
             float str = CARVE_STRENGTH(absDist);

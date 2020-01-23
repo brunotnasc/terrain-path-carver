@@ -175,6 +175,9 @@ MonoBehaviour:
   heightmapResolution: 2048
   nodeResolution: 128
   maxNodesToRender: 150
+  showWireframe: 0
+  showContourLines: 0
+  flatShading: 0
   showGUI: 1
   toggleGUIKey: 282
   skin: {fileID: 11400000, guid: 1d1d7482ae9381446bc4ccb1cc7341b3, type: 2}
@@ -537,14 +540,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  hashDim: {x: 32, y: 32}
   carvingParams: {x: 5, y: 12}
   heightBlendParams: {x: 0.75, y: 0.985}
   inclinationParams: {x: 0.5, y: 1, z: 1}
+  carvingEnabled: 1
   useDistanceBlending: 0
   useInclination: 1
   useAnalyticalDistance: 1
   useHeightBlending: 1
   averageRoots: 0
+  useSpatialHash: 1
   blendFactor: 0.1
   iterations: 10
   debugTexture: 0

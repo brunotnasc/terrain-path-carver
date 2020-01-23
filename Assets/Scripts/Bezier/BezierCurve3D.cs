@@ -112,7 +112,15 @@ public class CubicBezierSpline3D : CubicBezierSpline
 
     public override Bounds GetBounds(int curveIndex)
     {
-        throw new System.NotImplementedException();
+        ValidateCurveIndex(curveIndex);
+        Vector4[] p = GetControlPoints(curveIndex);
+        Vector2 x = MathUtils.GetMinMaxCubicBezier(p[0].x, p[1].x, p[2].x, p[3].x);
+        Vector2 y = MathUtils.GetMinMaxCubicBezier(p[0].y, p[1].y, p[2].y, p[3].y);
+        Vector2 z = MathUtils.GetMinMaxCubicBezier(p[0].z, p[1].z, p[2].z, p[3].z);
+        Vector3 min = new Vector3(x.x, y.x, z.x);
+        Vector3 max = new Vector3(x.y, y.y, z.y);
+        Vector3 size = max - min;
+        return new Bounds(min + size * 0.5f, size);
     }
 }
 
@@ -227,7 +235,15 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
 
     public override Bounds GetBounds(int curveIndex)
     {
-        throw new System.NotImplementedException();
+        ValidateCurveIndex(curveIndex);
+        Vector4[] p = GetControlPoints(curveIndex);
+        Vector2 x = MathUtils.GetMinMaxQuadraticBezier(p[0].x, p[1].x, p[2].x);
+        Vector2 y = MathUtils.GetMinMaxQuadraticBezier(p[0].y, p[1].y, p[2].y);
+        Vector2 z = MathUtils.GetMinMaxQuadraticBezier(p[0].z, p[1].z, p[2].z);
+        Vector3 min = new Vector3(x.x, y.x, z.x);
+        Vector3 max = new Vector3(x.y, y.y, z.y);
+        Vector3 size = max - min;
+        return new Bounds(min + size * 0.5f, size);
     }
 }
 

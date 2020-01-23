@@ -13,9 +13,10 @@ public struct CurveRenderingConfig
     public RenderingConfig controlPolygon;
     public RenderingConfig polyline;
     public RenderingConfig midpoint;
-    public RenderingConfig normal;
-    public RenderingConfig tangent;
     public RenderingConfig inflectionPoint;
+    public RenderingConfig tangent;
+    public RenderingConfig normal;
+    public RenderingConfig bounds;
 }
 
 public enum GeometricContinuity { G0, G1, G2 };
@@ -38,6 +39,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     public Color MidpointColor { get => midpoint.color; set => midpoint.color = value; }
     public Color TangentColor { get => tangent.color; set => tangent.color = value; }
     public Color NormalColor { get => normal.color; set => normal.color = value; }
+    public Color BoundsColor { get => bounds.color; set => bounds.color = value; }
 
     public int CurveCount { get => vertexList.Count - 1; }
 
@@ -56,6 +58,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     public bool renderMidpoint;
     public bool renderTangent;
     public bool renderNormal;
+    public bool renderBounds;
 
     public readonly RenderableObject curve;
     public readonly RenderableObject controlPolygon;
@@ -64,6 +67,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     public readonly RenderableObject midpoint;
     public readonly RenderableObject tangent;
     public readonly RenderableObject normal;
+    public readonly RenderableObject bounds;
 
     protected GenericBezierSpline(float smoothness, float maxLateralInclination, float inclinationMultiplier, int degree, GeometricContinuity continuity) : base()
     {
@@ -82,6 +86,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         midpoint = new RenderableObject(Color.white, true);
         tangent = new RenderableObject(Color.white, true);
         normal = new RenderableObject(Color.white, true);
+        bounds = new RenderableObject(Color.white, true);
         //UpdateAuxHexColors();
 
         //if (typeof(T) == typeof(Vector2))
@@ -338,6 +343,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             curve.mesh = MeshGenerator.CreateCurveMesh(this, meshSampleDistance);
             tangent.mesh = MeshGenerator.CreateTangentMesh(this, meshSampleDistance, LineSize);
             normal.mesh = MeshGenerator.CreateInclinationMesh(this, meshSampleDistance, LineSize);
+            bounds.mesh = MeshGenerator.CreateBoundsMesh(this);
         }
     }
 
@@ -352,6 +358,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         midpoint.mesh = null;
         tangent.mesh = null;
         normal.mesh = null;
+        bounds.mesh = null;
     }
     #endregion
 
@@ -367,6 +374,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         if (renderMidpoint && midpoint.mesh != null) midpoint.RenderNow(TRS);
         if (renderTangent && tangent.mesh != null) tangent.RenderNow(TRS);
         if (renderNormal && normal.mesh != null) normal.RenderNow(TRS);
+        if (renderBounds && bounds.mesh != null) bounds.RenderNow(TRS);
     }
 
     public virtual CurveRenderingConfig GetRenderingConfig()
@@ -380,8 +388,9 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             controlPolygon = new RenderingConfig(ControlPolygonColor, controlPolygon.depthTest, renderControlPolygon),
             polyline = new RenderingConfig(LineColor, line.depthTest, renderLine),
             midpoint = new RenderingConfig(MidpointColor, midpoint.depthTest, renderMidpoint),
+            tangent = new RenderingConfig(TangentColor, tangent.depthTest, renderTangent),
             normal = new RenderingConfig(NormalColor, normal.depthTest, renderNormal),
-            tangent = new RenderingConfig(TangentColor, tangent.depthTest, renderTangent)
+            bounds = new RenderingConfig(BoundsColor, bounds.depthTest, renderBounds)
         };
     }
 
@@ -395,15 +404,16 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         ControlPolygonColor = config.controlPolygon.color; renderControlPolygon = config.controlPolygon.render; controlPolygon.depthTest = config.controlPolygon.depthTest;
         LineColor = config.polyline.color; renderLine = config.polyline.render; line.depthTest = config.polyline.depthTest;
         MidpointColor = config.midpoint.color; renderMidpoint = config.midpoint.render; midpoint.depthTest = config.midpoint.depthTest;
-        NormalColor = config.normal.color; renderNormal = config.normal.render; normal.depthTest = config.normal.depthTest;
         TangentColor = config.tangent.color; renderTangent = config.tangent.render; tangent.depthTest = config.tangent.depthTest;
+        NormalColor = config.normal.color; renderNormal = config.normal.render; normal.depthTest = config.normal.depthTest;
+        BoundsColor = config.bounds.color; renderBounds = config.bounds.render; bounds.depthTest = config.bounds.depthTest;
     }
     #endregion
 
     #region GUI
     public bool GUIDirty { get; set; } = true;
     private bool foldout;
-    private readonly string[] auxHexColors = new string[10];
+    private readonly string[] auxHexColors = new string[11];
 
     public void DrawGUI(string label, int id, System.Action deleteAction)
     {
@@ -416,7 +426,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         if (delete)
         {
             isActive = false;
-            GUIUtils.SetFlag(GlobalFlags.BakeFlag, true);
+            GlobalFlags.SetFlag(GlobalFlags.BakeFlag, true);
             return;
         }
 
@@ -434,7 +444,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             GUI.changed = false;
 
             string[] flags = new string[] { GlobalFlags.BakeFlag, GlobalFlags.UpdateMeshesFlag };
-            GUIUtils.CreateFlag(GlobalFlags.UpdateMeshesFlag);
+            GlobalFlags.CreateFlag(GlobalFlags.UpdateMeshesFlag);
 
             /// Carving
 
@@ -472,14 +482,15 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             DoRenderingConfig("Polyline", ref curveConfig.polyline, ref auxHexColors[1]);
             DoRenderingConfig("Handle Line", ref curveConfig.handleLine, ref auxHexColors[2]);
             DoRenderingConfig("Control Polygon", ref curveConfig.controlPolygon, ref auxHexColors[3]);
-            DoRenderingConfig("Normal", ref curveConfig.normal, ref auxHexColors[4]);
-            DoRenderingConfig("Tangent", ref curveConfig.tangent, ref auxHexColors[5]);
-            DoRenderingConfig("Anchor", ref curveConfig.anchor, ref auxHexColors[6]);
-            DoRenderingConfig("Handle", ref curveConfig.handle, ref auxHexColors[7]);
-            DoRenderingConfig("Midpoint", ref curveConfig.midpoint, ref auxHexColors[8]);
-            if (this is CubicBezierSpline) DoRenderingConfig("Inflection Point", ref curveConfig.inflectionPoint, ref auxHexColors[9]);
+            DoRenderingConfig("Bounds", ref curveConfig.bounds, ref auxHexColors[4]);
+            DoRenderingConfig("Normal", ref curveConfig.normal, ref auxHexColors[5]);
+            DoRenderingConfig("Tangent", ref curveConfig.tangent, ref auxHexColors[6]);
+            DoRenderingConfig("Anchor", ref curveConfig.anchor, ref auxHexColors[7]);
+            DoRenderingConfig("Handle", ref curveConfig.handle, ref auxHexColors[8]);
+            DoRenderingConfig("Midpoint", ref curveConfig.midpoint, ref auxHexColors[9]);
+            if (this is CubicBezierSpline) DoRenderingConfig("Inflection Point", ref curveConfig.inflectionPoint, ref auxHexColors[10]);
             GUIUtils.CheckGUIChange(() => SetRenderingConfig(curveConfig));
-            GUIUtils.CheckFlag(GlobalFlags.UpdateMeshesFlag, UpdateMeshes);
+            GlobalFlags.CheckFlag(GlobalFlags.UpdateMeshesFlag, UpdateMeshes);
 
             /// Restore GUI state
             GUI.color = guiColor;
@@ -515,12 +526,13 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         SetAuxHexColor(1, curveConfig.polyline.color);
         SetAuxHexColor(2, curveConfig.handleLine.color);
         SetAuxHexColor(3, curveConfig.controlPolygon.color);
-        SetAuxHexColor(4, curveConfig.normal.color);
-        SetAuxHexColor(5, curveConfig.tangent.color);
-        SetAuxHexColor(6, curveConfig.anchor.color);
-        SetAuxHexColor(7, curveConfig.handle.color);
-        SetAuxHexColor(8, curveConfig.midpoint.color);
-        SetAuxHexColor(9, curveConfig.inflectionPoint.color);
+        SetAuxHexColor(4, curveConfig.bounds.color);
+        SetAuxHexColor(5, curveConfig.normal.color);
+        SetAuxHexColor(6, curveConfig.tangent.color);
+        SetAuxHexColor(7, curveConfig.anchor.color);
+        SetAuxHexColor(8, curveConfig.handle.color);
+        SetAuxHexColor(9, curveConfig.midpoint.color);
+        SetAuxHexColor(10, curveConfig.inflectionPoint.color);
     }
 
     private void SetAuxHexColor(int index, Color color)

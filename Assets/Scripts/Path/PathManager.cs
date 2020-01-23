@@ -64,7 +64,7 @@ public class PathManager : MonoBehaviour
     {
         List<GenericBezierSpline> current = new List<GenericBezierSpline>();
         if (pathEditor.currentPath != null) current.Add(pathEditor.currentPath);
-        pathBaker.BakePaths(paths.Concat(current).Where(p => p is CubicBezierSpline && p.isActive && p.CurveCount > 0).ToList(), terrain);
+        pathBaker.BakePaths(paths.Concat(current).Where(p => p is CubicBezierSpline3D && p.isActive && p.CurveCount > 0).ToList(), terrain);
     }
 
     private bool foldout = true;

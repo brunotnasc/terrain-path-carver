@@ -166,7 +166,7 @@ public class ProceduralTerrain : MonoBehaviour
     #region GUI
     private Material channelSelectorMaterial;
     private Vector4 texChannels = Vector4.one;
-    private Vector2 scrool = Vector2.zero;
+    private Vector2 scroll = Vector2.zero;
     private string mapsExportPath = @"C:" + System.IO.Path.DirectorySeparatorChar;
     private bool mapsSection = true;
     private bool terrainQuadtreeSection;
@@ -174,7 +174,7 @@ public class ProceduralTerrain : MonoBehaviour
     private void OnGUI()
     {
         GUI.skin = skin;
-        GUIUtils.CreateFlag(GlobalFlags.BakeFlag);
+        GlobalFlags.CreateFlag(GlobalFlags.BakeFlag); /// Indicates if the paths need to be (re)baked (e.g., when a path is changed).
 
         UpdateFPS();
 
@@ -190,7 +190,7 @@ public class ProceduralTerrain : MonoBehaviour
             /// Maps
             DoMaps(menuRect);
 
-            scrool = GUILayout.BeginScrollView(scrool, false, true);
+            scroll = GUILayout.BeginScrollView(scroll, false, true);
 
             /// Rendering
             DoTerrainRendering();
@@ -209,7 +209,7 @@ public class ProceduralTerrain : MonoBehaviour
 
         PathEditor.DoPathCreationMenu();
 
-        GUIUtils.CheckFlag(GlobalFlags.BakeFlag, PathManager.BakeAll);
+        GlobalFlags.CheckFlag(GlobalFlags.BakeFlag, PathManager.BakeAll);
     }
 
     private void DoMaps(Rect rect)

@@ -5,6 +5,7 @@ using UnityEngine;
 
 public class PathBaker : MonoBehaviour
 {
+    public Vector2Int hashDim = new Vector2Int(32, 32);
     public Vector2 carvingParams;
     public Vector2 heightBlendParams;
     public Vector3 inclinationParams;
@@ -14,8 +15,11 @@ public class PathBaker : MonoBehaviour
     public bool useAnalyticalDistance = true;
     public bool useHeightBlending = true;
     public bool averageRoots = true;
+    public bool useSpatialHash = true;
     public float blendFactor = 0.1f;
+    //public float curveBoundsExpansion = 0f;
     public int iterations = 20;
+
     [Space]
     public bool debugTexture;
 
@@ -24,7 +28,7 @@ public class PathBaker : MonoBehaviour
     public System.Action OnPathBaked { get; set; }
 
     private ComputeBuffer controlPointsBuffer;
-    private ComputeBuffer hashBuffer;
+    private ComputeBuffer pivotTableBuffer;
     private ComputeBuffer hashTableBuffer;
     private ComputeShader pathBakerCompute;
     private int clearTextureKernel;
@@ -61,9 +65,19 @@ public class PathBaker : MonoBehaviour
 
         if (!carvingEnabled) return;
 
-        List<QuadraticBezierSpline> quadratic2DPaths = GetAsQuadratic(paths.Where(p => p.isActive));
-        SendPathDataToGPU(quadratic2DPaths);
-        SendHashDataToGPU(quadratic2DPaths);
+        List<GenericBezierSpline> quadraticPaths = GetAsQuadratic(paths);
+        Rect worldBounds = new Rect(Vector2.zero, terrain.sizeWorld.XZ());
+        PathHash.HashData data;
+        if (useSpatialHash)
+        {
+            float curveBoundsExpansion = 2f * (carvingParams.x + carvingParams.y) + 0.1f;
+            data = PathHash.CreateHash(quadraticPaths, hashDim, worldBounds, curveBoundsExpansion);
+        }
+        else
+        {
+            data = PathHash.DummyHash(quadraticPaths, worldBounds); /// Places everything on a single cell the size of the terrain.
+        }
+        SendDataToGPU(data);
 
         int kernel = (/*isCubic ? 4 : */ 0) | (useAnalyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useDistanceBlending ? 1 : 0);
         SetBakeParameters(kernel, terrain);
@@ -76,69 +90,45 @@ public class PathBaker : MonoBehaviour
         //Debug.Log("Bake");
     }
 
-    private List<QuadraticBezierSpline> GetAsQuadratic(IEnumerable<GenericBezierSpline> paths)
+    private List<GenericBezierSpline> GetAsQuadratic(IEnumerable<GenericBezierSpline> paths)
     {
         /// Short way
-        return paths.Select(p => p is QuadraticBezierSpline ? p as QuadraticBezierSpline : new QuadraticBezierSpline3D(p as CubicBezierSpline3D)).ToList();
+        return paths.Select(
+            p => p is QuadraticBezierSpline ? p : new QuadraticBezierSpline3D(p as CubicBezierSpline3D) as GenericBezierSpline)
+            .ToList();
     }
 
-    private void SendPathDataToGPU(IList<QuadraticBezierSpline> paths)
+    private void SendDataToGPU(PathHash.HashData data)
     {
-        int bufferSize = paths.Sum(p => p.vertexList.Count + p.handleList.Count);
-        List<Vector4> controlPoints = new List<Vector4>(bufferSize);
-        foreach (QuadraticBezierSpline p in paths)
-        {
-            Vector4 offset = new Vector4(p.position.x, p.position.y, p.position.z, 0f);
-            controlPoints.AddRange(p.GetControlPoints().Select(c => c + offset));
-        }
-        Debug.Assert(controlPoints.Count == bufferSize, "Error getting the control points!");
-        if (controlPointsBuffer == null || controlPointsBuffer.count != bufferSize)
+        /// Control Points
+        if (controlPointsBuffer == null || controlPointsBuffer.count != data.controlPoints.Length)
         {
             controlPointsBuffer?.Release(); /// In case it was not null.
-            controlPointsBuffer = new ComputeBuffer(bufferSize, 4 * sizeof(float));
+            controlPointsBuffer = new ComputeBuffer(data.controlPoints.Length, 4 * sizeof(float));
         }
-        controlPointsBuffer.SetData(controlPoints);
-    }
+        controlPointsBuffer.SetData(data.controlPoints);
 
-    /// <summary>
-    /// THIS IS A TEMPORARY IMPLEMENTATION. REDO THIS!
-    /// </summary>
-    /// <param name="curveCount"></param>
-    private void SendHashDataToGPU(IList<QuadraticBezierSpline> paths)
-    {
-        int curveCount = paths.Sum(p => p.CurveCount);
-
-        /// Hash (cells) TODO
-        Vector2Int[] hash = new Vector2Int[] { new Vector2Int(0, curveCount) };
-
-        /// Hash Table TODO
-        int[] hashTable = new int[curveCount];
-        int curveIndex = 0;
-        for (int i = 0; i < paths.Count; i++)
+        /// Pivot Table
+        if (pivotTableBuffer == null || pivotTableBuffer.count != data.pivotTable.Length)
         {
-            for (int j = 0; j < paths[i].CurveCount; j++)
-            {
-                int k = curveIndex + j;
-                hashTable[k] = i + k * paths[i].Degree;
-            }
-            curveIndex += paths[i].CurveCount;
+            pivotTableBuffer?.Release(); /// In case it was not null.
+            pivotTableBuffer = new ComputeBuffer(data.pivotTable.Length, 2 * sizeof(int));
         }
+        pivotTableBuffer.SetData(data.pivotTable);
 
-        /// Send Hash (cells)
-        if (hashBuffer == null || hashBuffer.count != hash.Length)
-        {
-            hashBuffer?.Release(); /// In case it was not null.
-            hashBuffer = new ComputeBuffer(hash.Length, 2 * sizeof(int));
-        }
-        hashBuffer.SetData(hash);
-
-        /// Send Hash Table
-        if (hashTableBuffer == null || hashTableBuffer.count != hashTable.Length)
+        /// Hash Table
+        if (hashTableBuffer == null || hashTableBuffer.count != data.hashTable.Length)
         {
             hashTableBuffer?.Release(); /// In case it was not null.
-            hashTableBuffer = new ComputeBuffer(hashTable.Length, sizeof(int));
+            hashTableBuffer = new ComputeBuffer(data.hashTable.Length, sizeof(int));
         }
-        hashTableBuffer.SetData(hashTable);
+        hashTableBuffer.SetData(data.hashTable);
+
+        //pathBakerCompute.SetInts("_HashDim", new int[] { 1, 1 });
+        pathBakerCompute.SetInts("_HashDim", new int[] { data.hashDimensions.x, data.hashDimensions.y });
+        pathBakerCompute.SetVector("_HashOrigin", data.hashBounds.min);
+        pathBakerCompute.SetVector("_HashSize", data.hashBounds.size);
+        pathBakerCompute.SetVector("_HashCellSize", data.hashBounds.size / data.hashDimensions);
     }
 
     private void SetBakeParameters(int kernel, ProceduralTerrain terrain)
@@ -151,13 +141,12 @@ public class PathBaker : MonoBehaviour
         pathBakerCompute.SetTexture(kernel, "_TargetTex", DisplacementTexture);
         pathBakerCompute.SetTexture(kernel, "_HeightMap", terrain.Heightmap);
         pathBakerCompute.SetBuffer(kernel, "_CtrlPts", controlPointsBuffer);
-        pathBakerCompute.SetBuffer(kernel, "_Hash", hashBuffer);
+        pathBakerCompute.SetBuffer(kernel, "_PivotTable", pivotTableBuffer);
         pathBakerCompute.SetBuffer(kernel, "_HashTable", hashTableBuffer);
         pathBakerCompute.SetVector("_TerrainSize", terrain.sizeWorld);
         pathBakerCompute.SetVector("_TargetTex_TexelSize", new Vector4(1f / w, 1f / h, w, h));
         pathBakerCompute.SetVector("_CarvingParameters", new Vector4(carvingParams.x, carvingParams.y, heightBlendParams.x, heightBlendParams.y));
         pathBakerCompute.SetVector("_InclinationParameters", inclinationParams);
-        pathBakerCompute.SetInt("_HashDim", 1); ///  TODO
         pathBakerCompute.SetInt("_Iterations", iterations);
         //pathBakerCompute.SetFloat("_BlendFactor", blendFactor);
         pathBakerCompute.SetFloat("_UseInclination", useInclination ? 1f : 0f);
@@ -179,7 +168,7 @@ public class PathBaker : MonoBehaviour
     {
         if (DisplacementTexture != null) DisplacementTexture.Release();
         controlPointsBuffer?.Release();
-        hashBuffer?.Release();
+        pivotTableBuffer?.Release();
         hashTableBuffer?.Release();
     }
 
@@ -207,6 +196,9 @@ public class PathBaker : MonoBehaviour
             GUIContent c8 = new GUIContent("Analytical", "Calculates the distance to the quadratic Bézier curve analytically, instead of iterating.");
             GUIContent c9 = new GUIContent("Iterations:", "Number of iterations used to calculate the approximate distance to the Bézier curve.");
 
+            GUIContent c10 = new GUIContent("Hash", "Enables spatial hashing for improved performance when baking.");
+            GUIContent c11 = new GUIContent("Dim:", "Number of hash cells in each dimension.");
+
             GUIStyle labelStyle = GUIUtils.AltValueFieldLabelStyle;
             GUIUtils.ValueFieldConfig config0 = new GUIUtils.ValueFieldConfig(true, true, true, true, 0.001f, 2f, 0.1f) { labelStyle = labelStyle };
             GUIUtils.ValueFieldConfig config1 = new GUIUtils.ValueFieldConfig(true, true, true, true, 1, 100, 10) { labelStyle = labelStyle };
@@ -218,6 +210,8 @@ public class PathBaker : MonoBehaviour
             DoToggleButtonAndField(c2, ref useHeightBlending, true, () => GUIUtils.DoVectorField(c3, ref heightBlendParams, labelStyle));
             /// Inclinations
             DoToggleButtonAndField(c4, ref useInclination, true, () => GUIUtils.DoVectorField(c5, ref inclinationParams, labelStyle));
+            /// Spatial Hashing
+            DoToggleButtonAndField(c10, ref useSpatialHash, true, () => GUIUtils.DoVectorField(c11, ref hashDim, labelStyle));
             /// Distance Blending
             //DoToggleButtonAndField(c6, ref useDistanceBlending, true, () => GUIUtils.DoFloatField(c7, ref blendFactor, config0));
             /// Distance Calculation
@@ -252,6 +246,8 @@ public class PathBaker : MonoBehaviour
         inclinationParams.x = Mathf.Clamp(inclinationParams.x, 0f, inclinationParams.y - margin);
         inclinationParams.y = Mathf.Clamp(inclinationParams.y, inclinationParams.x + margin, 1f);
         inclinationParams.z = Mathf.Clamp(inclinationParams.z, 1f, 50f);
+        hashDim.x = Mathf.Clamp(hashDim.x, 1, 2048);
+        hashDim.y = Mathf.Clamp(hashDim.y, 1, 2048);
     }
     #endregion
 }

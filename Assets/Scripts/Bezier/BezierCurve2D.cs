@@ -62,7 +62,14 @@ public class CubicBezierSpline2D : CubicBezierSpline
 
     public override Bounds GetBounds(int curveIndex)
     {
-        throw new NotImplementedException();
+        ValidateCurveIndex(curveIndex);
+        Vector4[] p = GetControlPoints(curveIndex);
+        Vector2 x = MathUtils.GetMinMaxCubicBezier(p[0].x, p[1].x, p[2].x, p[3].x);
+        Vector2 y = MathUtils.GetMinMaxCubicBezier(p[0].y, p[1].y, p[2].y, p[3].y);
+        Vector3 min = new Vector3(x.x, y.x, 0f);
+        Vector3 max = new Vector3(x.y, y.y, 0f);
+        Vector3 size = max - min;
+        return new Bounds(min + size * 0.5f, size);
     }
 }
 
@@ -265,7 +272,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
     /// https://iquilezles.org/www/articles/distfunctions2d/distfunctions2d.htm
     /// </summary>
     /// <returns></returns>
-    Vector2 SdBezier2D(Vector2 A, Vector2 B, Vector2 C, Vector2 point)
+    private Vector2 SdBezier2D(Vector2 A, Vector2 B, Vector2 C, Vector2 point)
     {
         Vector2 a = B - A;
         Vector2 b = A - 2.0f * B + C;
@@ -312,7 +319,14 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
 
     public override Bounds GetBounds(int curveIndex)
     {
-        throw new NotImplementedException();
+        ValidateCurveIndex(curveIndex);
+        Vector4[] p = GetControlPoints(curveIndex);
+        Vector2 x = MathUtils.GetMinMaxQuadraticBezier(p[0].x, p[1].x, p[2].x);
+        Vector2 y = MathUtils.GetMinMaxQuadraticBezier(p[0].y, p[1].y, p[2].y);
+        Vector3 min = new Vector3(x.x, y.x, 0f);
+        Vector3 max = new Vector3(x.y, y.y, 0f);
+        Vector3 size = max - min;
+        return new Bounds(min + size * 0.5f, size);
     }
 }
 

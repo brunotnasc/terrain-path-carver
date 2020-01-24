@@ -314,7 +314,7 @@
 
         /// Road
         UNITY_BRANCH
-        if(_RoadTransition.w)
+        if(_RenderRoads)
         {
             /// Precomputed values
             float preDistance = abs(GetDistanceValue(i.uv.xy));

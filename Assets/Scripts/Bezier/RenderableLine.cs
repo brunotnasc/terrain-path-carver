@@ -23,8 +23,8 @@ public abstract class RenderableLine<T> where T : struct
     public Quaternion rotation = Quaternion.identity;
     public Matrix4x4 TRS { get => Matrix4x4.TRS(position, rotation, scale); }
 
-    public readonly RenderableObject line;
-    public readonly RenderableObject vertex;
+    public RenderableObject line;
+    public RenderableObject vertex;
 
     protected RenderableLine()
     {
@@ -57,9 +57,10 @@ public abstract class RenderableLine<T> where T : struct
 /// </summary>
 public class RenderableObject
 {
+    [System.Serializable]
     public struct RenderingConfig
     {
-        public Color color;
+        public Vector4 color; /// Using Vector4 because it is serializable.
         public bool depthTest;
         public bool render;
 

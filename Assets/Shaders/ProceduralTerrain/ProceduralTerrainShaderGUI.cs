@@ -152,6 +152,9 @@ public class ProceduralTerrainShaderGUI : ShaderGUI
     {
         GUILayout.Label("Terrain Textures", EditorStyles.boldLabel);
 
+        MaterialProperty roads = FindProperty("_RenderRoads");
+        roads.floatValue = GUILayout.Toggle(roads.floatValue > 0 ? true : false, MakeLabel(roads)) ? 1 : 0;
+
         DoGroupVariables("Road", ref unfoldRoad);
         DoGroupVariables("Ground", ref unfoldGround);
         DoGroupVariables("Slope", ref unfoldSlope);

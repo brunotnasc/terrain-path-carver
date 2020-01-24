@@ -175,10 +175,15 @@ MonoBehaviour:
   heightmapResolution: 2048
   nodeResolution: 128
   maxNodesToRender: 150
+  enableCarving: 1
+  renderPaths: 1
+  showSkybox: 1
   showWireframe: 0
+  showWaterMesh: 0
   showContourLines: 0
   flatShading: 0
-  showGUI: 1
+  waterMesh: {fileID: 2101494329}
+  foldout: 1
   toggleGUIKey: 282
   skin: {fileID: 11400000, guid: 1d1d7482ae9381446bc4ccb1cc7341b3, type: 2}
 --- !u!4 &101878701
@@ -480,8 +485,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f64c94568c9b6249b340b29de51dbd1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  bakePathsKey: 283
-  createPathKey: 284
+  createPathKey: 283
+  bakePathsKey: 284
+  resetDisplacementKey: 285
   clearPathsKey: 286
   smoothness: 0.667
   maxLateralInclination: 1
@@ -508,12 +514,6 @@ MonoBehaviour:
   abortActionKey: 27
   markerRelativeSize: 0.015
   markerColor: {r: 0, g: 1, b: 1, a: 1}
-  creationMenuRect:
-    serializedVersion: 2
-    x: 1100
-    y: 700
-    width: 300
-    height: 500
 --- !u!4 &817396429
 Transform:
   m_ObjectHideFlags: 0
@@ -541,7 +541,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   hashDim: {x: 32, y: 32}
-  carvingParams: {x: 5, y: 12}
+  carvingParams: {x: 6, y: 20}
   heightBlendParams: {x: 0.75, y: 0.985}
   inclinationParams: {x: 0.5, y: 1, z: 1}
   carvingEnabled: 1
@@ -671,7 +671,7 @@ PrefabInstance:
     - target: {fileID: 8950750670494312208, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}
       propertyPath: m_LocalPosition.y
-      value: 198.49
+      value: 260
       objectReference: {fileID: 0}
     - target: {fileID: 8950750670494312208, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}
@@ -811,3 +811,9 @@ Transform:
   m_Father: {fileID: 0}
   m_RootOrder: 1
   m_LocalEulerAnglesHint: {x: 20, y: -205, z: 0}
+--- !u!1 &2101494329 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 2667238981618902458, guid: 1338bc45f90a93e40be04eda3caec6bc,
+    type: 3}
+  m_PrefabInstance: {fileID: 1200960924}
+  m_PrefabAsset: {fileID: 0}

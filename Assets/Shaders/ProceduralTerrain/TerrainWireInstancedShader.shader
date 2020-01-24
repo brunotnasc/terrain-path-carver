@@ -22,6 +22,8 @@ Shader "My Custom/Terrain Wireframe Instanced"
 		_Emission ("Emission", Color) = (0, 0, 0)
 
 		/// Road
+		_RenderRoads ("Render Roads", Range(0, 1)) = 0.5
+
 		_RoadAlbedo ("Road Albedo", 2D) = "white" {}
 		_RoadNormals ("Road Normals", 2D) = "bump" {}
 		_RoadSmoothness ("Road Smoothness", 2D) = "black" {}

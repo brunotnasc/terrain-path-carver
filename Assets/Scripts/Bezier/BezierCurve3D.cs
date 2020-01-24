@@ -135,7 +135,7 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
     public QuadraticBezierSpline3D(CubicBezierSpline3D cubicSpline) : base(cubicSpline) { }
     #endregion
 
-    protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
+    public override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
         CubicBezierSpline3D tmpCubic = new CubicBezierSpline3D(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.inclinationMultiplier, cubicSpline.continuity);
 

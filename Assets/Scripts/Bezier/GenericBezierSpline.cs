@@ -4,7 +4,8 @@ using UnityEngine;
 using UnityEditor;
 using RenderingConfig = RenderableObject.RenderingConfig;
 
-public struct CurveRenderingConfig
+[System.Serializable]
+public struct SplineRenderingConfig
 {
     public RenderingConfig anchor;
     public RenderingConfig handle;
@@ -19,6 +20,32 @@ public struct CurveRenderingConfig
     public RenderingConfig bounds;
 }
 
+[System.Serializable]
+public struct SplineData
+{
+    public System.Type type;
+    public int degree;
+    public GeometricContinuity continuity;
+    public float smoothness;
+    public float maxLateralInclination;
+    public float inclinationMultiplier;
+    public Vector4[] controlPoints;
+    public SplineRenderingConfig rendering;
+
+    public SplineData(GenericBezierSpline spline)
+    {
+        type = spline.GetType();
+        degree = spline.Degree;
+        continuity = spline.continuity;
+        smoothness = spline.smoothness;
+        maxLateralInclination = spline.maxLateralInclination;
+        inclinationMultiplier = spline.inclinationMultiplier;
+        controlPoints = spline.GetControlPoints();
+        rendering = spline.GetRenderingConfig();
+    }
+}
+
+[System.Serializable]
 public enum GeometricContinuity { G0, G1, G2 };
 public enum ProjectionPlane { XZ, XY, YZ };
 
@@ -60,14 +87,50 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     public bool renderNormal;
     public bool renderBounds;
 
-    public readonly RenderableObject curve;
-    public readonly RenderableObject controlPolygon;
-    public readonly RenderableObject handle;
-    public readonly RenderableObject handleLine;
-    public readonly RenderableObject midpoint;
-    public readonly RenderableObject tangent;
-    public readonly RenderableObject normal;
-    public readonly RenderableObject bounds;
+    public RenderableObject curve;
+    public RenderableObject controlPolygon;
+    public RenderableObject handle;
+    public RenderableObject handleLine;
+    public RenderableObject midpoint;
+    public RenderableObject tangent;
+    public RenderableObject normal;
+    public RenderableObject bounds;
+
+    #region BINDING 
+    /// !!! Temporary fix !!!
+    /// The binder is supposed to allow us to create/edit a Cubic curve while showing only its Quadratic equivalent.
+
+    private PathBinder binder;
+    public void Bind(QuadraticBezierSpline target)
+    {
+        target.SetRenderingConfig(GetRenderingConfig());
+
+        if (this is CubicBezierSpline3D && target is QuadraticBezierSpline3D)
+        {
+            binder = new PathBinder(this as CubicBezierSpline3D, target as QuadraticBezierSpline3D);
+        }
+        else if (this is CubicBezierSpline2D && target is QuadraticBezierSpline2D)
+        {
+            binder = new PathBinder(this as CubicBezierSpline2D, target as QuadraticBezierSpline2D);
+        }
+        else
+        {
+            throw new System.Exception("Curve binding failed! Incompatible types.");
+        }
+
+        binder.UpdateCurve();
+        binder.UpdateConfig();
+        binder.UpdateMeshes();
+    }
+    #endregion
+
+    public static GenericBezierSpline CreateSpline(SplineData data)
+    {
+        GenericBezierSpline spline = (GenericBezierSpline)System.Activator.CreateInstance(data.type, data.smoothness, data.maxLateralInclination, data.inclinationMultiplier, data.continuity);
+        spline.SetControlPoints(data.controlPoints);
+        spline.SetRenderingConfig(data.rendering);
+        return spline;
+    }
 
     protected GenericBezierSpline(float smoothness, float maxLateralInclination, float inclinationMultiplier, int degree, GeometricContinuity continuity) : base()
     {
@@ -179,6 +242,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         {
             UpdateHandles(i);
         }
+
+        binder?.UpdateCurve();
     }
 
     public void UpdateSplineHandles() { UpdateSplineHandles(smoothness, continuity); }
@@ -195,6 +260,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         {
             UpdateCurvatures(i);
         }
+
+        binder?.UpdateCurve();
     }
 
     public void UpdateSplineCurvatures() { UpdateSplineCurvatures(maxLateralInclination, inclinationMultiplier); }
@@ -245,6 +312,13 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         return controlPoints;
     }
 
+    public void SetControlPoints(Vector4[] controlPoints)
+    {
+        Clear();
+        vertexList.AddRange(controlPoints.Where((v, i) => (i % Degree) == 0));
+        handleList.AddRange(controlPoints.Where((v, i) => (i % Degree) != 0));
+    }
+
     public Vector2[] GetPlanarProjection(int curveIndex, ProjectionPlane plane)
     {
         System.Func<Vector4, Vector2> GetProjection;
@@ -269,10 +343,16 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             if (vertexList.Count > 2) UpdateCurve(vertexList.Count - 3); /// Previous
             UpdateCurve(vertexList.Count - 2); /// Current
         }
+
+        binder?.UpdateCurve();
     }
 
     public override void InsertVertex(int index, Vector4 vertex)
     {
+        throw new System.NotImplementedException();
+
+        /// Not tested
+        /*
         vertexList.Insert(index, vertex);
         if (vertexList.Count > 1)
         {
@@ -283,6 +363,9 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             UpdateCurve(index - 1); /// Current
             if (index < CurveCount) UpdateCurve(index); /// Next
         }
+
+        binder?.UpdateCurve();
+        */
     }
 
     public override Vector4 PopVertex()
@@ -304,6 +387,9 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             if (index > 0 && index <= CurveCount) UpdateCurve(index - 1); /// Current
             if (index < CurveCount) UpdateCurve(index); /// Next
         }
+
+        binder?.UpdateCurve();
+
         return vertex;
     }
 
@@ -311,6 +397,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     {
         vertexList.Clear();
         handleList.Clear();
+
+        binder?.UpdateCurve();
     }
 
     #region MESHES
@@ -337,14 +425,17 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             handleLine.mesh = MeshGenerator.CreateHandleLineMesh(this);
             controlPolygon.mesh = MeshGenerator.CreateControlPolygonMesh(this);
 
-            //const int CurveResolution = 50;
-            //const float SampleDistance = 20f;
-            const float LineSize = 1f;
-            curve.mesh = MeshGenerator.CreateCurveMesh(this, meshSampleDistance);
-            tangent.mesh = MeshGenerator.CreateTangentMesh(this, meshSampleDistance, LineSize);
-            normal.mesh = MeshGenerator.CreateInclinationMesh(this, meshSampleDistance, LineSize);
-            bounds.mesh = MeshGenerator.CreateBoundsMesh(this);
+            if (binder == null)
+            {
+                const float LineSize = 1f;
+                curve.mesh = MeshGenerator.CreateCurveMesh(this, meshSampleDistance);
+                tangent.mesh = MeshGenerator.CreateTangentMesh(this, meshSampleDistance, LineSize);
+                normal.mesh = MeshGenerator.CreateInclinationMesh(this, meshSampleDistance, LineSize);
+                bounds.mesh = MeshGenerator.CreateBoundsMesh(this);
+            }
         }
+
+        binder?.UpdateMeshes();
     }
 
     public virtual void ClearMeshes()
@@ -367,19 +458,25 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     {
         base.Render();
         if (!isActive) return;
-        if (renderControlPolygon && controlPolygon.mesh != null) controlPolygon.RenderNow(TRS);
-        if (renderCurve && curve.mesh != null) curve.RenderNow(TRS);
-        if (renderHandleLine && handleLine.mesh != null) handleLine.RenderNow(TRS);
-        if (renderHandle && handle.mesh != null) handle.RenderNow(TRS);
-        if (renderMidpoint && midpoint.mesh != null) midpoint.RenderNow(TRS);
-        if (renderTangent && tangent.mesh != null) tangent.RenderNow(TRS);
-        if (renderNormal && normal.mesh != null) normal.RenderNow(TRS);
-        if (renderBounds && bounds.mesh != null) bounds.RenderNow(TRS);
+
+        /// Cache
+        Matrix4x4 trs = TRS;
+        /// Extra offset to avoid Z fighting with the terrain.
+        Matrix4x4 trsOffseted = Matrix4x4.TRS(position + new Vector3(0f, 0.05f, 0f), rotation, scale);
+
+        if (renderControlPolygon && controlPolygon.mesh != null) controlPolygon.RenderNow(trs);
+        if (renderCurve && curve.mesh != null) curve.RenderNow(trsOffseted);
+        if (renderHandleLine && handleLine.mesh != null) handleLine.RenderNow(trs);
+        if (renderHandle && handle.mesh != null) handle.RenderNow(trs);
+        if (renderMidpoint && midpoint.mesh != null) midpoint.RenderNow(trs);
+        if (renderTangent && tangent.mesh != null) tangent.RenderNow(trsOffseted);
+        if (renderNormal && normal.mesh != null) normal.RenderNow(trsOffseted);
+        if (renderBounds && bounds.mesh != null) bounds.RenderNow(trs);
     }
 
-    public virtual CurveRenderingConfig GetRenderingConfig()
+    public virtual SplineRenderingConfig GetRenderingConfig()
     {
-        return new CurveRenderingConfig
+        return new SplineRenderingConfig
         {
             anchor = new RenderingConfig(VertexColor, vertex.depthTest, renderVertex),
             handle = new RenderingConfig(HandleColor, handle.depthTest, renderHandle),
@@ -394,7 +491,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         };
     }
 
-    public virtual void SetRenderingConfig(CurveRenderingConfig config)
+    public virtual void SetRenderingConfig(SplineRenderingConfig config)
     {
         /// Don't try to read this. It's not meant for humans.
         VertexColor = config.anchor.color; renderVertex = config.anchor.render; vertex.depthTest = config.anchor.depthTest;
@@ -414,6 +511,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
     public bool GUIDirty { get; set; } = true;
     private bool foldout;
     private readonly string[] auxHexColors = new string[11];
+
+    public void SetGUIFoldout(bool foldout) { this.foldout = foldout; }
 
     public void DrawGUI(string label, int id, System.Action deleteAction)
     {
@@ -471,25 +570,27 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             GUIUtils.DoFloatField("Sample Distance:", ref meshSampleDistance, GUIUtils.Slider(0.1f, 25f, 1f));
             GUIUtils.CheckGUIChange(GlobalFlags.UpdateMeshesFlag);
 
-            CurveRenderingConfig curveConfig = GetRenderingConfig();
+            binder?.UpdateConfig();
+
+            SplineRenderingConfig splineConfig = GetRenderingConfig();
             if (GUIDirty)
             {
-                UpdateAuxHexColors(curveConfig);
+                UpdateAuxHexColors(splineConfig);
                 GUIDirty = false;
             }
             GUILayout.Space(5);
-            DoRenderingConfig("Curve", ref curveConfig.curve, ref auxHexColors[0]);
-            DoRenderingConfig("Polyline", ref curveConfig.polyline, ref auxHexColors[1]);
-            DoRenderingConfig("Handle Line", ref curveConfig.handleLine, ref auxHexColors[2]);
-            DoRenderingConfig("Control Polygon", ref curveConfig.controlPolygon, ref auxHexColors[3]);
-            DoRenderingConfig("Bounds", ref curveConfig.bounds, ref auxHexColors[4]);
-            DoRenderingConfig("Normal", ref curveConfig.normal, ref auxHexColors[5]);
-            DoRenderingConfig("Tangent", ref curveConfig.tangent, ref auxHexColors[6]);
-            DoRenderingConfig("Anchor", ref curveConfig.anchor, ref auxHexColors[7]);
-            DoRenderingConfig("Handle", ref curveConfig.handle, ref auxHexColors[8]);
-            DoRenderingConfig("Midpoint", ref curveConfig.midpoint, ref auxHexColors[9]);
-            if (this is CubicBezierSpline) DoRenderingConfig("Inflection Point", ref curveConfig.inflectionPoint, ref auxHexColors[10]);
-            GUIUtils.CheckGUIChange(() => SetRenderingConfig(curveConfig));
+            DoRenderingConfig("Curve", ref splineConfig.curve, ref auxHexColors[0]);
+            DoRenderingConfig("Polyline", ref splineConfig.polyline, ref auxHexColors[1]);
+            DoRenderingConfig("Handle Line", ref splineConfig.handleLine, ref auxHexColors[2]);
+            DoRenderingConfig("Control Polygon", ref splineConfig.controlPolygon, ref auxHexColors[3]);
+            DoRenderingConfig("Bounds", ref splineConfig.bounds, ref auxHexColors[4]);
+            DoRenderingConfig("Normal", ref splineConfig.normal, ref auxHexColors[5]);
+            DoRenderingConfig("Tangent", ref splineConfig.tangent, ref auxHexColors[6]);
+            DoRenderingConfig("Anchor", ref splineConfig.anchor, ref auxHexColors[7]);
+            DoRenderingConfig("Handle", ref splineConfig.handle, ref auxHexColors[8]);
+            DoRenderingConfig("Midpoint", ref splineConfig.midpoint, ref auxHexColors[9]);
+            if (this is CubicBezierSpline) DoRenderingConfig("Inflection Point", ref splineConfig.inflectionPoint, ref auxHexColors[10]);
+            GUIUtils.CheckGUIChange(() => SetRenderingConfig(splineConfig));
             GlobalFlags.CheckFlag(GlobalFlags.UpdateMeshesFlag, UpdateMeshes);
 
             /// Restore GUI state
@@ -505,7 +606,8 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         int selected = names.ToList().IndexOf(field.ToString());
         GUILayout.BeginHorizontal();
         GUILayout.Label(label, GUIUtils.ValueFieldLabelStyle);
-        selected = GUILayout.Toolbar(selected, names, GUILayout.Width(GUIUtils.ValueFieldStyle.fixedWidth));
+        GUIContent[] contents = names.Select(n => new GUIContent(n, "Sets the geometric continuity (G0 not implemented).")).ToArray();
+        selected = GUILayout.Toolbar(selected, contents, GUILayout.Width(GUIUtils.ValueFieldStyle.fixedWidth));
         GUILayout.EndHorizontal();
         field = (GeometricContinuity)System.Enum.Parse(typeof(GeometricContinuity), names[selected]);
     }
@@ -520,7 +622,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         GUILayout.EndHorizontal();
     }
 
-    private void UpdateAuxHexColors(CurveRenderingConfig curveConfig)
+    private void UpdateAuxHexColors(SplineRenderingConfig curveConfig)
     {
         SetAuxHexColor(0, curveConfig.curve.color);
         SetAuxHexColor(1, curveConfig.polyline.color);
@@ -810,14 +912,14 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         if (renderInflectionPoint && inflectionPoint.mesh != null) inflectionPoint.RenderNow(TRS);
     }
 
-    public override CurveRenderingConfig GetRenderingConfig()
+    public override SplineRenderingConfig GetRenderingConfig()
     {
-        CurveRenderingConfig config = base.GetRenderingConfig();
+        SplineRenderingConfig config = base.GetRenderingConfig();
         config.inflectionPoint = new RenderingConfig(InflectionPointColor, inflectionPoint.depthTest, renderInflectionPoint);
         return config;
     }
 
-    public override void SetRenderingConfig(CurveRenderingConfig config)
+    public override void SetRenderingConfig(SplineRenderingConfig config)
     {
         base.SetRenderingConfig(config);
         InflectionPointColor = config.inflectionPoint.color; renderInflectionPoint = config.inflectionPoint.render; inflectionPoint.depthTest = config.inflectionPoint.depthTest;
@@ -850,7 +952,7 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
     }
     #endregion
 
-    protected abstract void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline);
+    public abstract void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline);
 
     /// <summary>
     /// Calculates and returns a new handle position that maintains the direction and orientation of both tangents. If that is not possible, an Exception is thrown.

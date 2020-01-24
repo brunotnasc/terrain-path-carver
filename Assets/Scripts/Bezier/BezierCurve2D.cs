@@ -82,7 +82,7 @@ public class QuadraticBezierSpline2D : QuadraticBezierSpline
 
     public QuadraticBezierSpline2D(CubicBezierSpline2D cubicSpline) : base(cubicSpline) { }
 
-    protected override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
+    public override void ConvertCubicToQuadratic(CubicBezierSpline cubicSpline)
     {
         CubicBezierSpline2D tmpCubic = new CubicBezierSpline2D(cubicSpline.smoothness, cubicSpline.maxLateralInclination, cubicSpline.inclinationMultiplier, cubicSpline.continuity);
 

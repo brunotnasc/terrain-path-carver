@@ -81,6 +81,7 @@
     float3 _TerrainSize;
 
     float _CarvingEnabled;
+    float _RenderRoads;
 
     #define DECLARE_TEXTURE_VARIABLES(texName) \
     UNITY_DECLARE_TEX2D(_##texName##Albedo); \
@@ -328,7 +329,7 @@
         float height = GetTerrainHeight(heightmapUV, uvOffset);
 
         /////////////// ROAD
-        float roadDisplacement = GetDisplacementValue(heightmapUV, uvOffset);// * _CarvingEnabled;
+        float roadDisplacement = GetDisplacementValue(heightmapUV, uvOffset) * _CarvingEnabled;
 
         return height * _HeightStrength + roadDisplacement * _DisplacementStrength;
     }

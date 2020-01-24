@@ -9,7 +9,7 @@ using Utils;
 /// Autor: Bruno Torres do Nascimento
 /// bruno.t.nasc@gmail.com | brunotn@inf.ufsm.br
 /// 
-/// Last update: Jun 28 2019
+/// Last update: Jan 07 2020
 /// ************************************************** ///
 
 public class ProceduralTerrain : MonoBehaviour
@@ -28,12 +28,17 @@ public class ProceduralTerrain : MonoBehaviour
     [Header("Renderer Config")]
     public int maxNodesToRender = 100;
     //public int shadowLod = 3;
+    public bool enableCarving = true;
+    public bool renderPaths = true;
+    public bool showSkybox = true;
     public bool showWireframe = false;
+    public bool showWaterMesh = false;
     public bool showContourLines = false;
     public bool flatShading = false;
+    public GameObject waterMesh;
 
     [Header("GUI Config")]
-    public bool showGUI;
+    public bool foldout = true;
     public KeyCode toggleGUIKey = KeyCode.F1;
     public GUISkin skin;
 
@@ -90,13 +95,20 @@ public class ProceduralTerrain : MonoBehaviour
         Renderer.NodeMaterial.SetVector("_TerrainSize", sizeWorld);
         Renderer.NodeMaterial.SetTexture("_DisplacementMap", DisplacementMap);
         Renderer.NodeMaterial.SetTexture("_HeightMap", Heightmap);
+        SetWireframe();
+        SetContourLines();
+        SetFlatShading();
+        SetCarving();
+        SetRenderPaths();
+        SetSkybox();
+        SetWaterMesh();
     }
 
     private void Update()
     {
         if (Input.GetKeyUp(toggleGUIKey))
         {
-            showGUI = !showGUI;
+            foldout = !foldout;
         }
 
         //if (Input.GetKeyUp(KeyCode.Space))
@@ -169,7 +181,7 @@ public class ProceduralTerrain : MonoBehaviour
     private Vector2 scroll = Vector2.zero;
     private string mapsExportPath = @"C:" + System.IO.Path.DirectorySeparatorChar;
     private bool mapsSection = true;
-    private bool terrainQuadtreeSection;
+    private bool terrainRenderingFoldout = false;
 
     private void OnGUI()
     {
@@ -178,27 +190,43 @@ public class ProceduralTerrain : MonoBehaviour
 
         UpdateFPS();
 
-        int guiWidth = Mathf.Clamp(Mathf.CeilToInt(Screen.width * 0.30f), 400, 600);
-        Rect boxRect = new Rect(10, 10, guiWidth, showGUI ? Screen.height - 20 : 45);
-        Rect menuRect = new Rect(20, 20, boxRect.size.x - 20, boxRect.size.y - 20);
+        float layoutWidth = Mathf.Clamp(Screen.width * 0.3f, 500f, 600f);
+        layoutWidth = Mathf.Min(layoutWidth, Screen.width * 0.45f);
+        Rect boxRect = new Rect(10f, 10f, layoutWidth, foldout ? Screen.height - 20f : 45f);
+        Vector2 padding = new Vector2(10f, 10f);
+        Rect menuRect = new Rect(boxRect.position + padding, boxRect.size - 2f * padding);
         GUI.Box(boxRect, Texture2D.blackTexture);
 
         GUILayout.BeginArea(menuRect);
-        GUIUtils.DoToggleButton(toggleGUIKey.ToString() + ": Menu", ref showGUI);
-        if (showGUI)
+        GUIUtils.DoToggleButton(toggleGUIKey.ToString() + ": Menu", ref foldout);
+        if (foldout)
         {
             /// Maps
             DoMaps(menuRect);
 
-            scroll = GUILayout.BeginScrollView(scroll, false, true);
-
             /// Rendering
+            GUILayout.Space(5);
             DoTerrainRendering();
 
+            /// Baking
             GUILayout.Space(5);
-            PathManager.DrawGUI();
+            PathBaker.DrawGUI();
 
+            /// Path Manager
+            GUILayout.Space(5);
+            scroll = GUILayout.BeginScrollView(scroll, false, true);
+            PathManager.DrawGUI();
             GUILayout.EndScrollView();
+
+            /// Benchmark
+            GUILayout.Space(5);
+
+            Benchmarker.Task[] tasks = new[]
+            {
+                new Benchmarker.Task(new GUIContent(), PathBaker)
+            };
+
+            Benchmarker.DrawGUI();
 
             /// Tooltip
             GUILayout.Space(5);
@@ -207,7 +235,7 @@ public class ProceduralTerrain : MonoBehaviour
         }
         GUILayout.EndArea();
 
-        PathEditor.DoPathCreationMenu();
+        PathEditor.DrawGUI(layoutWidth, PathManager.paths.Count);
 
         GlobalFlags.CheckFlag(GlobalFlags.BakeFlag, PathManager.BakeAll);
     }
@@ -239,27 +267,31 @@ public class ProceduralTerrain : MonoBehaviour
             }
             {
                 GUILayout.BeginHorizontal();
-                GUILayout.Label("Output Directory:");
+                GUILayout.Label("Directory:");
                 mapsExportPath = GUILayout.TextField(mapsExportPath);
                 if (GUILayout.Button("Export Maps")) ExportMaps(mapsExportPath);
                 GUILayout.EndHorizontal();
             }
-
         }
     }
 
     private void DoTerrainRendering()
     {
-        GUILayout.Space(5);
-        terrainQuadtreeSection = GUIUtils.DoSectionTitle(terrainQuadtreeSection, "Terrain Rendering");
-        if (terrainQuadtreeSection)
+        terrainRenderingFoldout = GUIUtils.DoSectionTitle(terrainRenderingFoldout, "Terrain Rendering");
+        if (terrainRenderingFoldout)
         {
+            GUIUtils.DoToggleButton(new GUIContent("Carving", "Enables real-time displacement using the Displacement Map."), ref enableCarving, SetCarving);
+            GUIUtils.DoToggleButton(new GUIContent("Paths", "Enables rendering a basic texture along the paths."), ref renderPaths, SetRenderPaths);
+            GUIUtils.DoToggleButton(new GUIContent("Water", "Enables rendering a water mesh."), ref showWaterMesh, SetWaterMesh);
+            GUIUtils.DoToggleButton(new GUIContent("Skybox", "Enables the skybox."), ref showSkybox, SetSkybox);
             GUIUtils.DoToggleButton(new GUIContent("Wireframe", "Shows the terrain mesh."), ref showWireframe, SetWireframe);
             GUIUtils.DoToggleButton(new GUIContent("Contour Lines", "Shows contour lines on the terrain."), ref showContourLines, SetContourLines);
             GUIUtils.DoToggleButton(new GUIContent("Flat Shading", "Sets flat shading mode."), ref flatShading, SetFlatShading);
             GUIUtils.DoToggleButton(new GUIContent("Freeze Quadtree", "Stops updating the terrain quadtree."), ref Quadtree.freezeSelection);
-            GUIUtils.DoHorizontalLabels(new string[] { "Selection Count: ", Quadtree.SelectionCount.ToString() });
-            GUIUtils.DoHorizontalLabels(new string[] { "Nodes In Use: ", Quadtree.NodePool.NodesInUse.ToString() });
+
+            //GUILayout.Label("Quadtree Stats", GUIUtils.SubsectionTitleStyle);
+            GUIUtils.DoHorizontalLabels(new string[] { "Quadtree Nodes: ", Quadtree.NodePool.NodesInUse.ToString() });
+            GUIUtils.DoHorizontalLabels(new string[] { "Nodes Rendering: ", Quadtree.SelectionCount.ToString() });
         }
         //GUIUtils.DoToggleButton("Toggle Debug Nodes", ref Quadtree.debugNodes);
         //GUIUtils.DoToggleButton("Toggle Debug Selected", ref Quadtree.debugSelected);
@@ -267,22 +299,15 @@ public class ProceduralTerrain : MonoBehaviour
         //GUIUtils.DoToggleButton("Toggle Debug LOD Distances", ref Quadtree.debugLODDistances);
         //GUIUtils.DoToggleButton("Toggle Debug Render Bounds", ref Renderer.debugRenderBounds);
         //GUIUtils.DoToggleButton("Toggle Debug Nodes Mesh", ref Renderer.debugNodesMesh);
-        //GUILayout.Space(5);
-        //GUILayout.Label("Bezier Points: " + PathCreator.BezierCurvePoints.Count);
-        //GUILayout.Label("Bezier LUT Size: " + PathCreator.BezierLUTPoints.Count);
-        //GUILayout.Space(10);
         //if (GUILayout.Button((cameraFollow == null ? "Start" : "Stop") + " Camera Animation")) MakeCameraFollowPath();
-        //GUILayout.Space(10);
         //if (GUILayout.Button("Save Path")) PathCreator.SavePath();
         //if (GUILayout.Button("Load Path")) PathCreator.LoadPath();
-        //if (GUILayout.Button("Rebake")) PathBaker.BakePath(PathManager.paths.Take(1).ToList(), this);
-        //if (GUILayout.Button("Clear")) PathBaker.ClearTexture();
     }
 
     private void ExportMaps(string path)
     {
-        TextureUtils.ExportRenderTexture(Heightmap, path + "HeightmapClip.png", TextureFormat.RGBAFloat);
-        TextureUtils.ExportRenderTexture(DisplacementMap, path + "DisplacementClip.png", TextureFormat.RGBAFloat);
+        TextureUtils.ExportRenderTexture(Heightmap, path + "HeightMap_Export.png", TextureFormat.RGBAFloat);
+        TextureUtils.ExportRenderTexture(DisplacementMap, path + "DisplacementMap_Export.png", TextureFormat.RGBAFloat);
     }
 
     private void SetWireframe()
@@ -309,6 +334,26 @@ public class ProceduralTerrain : MonoBehaviour
             TerrainMaterial.DisableKeyword("_FLAT_SHADING");
             TerrainMaterial.EnableKeyword("_NORMAL_PER_FRAGMENT");
         }
+    }
+
+    private void SetCarving()
+    {
+        TerrainMaterial.SetFloat("_CarvingEnabled", enableCarving ? 1f : 0f);
+    }
+
+    private void SetRenderPaths()
+    {
+        TerrainMaterial.SetFloat("_RenderRoads", renderPaths ? 1f : 0f);
+    }
+
+    private void SetSkybox()
+    {
+        Camera.main.clearFlags = showSkybox ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+    }
+
+    private void SetWaterMesh()
+    {
+        waterMesh.SetActive(showWaterMesh);
     }
 
     #endregion

@@ -10,7 +10,7 @@ Material:
   m_Name: TerrainMaterialInstanced
   m_Shader: {fileID: 4800000, guid: 219e559202868f94aa0492b3a4c14c04, type: 3}
   m_ShaderKeywords: _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP _NORMAL_MAP _NORMAL_PER_FRAGMENT
-    _OCCLUSION_MAP _PARALLAX_MAP
+    _OCCLUSION_MAP _PARALLAX_MAP _WIREFRAME_SMOOTH
   m_LightmapFlags: 1
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0

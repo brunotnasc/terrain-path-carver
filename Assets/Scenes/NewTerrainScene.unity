@@ -715,7 +715,7 @@ MonoBehaviour:
   resetDisplacementKey: 285
   clearPathsKey: 286
   smoothness: 0.667
-  maxLateralInclination: 2
+  maxLateralInclination: 0.5
   inclinationMultiplier: 25
   continuity: 2
   pointSize: 0.5
@@ -734,7 +734,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1712767187}
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 66430.74, y: 62386.34, z: 77297.484}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}

@@ -246,6 +246,8 @@
 
     float3 EvalPointInCell(float2 worldXZPos, int2 hashCell)
     {
+        if(hashCell.y == 0) return float3(MAX_DISTANCE, 0, 0);
+
         float distance = MAX_FLOAT;
         float closestHeight = 0;
         float closestCurvature = 0;

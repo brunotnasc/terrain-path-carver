@@ -56,13 +56,13 @@ public class AppGUI : MonoBehaviour
     public KeyCode abortActionKey = KeyCode.Escape;
 
     [Header("Benchmark")]
-    public int measurementIterations = 5;
+    public int measurementIterations = 10;
 
     /////////////////////////////////////////////////
     private ProceduralTerrain terrain;
     private PathManager pathManager;
     private PathEditor pathEditor;
-    private Material channelSelectorMaterial;
+    //private Material channelSelectorMaterial;
     private Vector4 texChannels = Vector4.one;
     private List<(string label, string description, Benchmarker.Results results)> benchmarkLog = new List<(string, string, Benchmarker.Results)>();
 
@@ -73,10 +73,10 @@ public class AppGUI : MonoBehaviour
     private bool sectionMapsFoldout = true;
     private bool sectionRenderingFoldout = false;
     private bool sectionBakingFoldout = true;
-    private bool sectionPathManagerfoldout = true;
+    private bool sectionPathManagerFoldout = true;
     private bool subsectionPathsFoldout = true;
     private bool sectionBenchmarkFoldout = false;
-    private bool subsectionResultsFoldout = true;
+    private bool subsectionResultsFoldout = false;
     private bool creationWindowfoldout = true;
 
     //////////////////////////////////////////////////
@@ -86,9 +86,9 @@ public class AppGUI : MonoBehaviour
         terrain = FindObjectOfType<ProceduralTerrain>();
         pathManager = FindObjectOfType<PathManager>();
         pathEditor = FindObjectOfType<PathEditor>();
-        channelSelectorMaterial = Resources.Load<Material>("ChannelSelectorMaterial");
-        mapExportPath = Application.dataPath;
-        pathsExportPath = Application.persistentDataPath;
+        //channelSelectorMaterial = Resources.Load<Material>("ChannelSelectorMaterial");
+        mapExportPath = "." + System.IO.Path.DirectorySeparatorChar; //Application.dataPath;
+        pathsExportPath = "." + System.IO.Path.DirectorySeparatorChar; //Application.dataPath;
     }
 
     private void Update()
@@ -202,7 +202,7 @@ public class AppGUI : MonoBehaviour
             GUILayout.Space(5);
             DoBenchmark();
 
-            if (!sectionPathManagerfoldout && !sectionBenchmarkFoldout)
+            if (!(sectionPathManagerFoldout && subsectionPathsFoldout) && !(sectionBenchmarkFoldout && subsectionResultsFoldout))
             {
                 GUILayout.FlexibleSpace();
             }
@@ -251,12 +251,24 @@ public class AppGUI : MonoBehaviour
             if (GUIUtils.DoToggleButton("Displacement Map", ref showDisplacementMapTexture))
             {
                 GUIUtils.DoChannelSelector(new string[] { "Displacement", "Distance", "Height", "Curvature" }, ref texChannels);
-                channelSelectorMaterial.SetVector("_Channels", texChannels);
-                RenderTexture activeRenderTarget = RenderTexture.active;
-                RenderTexture tmp = RenderTexture.GetTemporary(terrain.DisplacementTexture.descriptor);
-                Graphics.SetRenderTarget(tmp);
-                Graphics.Blit(terrain.DisplacementTexture, channelSelectorMaterial);
-                RenderTexture.active = activeRenderTarget;
+                //channelSelectorMaterial.SetVector("_Channels", texChannels);
+
+                //if((texChannels.x + texChannels.y + texChannels.z + texChannels.w) < 2f)
+                //{
+                //    channelSelectorMaterial.SetFloat("_MakeGrayscale", 1f);
+                //}
+                //else
+                //{
+                //    channelSelectorMaterial.SetFloat("_MakeGrayscale", 0f);
+                //}
+
+                //RenderTexture activeRenderTarget = RenderTexture.active;
+                //RenderTexture tmp = RenderTexture.GetTemporary(terrain.DisplacementTexture.descriptor);
+                //Graphics.SetRenderTarget(tmp);
+                //Graphics.Blit(terrain.DisplacementTexture, channelSelectorMaterial);
+                //RenderTexture.active = activeRenderTarget;
+
+                RenderTexture tmp = TextureUtils.GetChannels(terrain.DisplacementTexture, texChannels, true);
                 GUILayout.Box(tmp, textureHeight);
                 RenderTexture.ReleaseTemporary(tmp);
             }
@@ -385,13 +397,22 @@ public class AppGUI : MonoBehaviour
             /// Restore GUI state
             GUI.changed = guiChanged;
             GUI.enabled = guiEnabled;
+
+            long totalMemory = (PathHash.LastPivotTableSize * 2 * sizeof(int) + PathHash.LastHashTableSize * sizeof(int) + PathHash.LastControlPointsCount * 4 * sizeof(float));
+
+            GUILayout.Space(5);
+            GUILayout.Label("Last Created Hash Statistics", GUIUtils.SubsectionTitleStyle);
+            GUIUtils.DoHorizontalLabels(new string[] { "Pivot Table Size: ", PathHash.LastPivotTableSize.ToString() });
+            GUIUtils.DoHorizontalLabels(new string[] { "Hash Table Size: ", PathHash.LastHashTableSize.ToString() });
+            GUIUtils.DoHorizontalLabels(new string[] { "Control Point Count: ", PathHash.LastControlPointsCount.ToString() });
+            GUIUtils.DoHorizontalLabels(new string[] { "Total KiB: ", (totalMemory / 1024.0).ToString("F2") });
         }
     }
 
     public void DoPathManager()
     {
-        sectionPathManagerfoldout = GUIUtils.DoSectionTitle(sectionPathManagerfoldout, "Path Manager");
-        if (sectionPathManagerfoldout)
+        sectionPathManagerFoldout = GUIUtils.DoSectionTitle(sectionPathManagerFoldout, "Path Manager");
+        if (sectionPathManagerFoldout)
         {
             {
                 bool guiEnabled = GUI.enabled; /// Save
@@ -410,7 +431,6 @@ public class AppGUI : MonoBehaviour
             GUILayout.BeginHorizontal();
             GUILayout.Label("Directory:");
             pathsExportPath = GUILayout.TextField(pathsExportPath);
-
             GUIUtils.DoButton(
                 new GUIContent("Export Paths", "Save all paths to a JSON file (ignores the path being created, if there is one)."),
                 null, () => pathManager.ExportPaths(pathsExportPath));
@@ -418,10 +438,17 @@ public class AppGUI : MonoBehaviour
             GUIUtils.DoButton(
                 new GUIContent("Load Paths", "Load paths from JSON file (deletes existing paths before loading)."),
                 null, () => pathManager.LoadPaths(pathsExportPath));
-
             GUILayout.EndHorizontal();
 
             DoPaths();
+
+            int pathCount = pathManager.Paths.Count;
+            int curveCount = (pathManager.Paths.Sum(p => p.CurveCount) * (isQuadraticBezier ? 2 : 1));
+            int ctrlPtsCount = curveCount * (isQuadraticBezier ? 2 : 3) + pathCount;
+            GUIUtils.DoHorizontalLabels(new string[] { "Path Count: ", pathCount.ToString() });
+            GUIUtils.DoHorizontalLabels(new string[] { "Curve Count: ", curveCount.ToString() });
+            GUIUtils.DoHorizontalLabels(new string[] { "Control Point Count: ", ctrlPtsCount.ToString() });
+
         }
     }
 
@@ -452,7 +479,6 @@ public class AppGUI : MonoBehaviour
         else if (subsectionPathsFoldout)
         {
             pathManagerScroll = GUILayout.BeginScrollView(pathManagerScroll, false, true, GUI.skin.horizontalScrollbar, GUI.skin.verticalScrollbar, GUI.skin.box);
-            //GUILayout.Space(5f);
             bool delete = false;
             for (int i = 0; i < pathManager.Paths.Count; i++)
             {
@@ -474,44 +500,50 @@ public class AppGUI : MonoBehaviour
         {
             GUIUtils.DoIntField(
                 new GUIContent("Iterations:", "Number of times the measured task is executed."),
-                ref measurementIterations, GUIUtils.Slider(1, 100, 5));
+                ref measurementIterations, GUIUtils.Slider(1, 100, 10));
             GUIUtils.DoButton(
                 new GUIContent("Measure Baking Time"), null, MeasureBaking);
 
+            //GUILayout.Space(5f);
+            //DoResults();
+        }
+    }
+
+    private void DoResults()
+    {
+        GUILayout.BeginHorizontal();
+        subsectionResultsFoldout = GUIUtils.DoSectionTitle(subsectionResultsFoldout, "Results", GUIUtils.SubsectionTitleStyle.MakeBold());
+        GUIUtils.DoButton(new GUIContent("Clear Log", "Clears the results log."), GUIUtils.WarnButtonStyle, () => benchmarkLog.Clear());
+        GUILayout.EndHorizontal();
+        if (subsectionResultsFoldout)
+        {
+            resultsWindowscroll = GUILayout.BeginScrollView(resultsWindowscroll, false, true, GUI.skin.horizontalScrollbar, GUI.skin.verticalScrollbar, GUI.skin.box);
+
+            DoResultLine(
+                    "Id",
+                    "Task",
+                    "Iter",
+                    "Avg Time",
+                    "Total Time",
+                    "Description",
+                    GUIUtils.BoldLabelStyle);
+
             GUILayout.Space(5f);
-            GUILayout.BeginHorizontal();
-            subsectionResultsFoldout = GUIUtils.DoSectionTitle(subsectionResultsFoldout, "Results", GUIUtils.SubsectionTitleStyle.MakeBold());
-            GUIUtils.DoButton(new GUIContent("Clear Log", "Clears the results log."), GUIUtils.WarnButtonStyle, () => benchmarkLog.Clear());
-            GUILayout.EndHorizontal();
-            if (subsectionResultsFoldout)
+            for (int i = 0; i < benchmarkLog.Count; i++)
             {
-                resultsWindowscroll = GUILayout.BeginScrollView(resultsWindowscroll, false, true, GUI.skin.horizontalScrollbar, GUI.skin.verticalScrollbar, GUI.skin.box);
+                (string label, string description, Benchmarker.Results results) log = benchmarkLog[i];
 
                 DoResultLine(
-                        "Id",
-                        "Task",
-                        "Iter",
-                        "Avg Time",
-                        "Total Time",
-                        "Description",
-                        GUIUtils.BoldLabelStyle);
-                GUILayout.Space(5f);
-                for (int i = 0; i < benchmarkLog.Count; i++)
-                {
-                    (string label, string description, Benchmarker.Results results) log = benchmarkLog[i];
-
-                    DoResultLine(
-                        i.ToString(),
-                        log.label,
-                        log.results.iterations.ToString(),
-                        log.results.averageMilliseconds.ToString(),
-                        log.results.totalMilliseconds.ToString(),
-                        log.description,
-                        GUI.skin.label);
-                }
-
-                GUILayout.EndScrollView();
+                    i.ToString(),
+                    log.label,
+                    log.results.iterations.ToString(),
+                    log.results.averageMilliseconds.ToString("F3"),
+                    log.results.totalMilliseconds.ToString("F3"),
+                    log.description,
+                    GUI.skin.label);
             }
+
+            GUILayout.EndScrollView();
         }
     }
 
@@ -586,8 +618,21 @@ public class AppGUI : MonoBehaviour
             return;
         }
 
-        Benchmarker.Results results = Benchmarker.MeasureBaking(measurementIterations, args);
-        benchmarkLog.Add(("Bake", "Description", results));
+        UnityEngine.Profiling.Profiler.BeginSample("Bake_Prepare");
+        PathBaker.PrepareForDispatch(args, out int kernel, out int x, out int y);
+        PathBaker.Dispatch(kernel, x, y); /// Cold run
+        UnityEngine.Profiling.Profiler.EndSample();
+
+        StartCoroutine(RunNextFrame(() => Benchmarker.Bake(measurementIterations, kernel, x, y)));
+
+        //Benchmarker.Results results = Benchmarker.Bake(measurementIterations, args);
+        //benchmarkLog.Add(("Bake", "Description", results));
+    }
+
+    private IEnumerator RunNextFrame(System.Action action)
+    {
+        yield return null;
+        action.Invoke();
     }
 
     private void ValidateBakingParameters()
@@ -623,9 +668,14 @@ public class AppGUI : MonoBehaviour
 
     private void ExportMaps()
     {
+        /// Heightmap
         string heightmapPath = System.IO.Path.Combine(mapExportPath, "HeightMap_Export.png");
-        string displacementMapPath = System.IO.Path.Combine(mapExportPath, "DisplacementMap_Export.png");
         TextureUtils.ExportRenderTexture(terrain.HeightmapTexture, heightmapPath, TextureFormat.RGBAFloat);
-        TextureUtils.ExportRenderTexture(terrain.DisplacementTexture, displacementMapPath, TextureFormat.RGBAFloat);
+
+        /// Displacement Map
+        string displacementMapPath = System.IO.Path.Combine(mapExportPath, "DisplacementMap_Export.png");
+        RenderTexture tmpDisplacement = TextureUtils.GetChannels(terrain.DisplacementTexture, texChannels, true);
+        TextureUtils.ExportRenderTexture(tmpDisplacement, displacementMapPath, TextureFormat.RGBAFloat);
+        RenderTexture.ReleaseTemporary(tmpDisplacement);
     }
 }

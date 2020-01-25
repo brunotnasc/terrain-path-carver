@@ -122,56 +122,31 @@ public static class PathBaker
     public static void Bake(BakeArgs args, bool clearBeforeBake = false)
     {
         if (clearBeforeBake) ClearBake(args.displacementTexture);
-        SendDataToGPU(args.data);
-        int kernel = GetKernel(args.parameters);
-        SetBakeParameters(kernel, args.parameters, args.heightmapTexture, args.displacementTexture);
-        int gx = Mathf.CeilToInt(args.displacementTexture.width / 8f);
-        int gy = Mathf.CeilToInt(args.displacementTexture.height / 8f);
-        UnityEngine.Profiling.Profiler.BeginSample("BAKE");
-        PathBakerCompute.Dispatch(kernel, gx, gy, 1);
-        UnityEngine.Profiling.Profiler.EndSample();
+
+        PrepareForDispatch(args, out int kernel, out int x, out int y);
+        Dispatch(kernel, x, y);
         OnBaked?.Invoke();
+    }
+
+    public static void PrepareForDispatch(BakeArgs args, out int kernel, out int threadGroupsX, out int threadGroupsY)
+    {
+        SendDataToGPU(args.data);
+        kernel = GetKernel(args.parameters);
+        SetBakeParameters(kernel, args.parameters, args.heightmapTexture, args.displacementTexture);
+        PathBakerCompute.GetKernelThreadGroupSizes(kernel, out uint threadGroupSizeX, out uint threadGroupSizeY, out _);
+        threadGroupsX = Mathf.CeilToInt(args.displacementTexture.width / threadGroupSizeX);
+        threadGroupsY = Mathf.CeilToInt(args.displacementTexture.height / threadGroupSizeY);
+    }
+
+    public static void Dispatch(int kernel, int threadGroupsX, int threadGroupsY)
+    {
+        PathBakerCompute.Dispatch(kernel, threadGroupsX, threadGroupsY, 1);
     }
 
     public static void Bake(BakeParams parameters, PathHash.HashData data, RenderTexture heightmap, RenderTexture displacementMap, bool clearBeforeBake = false)
     {
         Bake(new BakeArgs { parameters = parameters, data = data, heightmapTexture = heightmap, displacementTexture = displacementMap }, clearBeforeBake);
     }
-
-    //public void BakePaths(IEnumerable<GenericBezierSpline> paths, ProceduralTerrain terrain)
-    //{
-    //    if (paths == null || paths.Count() == 0)
-    //    {
-    //        ClearTexture();
-    //        return;
-    //    }
-
-    //    if (!carvingEnabled) return;
-
-    //    List<GenericBezierSpline> quadraticPaths = GetAsQuadratic(paths);
-    //    Rect worldBounds = new Rect(Vector2.zero, terrain.sizeWorld.XZ());
-    //    PathHash.HashData data;
-    //    if (useSpatialHash)
-    //    {
-    //        float curveBoundsExpansion = 2f * (carvingParams.x + carvingParams.y) + 0.1f;
-    //        data = PathHash.CreateHash(quadraticPaths, hashDim, worldBounds, curveBoundsExpansion);
-    //    }
-    //    else
-    //    {
-    //        data = PathHash.DummyHash(quadraticPaths, worldBounds); /// Places everything on a single cell the size of the terrain.
-    //    }
-    //    SendDataToGPU(data);
-
-    //    int kernel = (/*isCubic ? 4 : */ 0) | (useAnalyticalDistance /* && !isCubic)*/ ? 2 : 0) | (useDistanceBlending ? 1 : 0);
-    //    SetBakeParameters(kernel, terrain);
-
-    //    int gx = Mathf.CeilToInt(DisplacementTexture.width / 8f);
-    //    int gy = Mathf.CeilToInt(DisplacementTexture.height / 8f);
-    //    PathBakerCompute.Dispatch(kernel, gx, gy, 1);
-    //    OnPathBaked?.Invoke();
-
-    //    //Debug.Log("Bake");
-    //}
 
     private static void SendDataToGPU(PathHash.HashData data)
     {

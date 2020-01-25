@@ -725,6 +725,7 @@ MonoBehaviour:
   modifierKey: 308
   completeActionKey: 32
   abortActionKey: 27
+  measurementIterations: 10
 --- !u!4 &1712767189
 Transform:
   m_ObjectHideFlags: 0

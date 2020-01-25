@@ -828,6 +828,47 @@ namespace Utils
 
             RenderTexture.active = activeRenderTarget;
         }
+
+        private static Material m_channelSelMat;
+        private static Material ChannelSelectorMaterial
+        {
+            get
+            {
+                if (m_channelSelMat == null)
+                    m_channelSelMat = Resources.Load<Material>("ChannelSelectorMaterial");
+                return m_channelSelMat;
+            }
+        }
+
+        public static RenderTexture GetChannels(RenderTexture source, Vector4 texChannels, bool returnTemporaryRenderTexture = true)
+        {
+            ChannelSelectorMaterial.SetVector("_Channels", texChannels);
+
+            if ((texChannels.x + texChannels.y + texChannels.z + texChannels.w) < 2f)
+            {
+                ChannelSelectorMaterial.SetFloat("_MakeGrayscale", 1f);
+            }
+            else
+            {
+                ChannelSelectorMaterial.SetFloat("_MakeGrayscale", 0f);
+            }
+
+            RenderTexture activeRenderTarget = RenderTexture.active;
+            RenderTexture destination;
+            if (returnTemporaryRenderTexture)
+            {
+                destination = RenderTexture.GetTemporary(source.descriptor);
+            }
+            else
+            {
+                destination = new RenderTexture(source.descriptor);
+                destination.Create();
+            }
+            Graphics.SetRenderTarget(destination);
+            Graphics.Blit(source, ChannelSelectorMaterial);
+            RenderTexture.active = activeRenderTarget;
+            return destination;
+        }
     }
 
     /// <summary>

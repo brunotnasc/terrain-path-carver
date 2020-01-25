@@ -8,6 +8,7 @@
 
     sampler2D _MainTex;
     float4 _Channels;
+    float _MakeGrayscale;
 
     struct VertexData {
         float4 vertex : POSITION;
@@ -38,6 +39,13 @@
             float4 FragmentProgram (Interpolators i) : SV_Target
             {
                 float4 col = tex2D(_MainTex, i.uv) * _Channels;
+
+                if(_MakeGrayscale)
+                {
+                    float value = (col.x + col.y + col.z + col.w) / (_Channels.x + _Channels.y + _Channels.z + _Channels.w);
+                    return float4(value, value, value, 1);
+                }
+
                 if(!any(_Channels.rgb)) col = float4(col.a, col.a, col.a, 1);
                 else if(!_Channels.a) col = float4(col.rgb, 1);
                 return col;

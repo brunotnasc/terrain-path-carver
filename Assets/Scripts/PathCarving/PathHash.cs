@@ -9,6 +9,10 @@ using Utils;
 /// </summary>
 public static class PathHash
 {
+    public static int LastPivotTableSize { get; private set; }
+    public static int LastHashTableSize { get; private set; }
+    public static int LastControlPointsCount { get; private set; }
+
     public class HashData
     {
         public readonly Vector2Int[] pivotTable;
@@ -45,6 +49,11 @@ public static class PathHash
             Vector4 offset = new Vector4(p.position.x, p.position.y, p.position.z, 0f);
             ctrlPts.AddRange(p.GetControlPoints().Select(c => c + offset));
         }
+
+        LastPivotTableSize = pivotTable.Length;
+        LastHashTableSize = hashTable.Length;
+        LastControlPointsCount = ctrlPts.Count;
+
         return new HashData(pivotTable, hashTable, ctrlPts.ToArray(), Vector2Int.one, worldBounds);
     }
 
@@ -123,6 +132,10 @@ public static class PathHash
                 hashTableIndex += cellUsage;
             }
         }
+
+        LastPivotTableSize = pivotTable.Length;
+        LastHashTableSize = hashTable.Length;
+        LastControlPointsCount = ctrlPts.Count;
 
         return new HashData(pivotTable, hashTable, ctrlPts.ToArray(), hashDim, hashBounds);
     }

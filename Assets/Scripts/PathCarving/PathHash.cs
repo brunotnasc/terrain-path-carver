@@ -2,8 +2,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using Utils;
 
-public class PathHash
+/// <summary>
+/// 
+/// </summary>
+public static class PathHash
 {
     public class HashData
     {

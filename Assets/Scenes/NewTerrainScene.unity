@@ -134,7 +134,6 @@ GameObject:
   - component: {fileID: 101878699}
   - component: {fileID: 101878703}
   - component: {fileID: 101878702}
-  - component: {fileID: 101878704}
   m_Layer: 0
   m_Name: Terrain Manager
   m_TagString: Untagged
@@ -171,10 +170,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   sizeWorld: {x: 2048, y: 400, z: 2048}
-  lodCount: 6
-  heightmapResolution: 2048
-  nodeResolution: 128
-  maxNodesToRender: 150
+  quadtreeLODCount: 6
+  heightmapResolution: {x: 2048, y: 2048}
+  terrainNoise: {fileID: 11400000, guid: d25c74fe2848a2d4ebfb564ad762572b, type: 2}
+  nodeLOD: 7
+  maxNodesToRender: 128
   enableCarving: 1
   renderPaths: 1
   showSkybox: 1
@@ -183,9 +183,6 @@ MonoBehaviour:
   showContourLines: 0
   flatShading: 0
   waterMesh: {fileID: 2101494329}
-  foldout: 1
-  toggleGUIKey: 282
-  skin: {fileID: 11400000, guid: 1d1d7482ae9381446bc4ccb1cc7341b3, type: 2}
 --- !u!4 &101878701
 Transform:
   m_ObjectHideFlags: 0
@@ -233,20 +230,6 @@ MonoBehaviour:
   debugFrustum: 0
   debugLODDistances: 0
   debugSelectedAlpha: 0.25
---- !u!114 &101878704
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 101878698}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: df8a24600ec4bee43a589db417fbb8bb, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  terrainNoise: {fileID: 11400000, guid: d25c74fe2848a2d4ebfb564ad762572b, type: 2}
-  debugTexture: 0
 --- !u!1 &583488189
 GameObject:
   m_ObjectHideFlags: 0
@@ -465,7 +448,6 @@ GameObject:
   - component: {fileID: 817396429}
   - component: {fileID: 817396427}
   - component: {fileID: 817396428}
-  - component: {fileID: 817396430}
   m_Layer: 0
   m_Name: PathManager
   m_TagString: Untagged
@@ -485,16 +467,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6f64c94568c9b6249b340b29de51dbd1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  createPathKey: 283
-  bakePathsKey: 284
-  resetDisplacementKey: 285
-  clearPathsKey: 286
-  smoothness: 0.667
-  maxLateralInclination: 1
-  inclinationMultiplier: 10
-  continuity: 2
-  pointSize: 0.5
-  sampleDistance: 1
 --- !u!114 &817396428
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -507,11 +479,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b783ac144dc7e2e41be3cab7c04cdfa8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  pushVertexKey: 306
-  popVertexKey: 304
-  modifierKey: 308
-  completeActionKey: 32
-  abortActionKey: 27
   markerRelativeSize: 0.015
   markerColor: {r: 0, g: 1, b: 1, a: 1}
 --- !u!4 &817396429
@@ -528,32 +495,6 @@ Transform:
   m_Father: {fileID: 0}
   m_RootOrder: 3
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &817396430
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 817396426}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 7becb12f10887134081b950ed31c8a49, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  hashDim: {x: 32, y: 32}
-  carvingParams: {x: 6, y: 20}
-  heightBlendParams: {x: 0.75, y: 0.985}
-  inclinationParams: {x: 0.5, y: 1, z: 1}
-  carvingEnabled: 1
-  useDistanceBlending: 0
-  useInclination: 1
-  useAnalyticalDistance: 1
-  useHeightBlending: 1
-  averageRoots: 0
-  useSpatialHash: 1
-  blendFactor: 0.1
-  iterations: 10
-  debugTexture: 0
 --- !u!1 &981161112
 GameObject:
   m_ObjectHideFlags: 0
@@ -644,7 +585,7 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}
-  m_RootOrder: 4
+  m_RootOrder: 5
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1200960924
 PrefabInstance:
@@ -701,7 +642,7 @@ PrefabInstance:
     - target: {fileID: 8950750670494312208, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}
       propertyPath: m_RootOrder
-      value: 5
+      value: 6
       objectReference: {fileID: 0}
     - target: {fileID: 8950750670494312208, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}
@@ -720,6 +661,84 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 1338bc45f90a93e40be04eda3caec6bc, type: 3}
+--- !u!1 &1712767187
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1712767189}
+  - component: {fileID: 1712767188}
+  m_Layer: 0
+  m_Name: GUI
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1712767188
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1712767187}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 38def94faaaeb2e4ab2caa73374afe51, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  skin: {fileID: 11400000, guid: 1d1d7482ae9381446bc4ccb1cc7341b3, type: 2}
+  toggleGUIKey: 282
+  guiFoldout: 1
+  showHeightmapTexture: 0
+  showDisplacementMapTexture: 0
+  isBakingEnabled: 1
+  hashDim: {x: 32, y: 32}
+  carvingParams: {x: 5, y: 10}
+  heightBlendParams: {x: 0.75, y: 0.985}
+  inclinationParams: {x: 0.5, y: 1, z: 1}
+  iterations: 10
+  distanceBlendFactor: 0.1
+  isQuadraticBezier: 1
+  useAnalyticalDistance: 1
+  useHeightBlending: 1
+  useInclination: 1
+  useSpatialHash: 1
+  useDistanceBlending: 0
+  useAverageRoots: 0
+  isPathsActive: 1
+  createPathKey: 283
+  bakePathsKey: 284
+  resetDisplacementKey: 285
+  clearPathsKey: 286
+  smoothness: 0.667
+  maxLateralInclination: 2
+  inclinationMultiplier: 25
+  continuity: 2
+  pointSize: 0.5
+  sampleDistance: 1
+  pushVertexKey: 306
+  popVertexKey: 304
+  modifierKey: 308
+  completeActionKey: 32
+  abortActionKey: 27
+--- !u!4 &1712767189
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1712767187}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 66430.74, y: 62386.34, z: 77297.484}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_RootOrder: 4
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1799881435
 GameObject:
   m_ObjectHideFlags: 0

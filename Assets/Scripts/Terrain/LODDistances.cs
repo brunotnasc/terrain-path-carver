@@ -54,7 +54,7 @@ public class LODDistances : MonoBehaviour
     /// </summary>
     public void CalculateDistances()
     {
-        if (Distances == null || Distances.Length < LODCount)
+        if (Distances == null || Distances.Length != LODCount)
             Distances = new float[LODCount];
 
         for (int i = 0; i < LODCount; i++)

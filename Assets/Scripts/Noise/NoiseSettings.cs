@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 
 /// <summary>
-/// Parâmetros para geração do HeightMap a partir de um mapa de ruído
+/// 
 /// </summary>
 [CreateAssetMenu()]
 public class NoiseSettings : UpdatableData

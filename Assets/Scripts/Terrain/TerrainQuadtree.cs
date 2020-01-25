@@ -58,8 +58,8 @@ public class TerrainQuadtree : MonoBehaviour
 
     private void Initialize()
     {
-        NodeResolution = Terrain.nodeResolution;
-        LODCount = Terrain.lodCount;
+        NodeResolution = Terrain.nodeLOD;
+        LODCount = Terrain.quadtreeLODCount;
         Debug.Assert(LODCount == (LODDistances.LODCount + 1), "LODCount different from LODDistances!");
 
         NodesToRender = new QuadtreeNode[Terrain.maxNodesToRender];
@@ -82,7 +82,7 @@ public class TerrainQuadtree : MonoBehaviour
     /// <summary>
     /// 
     /// </summary>
-    public void LateUpdate()
+    public void Update()
     {
         if (freezeSelection) return;
 
@@ -131,7 +131,7 @@ public class TerrainQuadtree : MonoBehaviour
 
         //if (HasSelectionChanged)
         //{
-            Terrain.Renderer.UpdateBuffers(SelectionCount, NodesToRender);
+        Terrain.Renderer.UpdateBuffers(SelectionCount, NodesToRender);
         //}
     }
 
@@ -139,11 +139,15 @@ public class TerrainQuadtree : MonoBehaviour
     {
         Debug.Assert(IsInitialized, "Releasing quadtree not initialized.");
 
-        Root?.Release();
+        Root.Release();
         Root = null;
-        NodePool?.Release();
-        NodePool = null;
+
+        for (int i = 0; i < NodesToRender.Length; i++) NodesToRender[i] = null;
         NodesToRender = null;
+
+        NodePool.Release();
+        NodePool = null;
+
         m_frustumPlanes = null;
         IsInitialized = false;
     }

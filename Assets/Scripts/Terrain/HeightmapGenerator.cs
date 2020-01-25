@@ -1,53 +1,29 @@
-﻿using System.Collections.Generic;
-using UnityEngine;
+﻿using UnityEngine;
 
-public class HeightmapGenerator : MonoBehaviour
+public static class HeightmapGenerator
 {
-    public NoiseSettings terrainNoise;
-    [Space]
-    public bool debugTexture;
+    public static System.Action OnHeighmapGenerated { get; set; }
 
-    public RenderTexture HeightmapTexture { get; private set; }
-    public System.Action<int> OnTextureCreated { get; set; }
-    public System.Action OnHeighmapGenerated { get; set; }
+    private static ComputeShader FBmGenerator;
+    private static int FillTextureKernel;
 
-    private ComputeShader fBmGenerator;
-    private int fillTextureKernel;
-
-    public void Initialize(int resolution)
+    public static void Initialize()
     {
-        fBmGenerator = Resources.Load<ComputeShader>("fBmGenerator");
-        fillTextureKernel = fBmGenerator.FindKernel("FillTexture");
-        CreateTexture(resolution);
-        terrainNoise.OnValuesUpdated += GenerateHeightmap;
-        GenerateHeightmap();
+        FBmGenerator = Resources.Load<ComputeShader>("fBmGenerator");
+        FillTextureKernel = FBmGenerator.FindKernel("FillTexture");
     }
 
-    public void CreateTexture(int resolution)
+    public static void GenerateHeightmap(RenderTexture heightmap, NoiseSettings noise)
     {
-        if (HeightmapTexture == null || HeightmapTexture.width != resolution || HeightmapTexture.height != resolution)
-        {
-            if (HeightmapTexture != null) HeightmapTexture.Release();
-            HeightmapTexture = TextureUtils.CreateRenderTexture(resolution, resolution, RenderTextureFormat.ARGBFloat);
-            OnTextureCreated?.Invoke(resolution);
-        }
-        else
-        {
-            Debug.Log("Heightmap texture already created.");
-        }
-    }
-
-    public void GenerateHeightmap()
-    {
-        int w = HeightmapTexture.width;
-        int h = HeightmapTexture.height;
-        SetNoiseParameters(fBmGenerator, terrainNoise);
-        fBmGenerator.SetTexture(fillTextureKernel, "_TargetTex", HeightmapTexture);
-        fBmGenerator.SetVector("_TexResolution", new Vector2(w, h));
+        int w = heightmap.width;
+        int h = heightmap.height;
+        SetNoiseParameters(FBmGenerator, noise);
+        FBmGenerator.SetTexture(FillTextureKernel, "_TargetTex", heightmap);
+        FBmGenerator.SetVector("_TargetTex_TexelSize", new Vector4(1f / w, 1f / h, w, h));
 
         int gsx = Mathf.CeilToInt(w / 8f);
         int gsy = Mathf.CeilToInt(h / 8f);
-        fBmGenerator.Dispatch(fillTextureKernel, gsx, gsy, 1);
+        FBmGenerator.Dispatch(FillTextureKernel, gsx, gsy, 1);
         OnHeighmapGenerated?.Invoke();
     }
 
@@ -70,28 +46,4 @@ public class HeightmapGenerator : MonoBehaviour
         material.SetFloat("_Gain", parameters.gain);
         material.SetFloat("_Scale", parameters.scale);
     }
-
-    private void OnApplicationQuit()
-    {
-        if (HeightmapTexture != null) HeightmapTexture.Release();
-    }
 }
-
-#if UNITY_EDITOR
-[UnityEditor.CustomEditor(typeof(HeightmapGenerator))]
-public class HeightmapGeneratorEditor : UnityEditor.Editor
-{
-    public override void OnInspectorGUI()
-    {
-        base.OnInspectorGUI();
-
-        if (Application.isPlaying)
-        {
-            if (GUILayout.Button("Generate"))
-            {
-                (target as HeightmapGenerator).GenerateHeightmap();
-            }
-        }
-    }
-}
-#endif

@@ -2,6 +2,7 @@
 using System.Linq;
 using UnityEngine;
 using UnityEditor;
+using Utils;
 using RenderingConfig = RenderableObject.RenderingConfig;
 
 [System.Serializable]
@@ -324,9 +325,9 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
         System.Func<Vector4, Vector2> GetProjection;
         switch (plane)
         {
-            case ProjectionPlane.XZ: GetProjection = GeometryExtensions.XZ; break;
-            case ProjectionPlane.XY: GetProjection = GeometryExtensions.XY; break;
-            case ProjectionPlane.YZ: GetProjection = GeometryExtensions.YZ; break;
+            case ProjectionPlane.XZ: GetProjection = VectorExtensions.XZ; break;
+            case ProjectionPlane.XY: GetProjection = VectorExtensions.XY; break;
+            case ProjectionPlane.YZ: GetProjection = VectorExtensions.YZ; break;
             default: throw new System.Exception("Invalid Projection Plane! " + plane.ToString());
         };
         return GetControlPoints(curveIndex).Select(pt => GetProjection(pt)).ToArray();
@@ -704,7 +705,7 @@ public abstract class CubicBezierSpline : GenericBezierSpline
         Vector2 dt = (3f * coefs[0] * t + 2f * coefs[1]) * t + coefs[2]; /// f'(t) = 3At^2 + 2Bt + C
         Vector2 ddt = 6f * coefs[0] * t + 2f * coefs[1]; /// f''(t) = 6At + 2B
         float m = dt.magnitude;
-        float c = MathUtils.Cross2D(dt, ddt) / (m * m * m) * inclinationMultiplier;
+        float c = Utils.MathUtils.Cross2D(dt, ddt) / (m * m * m) * inclinationMultiplier;
         return Mathf.Sign(c) * Mathf.Min(Mathf.Abs(c), maxLateralInclination);
     }
 
@@ -755,9 +756,9 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     protected float[] GetInflectionPoints(Vector2 coefA, Vector2 coefB, Vector2 coefC)
     {
         /// f'(t) X f''(t) = 0   =>   At^2 + Bt + C = 0
-        float A = 6 * MathUtils.Cross2D(coefB, coefA); ///(coefA.y * coefB.x - coefA.x * coefB.y);
-        float B = 6 * MathUtils.Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
-        float C = 2 * MathUtils.Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
+        float A = 6 * Utils.MathUtils.Cross2D(coefB, coefA); ///(coefA.y * coefB.x - coefA.x * coefB.y);
+        float B = 6 * Utils.MathUtils.Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
+        float C = 2 * Utils.MathUtils.Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
 
         if (Mathf.Abs(A) < MY_EPSILON) throw new System.Exception("Curve doesn't have roots! (A == 0)");
 
@@ -967,8 +968,8 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         Vector2 A = p1 - p0; /// First tangent
         Vector2 B = p3 - p2; /// Second tangent
         Vector2 C = p3 - p0; /// Line segment between anchors
-        float AxB = MathUtils.Cross2D(A, B);
-        float AxC = MathUtils.Cross2D(A, C);
+        float AxB = Utils.MathUtils.Cross2D(A, B);
+        float AxC = Utils.MathUtils.Cross2D(A, C);
 
         if (Mathf.Abs(AxB) < MY_EPSILON) /// Tangents are parallel
         {
@@ -1029,7 +1030,7 @@ public abstract class QuadraticBezierSpline : GenericBezierSpline
         Vector2 dt = 2f * coefs[0] * t + coefs[1]; /// f'(t) = 2At + B
         Vector2 ddt = 2f * coefs[0]; /// f''(t) = 2A
         float m = dt.magnitude;
-        float c = MathUtils.Cross2D(dt, ddt) / (m * m * m) * inclinationMultiplier;
+        float c = Utils.MathUtils.Cross2D(dt, ddt) / (m * m * m) * inclinationMultiplier;
         return Mathf.Sign(c) * Mathf.Min(Mathf.Abs(c), maxLateralInclination);
     }
 

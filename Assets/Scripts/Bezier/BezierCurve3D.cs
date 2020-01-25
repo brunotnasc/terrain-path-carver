@@ -1,6 +1,7 @@
 ﻿using System.Collections.Generic;
-using UnityEngine;
 using System.Linq;
+using UnityEngine;
+using Utils;
 
 /// <summary>
 /// 
@@ -103,8 +104,8 @@ public class CubicBezierSpline3D : CubicBezierSpline
     {
         ValidateCurveIndex(curveIndex);
         Vector4[] p = GetControlPoints(curveIndex);
-        Vector2 x = MathUtils.GetMinMaxCubicBezier(p[0].x, p[1].x, p[2].x, p[3].x);
-        Vector2 z = MathUtils.GetMinMaxCubicBezier(p[0].z, p[1].z, p[2].z, p[3].z);
+        Vector2 x = BezierUtils.GetMinMaxFromCubicBezier(p[0].x, p[1].x, p[2].x, p[3].x);
+        Vector2 z = BezierUtils.GetMinMaxFromCubicBezier(p[0].z, p[1].z, p[2].z, p[3].z);
         Vector2 min = new Vector2(x.x, z.x);
         Vector2 max = new Vector2(x.y, z.y);
         return new Rect(min, max - min); /// XZ plane
@@ -114,9 +115,9 @@ public class CubicBezierSpline3D : CubicBezierSpline
     {
         ValidateCurveIndex(curveIndex);
         Vector4[] p = GetControlPoints(curveIndex);
-        Vector2 x = MathUtils.GetMinMaxCubicBezier(p[0].x, p[1].x, p[2].x, p[3].x);
-        Vector2 y = MathUtils.GetMinMaxCubicBezier(p[0].y, p[1].y, p[2].y, p[3].y);
-        Vector2 z = MathUtils.GetMinMaxCubicBezier(p[0].z, p[1].z, p[2].z, p[3].z);
+        Vector2 x = BezierUtils.GetMinMaxFromCubicBezier(p[0].x, p[1].x, p[2].x, p[3].x);
+        Vector2 y = BezierUtils.GetMinMaxFromCubicBezier(p[0].y, p[1].y, p[2].y, p[3].y);
+        Vector2 z = BezierUtils.GetMinMaxFromCubicBezier(p[0].z, p[1].z, p[2].z, p[3].z);
         Vector3 min = new Vector3(x.x, y.x, z.x);
         Vector3 max = new Vector3(x.y, y.y, z.y);
         Vector3 size = max - min;
@@ -226,8 +227,8 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
     {
         ValidateCurveIndex(curveIndex);
         Vector4[] p = GetControlPoints(curveIndex);
-        Vector2 x = MathUtils.GetMinMaxQuadraticBezier(p[0].x, p[1].x, p[2].x);
-        Vector2 z = MathUtils.GetMinMaxQuadraticBezier(p[0].z, p[1].z, p[2].z);
+        Vector2 x = BezierUtils.GetMinMaxFromQuadraticBezier(p[0].x, p[1].x, p[2].x);
+        Vector2 z = BezierUtils.GetMinMaxFromQuadraticBezier(p[0].z, p[1].z, p[2].z);
         Vector2 min = new Vector2(x.x, z.x);
         Vector2 max = new Vector2(x.y, z.y);
         return new Rect(min, max - min); /// XY plane
@@ -237,9 +238,9 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
     {
         ValidateCurveIndex(curveIndex);
         Vector4[] p = GetControlPoints(curveIndex);
-        Vector2 x = MathUtils.GetMinMaxQuadraticBezier(p[0].x, p[1].x, p[2].x);
-        Vector2 y = MathUtils.GetMinMaxQuadraticBezier(p[0].y, p[1].y, p[2].y);
-        Vector2 z = MathUtils.GetMinMaxQuadraticBezier(p[0].z, p[1].z, p[2].z);
+        Vector2 x = BezierUtils.GetMinMaxFromQuadraticBezier(p[0].x, p[1].x, p[2].x);
+        Vector2 y = BezierUtils.GetMinMaxFromQuadraticBezier(p[0].y, p[1].y, p[2].y);
+        Vector2 z = BezierUtils.GetMinMaxFromQuadraticBezier(p[0].z, p[1].z, p[2].z);
         Vector3 min = new Vector3(x.x, y.x, z.x);
         Vector3 max = new Vector3(x.y, y.y, z.y);
         Vector3 size = max - min;

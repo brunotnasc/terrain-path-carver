@@ -11,19 +11,16 @@
 ///////////////////////// VARIABLES //////////
 
 RWTexture2D<float4> _TargetTex;
-float2 _TexResolution;
+float4 _TargetTex_TexelSize;
 
 ///////////////////////// FUNCTIONS //////////
 
 [numthreads(8, 8, 1)]
 void FillTexture(uint3 id : SV_DispatchThreadID)
 {
-	if (id.x >= _TexResolution.x || id.y >= _TexResolution.y)
-	{
-		return;
-	}
-    
-	float noiseValue = fbm((float2)id.xy / _TexResolution);
-
+	//UNITY_BRANCH
+	//if(id.x >= _TargetTex_TexelSize.z || id.y >= _TargetTex_TexelSize.w) return;
+	
+	float noiseValue = fbm((float2)id.xy / _TargetTex_TexelSize.zw);
 	_TargetTex[id.xy] = float4(noiseValue, noiseValue, noiseValue, 1);
 }

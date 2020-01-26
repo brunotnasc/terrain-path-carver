@@ -341,13 +341,13 @@ Transform:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 583488189}
-  m_LocalRotation: {x: 0.12185667, y: 0.3553021, z: -0.046776395, w: 0.92559355}
+  m_LocalRotation: {x: 0.16042997, y: 0.37686962, z: -0.066452265, w: 0.9098438}
   m_LocalPosition: {x: 0, y: 500, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_Children: []
   m_Father: {fileID: 0}
   m_RootOrder: 0
-  m_LocalEulerAnglesHint: {x: 15, y: 42, z: 0}
+  m_LocalEulerAnglesHint: {x: 20, y: 45, z: 0}
 --- !u!114 &583488193
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -692,7 +692,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   skin: {fileID: 11400000, guid: 1d1d7482ae9381446bc4ccb1cc7341b3, type: 2}
   toggleGUIKey: 282
-  guiFoldout: 1
+  guiFoldout: 0
   showHeightmapTexture: 0
   showDisplacementMapTexture: 0
   isBakingEnabled: 1

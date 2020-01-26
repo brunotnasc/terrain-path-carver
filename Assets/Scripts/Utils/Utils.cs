@@ -1100,7 +1100,7 @@ namespace Utils
                 text = GUILayout.TextField(text, config.fieldStyle);
                 try
                 {
-                    variable = int.Parse(text);
+                    variable = int.Parse(text, System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
                 }
                 catch
                 {
@@ -1155,7 +1155,7 @@ namespace Utils
                 text = GUILayout.TextField(text, config.fieldStyle);
                 try
                 {
-                    variable = float.Parse(text);
+                    variable = float.Parse(text, System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
                 }
                 catch
                 {
@@ -1190,7 +1190,10 @@ namespace Utils
             DoFloatField("w", ref w, config);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            variable = new Vector4(x, y, z, w);
+            variable.x = x;
+            variable.y = y;
+            variable.z = z;
+            variable.w = w;
         }
 
         public static void DoVectorField(GUIContent content, ref Vector3 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
@@ -1204,7 +1207,9 @@ namespace Utils
             DoFloatField("z", ref z, config);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            variable = new Vector3(x, y, z);
+            variable.x = x;
+            variable.y = y;
+            variable.z = z;
         }
 
         public static void DoVectorField(GUIContent content, ref Vector2 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
@@ -1217,7 +1222,8 @@ namespace Utils
             DoFloatField("y", ref y, config);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            variable = new Vector2(x, y);
+            variable.x = x;
+            variable.y = y;
         }
 
         public static void DoVectorField(GUIContent content, ref Vector2Int variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)
@@ -1230,7 +1236,8 @@ namespace Utils
             DoIntField("y", ref y, config);
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            variable = new Vector2Int(x, y);
+            variable.x = x;
+            variable.y = y;
         }
 
         public static void DoVectorField(string label, ref Vector4 variable, GUIStyle labelStyle = null, ValueFieldConfig config = null)

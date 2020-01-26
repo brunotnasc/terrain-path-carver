@@ -669,11 +669,11 @@ public class AppGUI : MonoBehaviour
     private void ExportMaps()
     {
         /// Heightmap
-        string heightmapPath = System.IO.Path.Combine(mapExportPath, "HeightMap_Export.png");
+        string heightmapPath = System.IO.Path.Combine(mapExportPath, "HeightMap_Export.jpg");
         TextureUtils.ExportRenderTexture(terrain.HeightmapTexture, heightmapPath, TextureFormat.RGBAFloat);
 
         /// Displacement Map
-        string displacementMapPath = System.IO.Path.Combine(mapExportPath, "DisplacementMap_Export.png");
+        string displacementMapPath = System.IO.Path.Combine(mapExportPath, "DisplacementMap_Export.jpg");
         RenderTexture tmpDisplacement = TextureUtils.GetChannels(terrain.DisplacementTexture, texChannels, true);
         TextureUtils.ExportRenderTexture(tmpDisplacement, displacementMapPath, TextureFormat.RGBAFloat);
         RenderTexture.ReleaseTemporary(tmpDisplacement);

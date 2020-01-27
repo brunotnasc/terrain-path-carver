@@ -1096,11 +1096,12 @@ namespace Utils
             /// Text Field
             if (config.showValue)
             {
-                string text = variable.ToString("G0", System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
+                System.Globalization.CultureInfo culture = System.Globalization.CultureInfo.CreateSpecificCulture("en-US");
+                string text = variable.ToString("G0", culture);
                 text = GUILayout.TextField(text, config.fieldStyle);
                 try
                 {
-                    variable = int.Parse(text, System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
+                    variable = int.Parse(text, culture);
                 }
                 catch
                 {
@@ -1151,11 +1152,12 @@ namespace Utils
             /// Text Field
             if (config.showValue)
             {
-                string text = variable.ToString("F03", System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
+                System.Globalization.CultureInfo culture = System.Globalization.CultureInfo.CreateSpecificCulture("en-US");
+                string text = variable.ToString("F03", culture);
                 text = GUILayout.TextField(text, config.fieldStyle);
                 try
                 {
-                    variable = float.Parse(text, System.Globalization.CultureInfo.CreateSpecificCulture("en-US"));
+                    variable = float.Parse(text, culture);
                 }
                 catch
                 {

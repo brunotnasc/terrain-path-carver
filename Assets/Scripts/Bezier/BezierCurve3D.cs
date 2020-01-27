@@ -191,15 +191,15 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
 
     public void AlignHandlesYAxis(int vertexIndex)
     {
-        Vector3 vertex = vertexList[vertexIndex];
+        Vector3 sharedAnchor = vertexList[vertexIndex];
         Vector3 handleA = handleList[vertexIndex - 1]; /// Previous handle
         Vector3 handleB = handleList[vertexIndex]; /// Next handle
 
-        float dA = (handleA - vertex).XZ().magnitude;
-        float dB = (handleB - vertex).XZ().magnitude;
+        float dA = (handleA - sharedAnchor).XZ().magnitude;
+        float dB = (handleB - sharedAnchor).XZ().magnitude;
 
-        Vector2 A = (new Vector2(-dA, handleA.y - vertex.y)).normalized;
-        Vector2 B = (new Vector2(dB, handleB.y - vertex.y)).normalized;
+        Vector2 A = (new Vector2(-dA, handleA.y - sharedAnchor.y)).normalized;
+        Vector2 B = (new Vector2(dB, handleB.y - sharedAnchor.y)).normalized;
 
         float AxB = MathUtils.Cross2D(A, B);
         if (System.Math.Abs(AxB) < MY_EPSILON)
@@ -216,8 +216,8 @@ public class QuadraticBezierSpline3D : QuadraticBezierSpline
         float yA = Mathf.Tan(theta - Mathf.PI) * -dA;
         float yB = Mathf.Tan(theta) * dB;
 
-        handleA.y = vertex.y + yA;
-        handleB.y = vertex.y + yB;
+        handleA.y = sharedAnchor.y + yA;
+        handleB.y = sharedAnchor.y + yB;
 
         handleList[vertexIndex - 1] = handleA;
         handleList[vertexIndex] = handleB;

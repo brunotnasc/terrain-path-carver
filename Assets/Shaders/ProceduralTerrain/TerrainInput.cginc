@@ -33,7 +33,7 @@
     #endif
 
     #define MAX_DISTANCE 100.0
-    #define MAX_INCLINATION 1.0
+    #define MAX_CURVATURE 2.0
 
     #include "UnityPBSLighting.cginc"
     #include "AutoLight.cginc"
@@ -162,7 +162,7 @@
     float GetCurvatureValue(float2 uv, float2 offset)
     {
         float curv = SAMPLE_TEX2D_LOD(_DisplacementMap, float4(uv + offset, 0, 0)).a * 2 - 1;
-        return curv * MAX_INCLINATION;
+        return curv * MAX_CURVATURE;
     }
 
     /// Overloads without offset

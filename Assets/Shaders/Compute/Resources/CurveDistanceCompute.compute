@@ -31,7 +31,7 @@ void PaintCurveDistance (uint3 id : SV_DispatchThreadID)
     if(id.x >= (uint)_Resolution.x || id.y >= (uint)_Resolution.y) return;
 
     float2 pos = (float2(id.xy) / _Resolution) * _CanvasSize - (_CanvasSize * 0.5);    
-    float d = EvalPointInCell(pos, _HashCell);
+    float d = EvalPositionInCell(pos, _HashCell).z;
 
     /// Countour Lines
     float3 dfCol = float3(1.0, 1.0, 1.0) - sign(d)*float3(0.1,0.4,0.7);

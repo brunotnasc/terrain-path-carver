@@ -9,15 +9,26 @@ using Utils;
 /// </summary>
 public static class PathBaker
 {
+    [System.Flags]
+    public enum BakeMode
+    {
+        Default = 0,
+        UseInclination = 1,
+        BlendHeight = 2,
+        BlendDistance = 4,
+        Analytical = 8,
+        Cubic = 16
+    }
+
     public class BakeArgs
     {
+        public BakeMode mode;
         public BakeParams parameters;
         public PathHash.HashData data;
         public RenderTexture heightmapTexture;
         public RenderTexture displacementTexture;
-        public int pathCount;
-        public int curveCount;
-        public int controlPointCount;
+
+        private BakeArgs() { }
 
         public static BakeArgs CompileArgs(BakeParams parameters, IEnumerable<GenericBezierSpline> toBake, ProceduralTerrain terrain)
         {
@@ -49,15 +60,20 @@ public static class PathBaker
                 return null;
             }
 
+            BakeMode mode = BakeMode.Default;
+            mode |= parameters.isQuadraticBezier ? BakeMode.Default : BakeMode.Cubic;
+            mode |= parameters.useAnalyticalDistance && parameters.isQuadraticBezier ? BakeMode.Analytical : BakeMode.Default;
+            mode |= parameters.useDistanceBlending ? BakeMode.BlendDistance : BakeMode.Default;
+            mode |= parameters.useHeightBlending ? BakeMode.BlendHeight : BakeMode.Default;
+            mode |= parameters.useInclination ? BakeMode.UseInclination : BakeMode.Default;
+
             return new BakeArgs
             {
+                mode = mode,
                 parameters = parameters,
                 data = data,
                 heightmapTexture = terrain.HeightmapTexture,
                 displacementTexture = terrain.DisplacementTexture,
-                pathCount = toBake.Count(),
-                curveCount = toBake.Sum(p => p.CurveCount),
-                controlPointCount = data.controlPoints.Length
             };
         }
     }
@@ -70,16 +86,13 @@ public static class PathBaker
         public Vector3 inclinationParams = new Vector3(0.5f, 1f, 1f);
         public Vector3 sizeWorld;
         public int iterations = 10;
-        public float distanceBlendFactor = 0.1f; /// **
-
+        public float distanceBlendFactor = 0.1f;
         public bool isQuadraticBezier = false;
         public bool useAnalyticalDistance = true;
         public bool useHeightBlending = true;
         public bool useInclination = true;
         public bool useSpatialHash = true;
-
-        public bool useDistanceBlending = false; /// **
-        public bool useAverageRoots = false; /// **
+        public bool useDistanceBlending = false;
     }
 
     public static System.Action OnBaked { get; set; }
@@ -111,14 +124,6 @@ public static class PathBaker
         PathBakerCompute.Dispatch(ClearTextureKernel, gx, gy, 1);
     }
 
-    private static int GetKernel(BakeParams p)
-    {
-        return
-            (!p.isQuadraticBezier ? 4 : 0) |
-            ((p.useAnalyticalDistance && p.isQuadraticBezier) ? 2 : 0) |
-            (p.useDistanceBlending ? 1 : 0);
-    }
-
     public static void Bake(BakeArgs args, bool clearBeforeBake = false)
     {
         if (clearBeforeBake) ClearBake(args.displacementTexture);
@@ -131,7 +136,7 @@ public static class PathBaker
     public static void PrepareForDispatch(BakeArgs args, out int kernel, out int threadGroupsX, out int threadGroupsY)
     {
         SendDataToGPU(args.data);
-        kernel = GetKernel(args.parameters);
+        kernel = (int)args.mode;
         SetBakeParameters(kernel, args.parameters, args.heightmapTexture, args.displacementTexture);
         PathBakerCompute.GetKernelThreadGroupSizes(kernel, out uint threadGroupSizeX, out uint threadGroupSizeY, out _);
         threadGroupsX = Mathf.CeilToInt(args.displacementTexture.width / threadGroupSizeX);
@@ -141,11 +146,6 @@ public static class PathBaker
     public static void Dispatch(int kernel, int threadGroupsX, int threadGroupsY)
     {
         PathBakerCompute.Dispatch(kernel, threadGroupsX, threadGroupsY, 1);
-    }
-
-    public static void Bake(BakeParams parameters, PathHash.HashData data, RenderTexture heightmap, RenderTexture displacementMap, bool clearBeforeBake = false)
-    {
-        Bake(new BakeArgs { parameters = parameters, data = data, heightmapTexture = heightmap, displacementTexture = displacementMap }, clearBeforeBake);
     }
 
     private static void SendDataToGPU(PathHash.HashData data)
@@ -205,10 +205,7 @@ public static class PathBaker
                 parameters.carvingParams.x, parameters.carvingParams.y,
                 parameters.heightBlendParams.x, parameters.heightBlendParams.y));
         PathBakerCompute.SetVector("_InclinationParameters", parameters.inclinationParams);
+        PathBakerCompute.SetFloat("_BlendDistanceFactor", parameters.distanceBlendFactor);
         PathBakerCompute.SetInt("_Iterations", parameters.iterations);
-        PathBakerCompute.SetFloat("_UseInclination", parameters.useInclination ? 1f : 0f);
-        PathBakerCompute.SetFloat("_AvgHeight", parameters.useHeightBlending ? 1f : 0f);
-        //PathBakerCompute.SetFloat("_AvgRoots", parameters.useAverageRoots ? 1f : 0f);
-        //PathBakerCompute.SetFloat("_BlendFactor", parameters.distanceBlendFactor);
     }
 }

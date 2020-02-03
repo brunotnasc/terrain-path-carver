@@ -14,7 +14,7 @@ public class AppGUI : MonoBehaviour
     [Header("Textures")]
     public bool showHeightmapTexture = false;
     public bool showDisplacementMapTexture = false;
-    private string mapExportPath; //@"C:" + System.IO.Path.DirectorySeparatorChar;
+    private string mapExportPath;
 
     [Header("Baking Parameters")]
     public bool isBakingEnabled = true;
@@ -24,14 +24,13 @@ public class AppGUI : MonoBehaviour
     public Vector2 heightBlendParams = new Vector2(0.75f, 0.985f);
     public Vector3 inclinationParams = new Vector3(0.5f, 1f, 1f);
     public int iterations = 10;
-    public float distanceBlendFactor = 0.1f; /// **
+    public float distanceBlendFactor = 0.1f;
     public bool isQuadraticBezier = true;
     public bool useAnalyticalDistance = true;
     public bool useHeightBlending = true;
     public bool useInclination = true;
     public bool useSpatialHash = true;
-    public bool useDistanceBlending = false; /// **
-    public bool useAverageRoots = false; /// **
+    public bool useDistanceBlending = false;
 
     [Header("Paths Manager")]
     public bool isPathsActive = true;
@@ -46,7 +45,7 @@ public class AppGUI : MonoBehaviour
     public GeometricContinuity continuity = GeometricContinuity.G2;
     [Range(0.1f, 5.0f)] public float pointSize = 0.5f;
     [Range(0.1f, 50.0f)] public float sampleDistance = 1.0f;
-    private string pathsExportPath; //@"C:" + System.IO.Path.DirectorySeparatorChar;
+    private string pathsExportPath;
 
     [Header("Path Editor")]
     public KeyCode pushVertexKey = KeyCode.LeftControl;
@@ -62,7 +61,6 @@ public class AppGUI : MonoBehaviour
     private ProceduralTerrain terrain;
     private PathManager pathManager;
     private PathEditor pathEditor;
-    //private Material channelSelectorMaterial;
     private Vector4 texChannels = Vector4.one;
     private List<(string label, string description, Benchmarker.Results results)> benchmarkLog = new List<(string, string, Benchmarker.Results)>();
 
@@ -86,7 +84,6 @@ public class AppGUI : MonoBehaviour
         terrain = FindObjectOfType<ProceduralTerrain>();
         pathManager = FindObjectOfType<PathManager>();
         pathEditor = FindObjectOfType<PathEditor>();
-        //channelSelectorMaterial = Resources.Load<Material>("ChannelSelectorMaterial");
         mapExportPath = "." + System.IO.Path.DirectorySeparatorChar; //Application.dataPath;
         pathsExportPath = "." + System.IO.Path.DirectorySeparatorChar; //Application.dataPath;
     }
@@ -138,7 +135,6 @@ public class AppGUI : MonoBehaviour
             useInclination = useInclination,
             useSpatialHash = useSpatialHash,
             useDistanceBlending = useDistanceBlending,
-            useAverageRoots = useAverageRoots
         };
     }
 
@@ -251,23 +247,6 @@ public class AppGUI : MonoBehaviour
             if (GUIUtils.DoToggleButton("Displacement Map", ref showDisplacementMapTexture))
             {
                 GUIUtils.DoChannelSelector(new string[] { "Displacement", "Distance", "Height", "Curvature" }, ref texChannels);
-                //channelSelectorMaterial.SetVector("_Channels", texChannels);
-
-                //if((texChannels.x + texChannels.y + texChannels.z + texChannels.w) < 2f)
-                //{
-                //    channelSelectorMaterial.SetFloat("_MakeGrayscale", 1f);
-                //}
-                //else
-                //{
-                //    channelSelectorMaterial.SetFloat("_MakeGrayscale", 0f);
-                //}
-
-                //RenderTexture activeRenderTarget = RenderTexture.active;
-                //RenderTexture tmp = RenderTexture.GetTemporary(terrain.DisplacementTexture.descriptor);
-                //Graphics.SetRenderTarget(tmp);
-                //Graphics.Blit(terrain.DisplacementTexture, channelSelectorMaterial);
-                //RenderTexture.active = activeRenderTarget;
-
                 RenderTexture tmp = TextureUtils.GetChannels(terrain.DisplacementTexture, texChannels, true);
                 GUILayout.Box(tmp, textureHeight);
                 RenderTexture.ReleaseTemporary(tmp);
@@ -346,9 +325,9 @@ public class AppGUI : MonoBehaviour
             GUIContent c0 = new GUIContent("Baking", "Enables baking the paths on the Displacement Map.");
             GUIContent c1 = new GUIContent("Params:", "x: path width | y: smoothing distance"); /// Carving params
             GUIContent c2 = new GUIContent("Blend Height", "Averages the height of nearby paths to get a smoother transition.");
-            GUIContent c3 = new GUIContent("Params:", "x: min | y: max | (xy values are realtive the carving distances)"); /// Height blending params
+            GUIContent c3 = new GUIContent("Params:", "x: min | y: max | (xy values are realtive to the carving distances)"); /// Height blending params
             GUIContent c4 = new GUIContent("Inclination", "Considers the path curvature when carving.");
-            GUIContent c5 = new GUIContent("Params:", "x: min | y: max | z: attenuation | (xy values are realtive the carving distances)"); /// Inclination params
+            GUIContent c5 = new GUIContent("Params:", "x: min | y: max | z: attenuation | (xy values are to realtive the carving distances)"); /// Inclination params
             GUIContent c6 = new GUIContent("Blend Distance", "Smoothly blends the minimum distances between nearby paths.");
             GUIContent c7 = new GUIContent("Factor:", "Factor used to blend the distances."); /// Distance blending factor
             GUIContent c8 = new GUIContent("Analytical", "Calculates the distance to the quadratic Bézier curve analytically, instead of iterating.");
@@ -371,7 +350,7 @@ public class AppGUI : MonoBehaviour
             /// Spatial Hashing
             GUIUtils.DoToggleButtonAndField(c10, ref useSpatialHash, true, () => GUIUtils.DoVectorField(c11, ref hashDim, labelStyle));
             /// Distance Blending
-            //GUIUtils.DoToggleButtonAndField(c6, ref useDistanceBlending, true, () => GUIUtils.DoFloatField(c7, ref distanceBlendFactor, config0));
+            GUIUtils.DoToggleButtonAndField(c6, ref useDistanceBlending, true, () => GUIUtils.DoFloatField(c7, ref distanceBlendFactor, config0));
             /// Is Quadratic Bezier
             GUIUtils.DoToggleButton(c12, ref isQuadraticBezier);
             /// Distance Calculation

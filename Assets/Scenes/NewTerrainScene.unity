@@ -599,11 +599,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: WaterQuad
       objectReference: {fileID: 0}
-    - target: {fileID: 2667238981618902458, guid: 1338bc45f90a93e40be04eda3caec6bc,
-        type: 3}
-      propertyPath: m_IsActive
-      value: 0
-      objectReference: {fileID: 0}
     - target: {fileID: 8950750670494312208, guid: 1338bc45f90a93e40be04eda3caec6bc,
         type: 3}
       propertyPath: m_LocalPosition.x
@@ -708,7 +703,6 @@ MonoBehaviour:
   useInclination: 1
   useSpatialHash: 1
   useDistanceBlending: 0
-  useAverageRoots: 0
   isPathsActive: 1
   createPathKey: 283
   bakePathsKey: 284

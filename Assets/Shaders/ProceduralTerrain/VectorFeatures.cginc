@@ -1,6 +1,6 @@
 // *************************************** //
 // Author: Bruno Torres do Nascimento
-// Last Modified: Dec 12 2019
+// Last Modified: Jan 31 2020
 // *************************************** //
 
 #if !defined(MY_VECTOR_FEATURES_INCLUDED)
@@ -8,10 +8,22 @@
 
     #define MAX_FLOAT 3.4e38 /// NEAR max float value
 
-    #if defined(USE_BLENDING)
-        #define BLEND_FUNCTION(a, b, f) (SmoothMinPolyCubic(a, b, f))
+    #if defined(BLEND_DISTANCE)
+        #define BLEND_DISTANCE_FUNCTION(a, b, f) SmoothMinPolyCubic(a, b, f)
     #else /// NO BLENDING
-        #define BLEND_FUNCTION(a, b, f) (min(a, b))
+        #define BLEND_DISTANCE_FUNCTION(a, b, f) (min(a, b))
+    #endif
+
+    #if defined(BLEND_HEIGHT)
+        #define BLEND_HEIGHT_FUNCTION(c, i) GetBlendedHeight(c, i);
+    #else /// NO BLENDING
+        #define BLEND_HEIGHT_FUNCTION(c, i) ((c).x)
+    #endif
+
+    #if defined(USE_INCLINATION)
+        #define APPLY_INCLINATION_FUNCTION(c, i, s) GetInclinedHeight(c, i, s);
+    #else /// NO INCLINATION
+        #define APPLY_INCLINATION_FUNCTION(c, i, s) ((c).x)
     #endif
 
     #if defined(CUBIC)
@@ -43,10 +55,7 @@
     float4 _InclinationParameters; /// x: | y: | z: | w: not used
 
     int _Iterations;
-    float _BlendFactor;
-    float _UseInclination;
-    float _AvgHeight;
-    //float _AvgRoots;
+    float _BlendDistanceFactor;
 
     ////////////////////////////////////////////////////////////////////////
 
@@ -164,23 +173,6 @@
 
             float s = GetQuadraticBezierSign(b, c, closest.w, closest.xy);
             return float3(EvalQuadratic2D(p0.yw, p1.yw, p2.yw, closest.w), s * sqrt(closest.z));
-
-            // UNITY_BRANCH
-            // if(_AvgRoots)
-            // {
-                //     d1 = sqrt(d1);
-                //     d2 = sqrt(d2);
-
-                //     float c1 = CARVE_STRENGTH(d1) * (t.x > 0.0 && t.x < 1.0);
-                //     float c2 = CARVE_STRENGTH(d2) * (t.y > 0.0 && t.y < 1.0);
-
-                //     float h1 = EvalQuadratic1D(A.y, B.y, C.y, t.x);
-                //     float h2 = EvalQuadratic1D(A.y, B.y, C.y, t.y);
-                
-                //     float h = (h1 * c1 + h2 * c2) / max(0.001, (c1 + c2));
-
-                //     return float4(0, h, 0, min(d1, d2));
-            // }
         }
     }
 
@@ -233,74 +225,64 @@
         }
     }
 
-    float GetInclinationOffset(float curvature, float distance)
+    float GetBlendedHeight(float4 closest, float4 onInfluence)
     {
-        //UNITY_BRANCH
-        //if(!_UseInclination) return 0;
-
-        float str = CARVE_STRENGTH(abs(distance));
-        float inclStr = smoothstep(_InclinationParameters.x, _InclinationParameters.y, str);
-        float offset = curvature * distance * pow(inclStr, _InclinationParameters.z);
-        return -offset;
+        float avgOnInfluenceH = onInfluence.x / max(0.001, onInfluence.w);
+        float blendingValue = smoothstep(_CarvingParameters.z, _CarvingParameters.w, closest.w);
+        return lerp(avgOnInfluenceH, closest.x, blendingValue);
     }
 
-    float3 EvalPointInCell(float2 worldXZPos, int2 hashCell)
+    float GetInclinedHeight(float4 closest, float4 onInfluence, float side)
     {
-        if(hashCell.y == 0) return float3(MAX_DISTANCE, 0, 0);
+        float inclinationStr = smoothstep(_InclinationParameters.x, _InclinationParameters.y, closest.w);
+        float f = 1.0 / (sqrt(closest.y * closest.y + 1));
+        float offset = closest.y * closest.z * f * pow(inclinationStr, _InclinationParameters.z);
+        return closest.x - offset * side;
+    }
 
-        float distance = MAX_FLOAT;
-        float closestHeight = 0;
-        float closestCurvature = 0;
-        float accHeight = 0;
-        float accStrength = 0;
-        float s = 0;
+    float4 EvalPositionInCell(float2 worldXZPos, int2 hashCell)
+    {
+        if(hashCell.y == 0) return float4(0, 0, MAX_DISTANCE, 0);
 
-        float accCurvature = 0;
+        /// x: height | y: curvature | z: distance | w: str
+        float4 closest = float4(0, 0, MAX_FLOAT, 0);
+        float4 onInfluence = float4(0, 0, MAX_FLOAT, 0);
+        float closestDistanceSign = 0;
 
         /// For each Bézier curve
         for(int i = hashCell.x; i < (hashCell.x + hashCell.y); i++)
         {
-            int k = _HashTable[i]; /// Curve's first control points index
-            float3 res = DIST_FUNCTION(k, worldXZPos, _Iterations); /// x: height, y: curvature, z: distance
-            float absDist = abs(res.z);
-            float str = CARVE_STRENGTH(absDist);
-            accHeight += str * res.x;
-            accCurvature += str * res.y;
-            accStrength += str;
-            if(absDist < abs(distance))
+            int k = _HashTable[i]; /// Curve's first control point index
+            float4 current;
+            current.xyz = DIST_FUNCTION(k, worldXZPos, _Iterations); /// x: height, y: curvature, z: distance
+            float currentDistanceSign = sign(current.z);
+            current.z = abs(current.z);
+            current.w = CARVE_STRENGTH(current.z);
+            onInfluence += current * float4(current.w, current.w, 1, 1);
+            if(current.z < closest.z)
             {
-                s = sign(res.z);
-                closestHeight = res.x;
-                closestCurvature = res.y;
+                closestDistanceSign = currentDistanceSign;
+                closest.xy = current.xy;
+                closest.z = BLEND_DISTANCE_FUNCTION(closest.z, current.z, _BlendDistanceFactor);
+                closest.w = CARVE_STRENGTH(closest.z);
             }
-            distance = s * BLEND_FUNCTION(abs(distance), absDist, _BlendFactor);
         }
 
-        UNITY_BRANCH
-        if(_AvgHeight)
-        {
-            float avgHeight = accHeight / max(0.001, accStrength);
-            float str = smoothstep(_CarvingParameters.z, _CarvingParameters.w, CARVE_STRENGTH(abs(distance)));
-            closestHeight = lerp(avgHeight, closestHeight, str);
-        }
-
-        UNITY_BRANCH
-        if(_UseInclination)
-        {
-            float f = 1.0 / (sqrt(abs(closestCurvature) * abs(closestCurvature) + 1));
-            closestHeight += GetInclinationOffset(accCurvature / max(0.001, accStrength), distance * f);
-        }
-
-        return float3(distance, closestHeight, closestCurvature);
+        closest.x = BLEND_HEIGHT_FUNCTION(closest, onInfluence);
+        closest.x = APPLY_INCLINATION_FUNCTION(closest, onInfluence, closestDistanceSign);
+        closest.z *= closestDistanceSign;
+        return closest;
     }
 
-    float4 GetRoadInfo(float2 worldXZPos, float terrainHeight)
+    float4 EvalPosition(float2 worldXZPos)
     {
-        float3 dhc = EvalPointInCell(worldXZPos, GetHashCell(worldXZPos));
-        float str = CARVE_STRENGTH(abs(dhc.x));
-        dhc.y = ((dhc.y / _TerrainSize.y) - 0.5) * 2.0; /// normalized height
-        float displacement = clamp((dhc.y - terrainHeight) * str, -1.0, 1.0);
-        return float4(displacement, dhc);
+        return EvalPositionInCell(worldXZPos, GetHashCell(worldXZPos));        
+    }
+
+    float GetPositionDisplacement(float4 positionInfo, float terrainHeight)
+    {
+        positionInfo.x = ((positionInfo.x / _TerrainSize.y) - 0.5) * 2.0; /// normalized height [-1, 1]
+        return clamp((positionInfo.x - terrainHeight) * positionInfo.w, -1.0, 1.0);
     }
 
 #endif

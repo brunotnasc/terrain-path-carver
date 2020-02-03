@@ -102,14 +102,14 @@ public class ProceduralTerrain : MonoBehaviour
     public void ReloadMesh()
     {
         NodeMesh = Utils.MeshGenerator.GenGridMeshWithSkirt(NodeResolution);
-        Debug.Log("Reload mesh");
+        //Debug.Log("Reload mesh");
     }
 
     public void ReloadHeightmap()
     {
         CreateTextures();
         SetTextures();
-        Debug.Log("Reload heightmap");
+        //Debug.Log("Reload heightmap");
     }
 
     private void CreateTextures()
@@ -121,7 +121,7 @@ public class ProceduralTerrain : MonoBehaviour
         DisplacementTexture = TextureUtils.CreateRenderTexture(heightmapResolution.x, heightmapResolution.y, RenderTextureFormat.ARGBFloat);
 
         OnTexturesCreated?.Invoke();
-        Debug.Log("Create Textures");
+        //Debug.Log("Create Textures");
     }
 
     private void OnDrawGizmos()

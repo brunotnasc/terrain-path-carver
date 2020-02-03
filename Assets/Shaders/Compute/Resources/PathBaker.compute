@@ -1,16 +1,35 @@
 ﻿// *************************************** //
 // Author: Bruno Torres do Nascimento
-// Last modified: --- -- 2019
+// Last modified: Jan 31 2020
 // *************************************** //
 
-////////////// Bit mask |      2      |      1      |      0      |
-#pragma kernel BakePath   QUADRATIC     ITERATIVE     NO_BLENDING
-#pragma kernel BakePath   QUADRATIC     ITERATIVE     USE_BLENDING
-#pragma kernel BakePath   QUADRATIC     ANALYTICAL    NO_BLENDING
-#pragma kernel BakePath   QUADRATIC     ANALYTICAL    USE_BLENDING
+////////////// Bit mask |        16       |        8        |        4        |        2        |       1       |
+#pragma kernel BakePath   QUADRATIC         ITERATIVE         _                 _                 _
+#pragma kernel BakePath   QUADRATIC         ITERATIVE         _                 _                 USE_INCLINATION
+#pragma kernel BakePath   QUADRATIC         ITERATIVE         _                 BLEND_HEIGHT      _
+#pragma kernel BakePath   QUADRATIC         ITERATIVE         _                 BLEND_HEIGHT      USE_INCLINATION
+#pragma kernel BakePath   QUADRATIC         ITERATIVE         BLEND_DISTANCE    _                 _
+#pragma kernel BakePath   QUADRATIC         ITERATIVE         BLEND_DISTANCE    _                 USE_INCLINATION
+#pragma kernel BakePath   QUADRATIC         ITERATIVE         BLEND_DISTANCE    BLEND_HEIGHT      _
+#pragma kernel BakePath   QUADRATIC         ITERATIVE         BLEND_DISTANCE    BLEND_HEIGHT      USE_INCLINATION
 
-#pragma kernel BakePath   CUBIC         ITERATIVE     NO_BLENDING
-#pragma kernel BakePath   CUBIC         ITERATIVE     USE_BLENDING
+#pragma kernel BakePath   QUADRATIC         ANALYTICAL        _                 _                 _
+#pragma kernel BakePath   QUADRATIC         ANALYTICAL        _                 _                 USE_INCLINATION
+#pragma kernel BakePath   QUADRATIC         ANALYTICAL        _                 BLEND_HEIGHT      _
+#pragma kernel BakePath   QUADRATIC         ANALYTICAL        _                 BLEND_HEIGHT      USE_INCLINATION
+#pragma kernel BakePath   QUADRATIC         ANALYTICAL        BLEND_DISTANCE    _                 _
+#pragma kernel BakePath   QUADRATIC         ANALYTICAL        BLEND_DISTANCE    _                 USE_INCLINATION
+#pragma kernel BakePath   QUADRATIC         ANALYTICAL        BLEND_DISTANCE    BLEND_HEIGHT      _
+#pragma kernel BakePath   QUADRATIC         ANALYTICAL        BLEND_DISTANCE    BLEND_HEIGHT      USE_INCLINATION
+
+#pragma kernel BakePath   CUBIC             ITERATIVE         _                 _                 _
+#pragma kernel BakePath   CUBIC             ITERATIVE         _                 _                 USE_INCLINATION
+#pragma kernel BakePath   CUBIC             ITERATIVE         _                 BLEND_HEIGHT      _
+#pragma kernel BakePath   CUBIC             ITERATIVE         _                 BLEND_HEIGHT      USE_INCLINATION
+#pragma kernel BakePath   CUBIC             ITERATIVE         BLEND_DISTANCE    _                 _
+#pragma kernel BakePath   CUBIC             ITERATIVE         BLEND_DISTANCE    _                 USE_INCLINATION
+#pragma kernel BakePath   CUBIC             ITERATIVE         BLEND_DISTANCE    BLEND_HEIGHT      _
+#pragma kernel BakePath   CUBIC             ITERATIVE         BLEND_DISTANCE    BLEND_HEIGHT      USE_INCLINATION
 
 #pragma kernel ClearTexture
 
@@ -20,10 +39,9 @@
 
 RWTexture2D<float4> _TargetTex; /// r: displacement, g: distance, b: height, a: curvature
 float4 _TargetTex_TexelSize;
-//RWStructuredBuffer<float> _CheckEndBuffer;
 
 ///////////////////////// FUNCTIONS //////////
-#define DIV float4(1.0, 1.0/MAX_DISTANCE, 1.0, 1.0/MAX_INCLINATION)
+#define DIV float4(1.0, 1.0/MAX_CURVATURE, 1.0/MAX_DISTANCE, 1.0)
 
 [numthreads(8, 8, 1)]
 void BakePath(uint3 id : SV_DispatchThreadID)
@@ -33,12 +51,14 @@ void BakePath(uint3 id : SV_DispatchThreadID)
     
     float2 heightmapUV = (float2(id.xy) + 0.5) * _TargetTex_TexelSize.xy;
     float2 worldXZPos = heightmapUV * _TerrainSize.xz;
+    float4 positionInfo = EvalPosition(worldXZPos); /// x: height | y: curvature | z: distance | w: str
     FIX_UV(heightmapUV);
-    float terrainHeight = GetTerrainHeight(heightmapUV);
-    float4 roadInfo = GetRoadInfo(worldXZPos, terrainHeight); /// displacement, distance, height, curvature
-    roadInfo.y = abs(roadInfo.y); /// absolute distance
-    roadInfo = (roadInfo * DIV + 1) * 0.5; /// [0 - 1] /// these value are normalized just so they can be viewed in the texture
-    _TargetTex[id.xy] = roadInfo;
+    float displacement = GetPositionDisplacement(positionInfo, GetTerrainHeight(heightmapUV));
+    positionInfo.x = ((positionInfo.x / _TerrainSize.y) - 0.5) * 2.0; /// normalized height [-1, 1]
+    positionInfo.z = abs(positionInfo.z); /// absolute distance
+    positionInfo.w = displacement;
+    positionInfo = (positionInfo * DIV + 1) * 0.5; /// [0 - 1] /// these value are normalized just so they can be viewed in the texture
+    _TargetTex[id.xy] = positionInfo.wzxy;
 }
 
 #undef DIV

@@ -554,7 +554,7 @@ public abstract class GenericBezierSpline : RenderableLine<Vector4>
             GUIUtils.CheckGUIChange(flags, UpdateSplineHandles);
 
             /// Inclination Parameters
-            GUIUtils.DoFloatField("Maximum Inclination:", ref maxLateralInclination, GUIUtils.Slider(0f, 2f, 1f));
+            GUIUtils.DoFloatField("Maximum Inclination:", ref maxLateralInclination, GUIUtils.Slider(-2f, 2f, 1f));
             GUIUtils.DoFloatField("Inclination Multiplier:", ref inclinationMultiplier, GUIUtils.Slider(0f, 100f, 10f));
             GUIUtils.CheckGUIChange(flags, UpdateSplineCurvatures);
 
@@ -756,9 +756,9 @@ public abstract class CubicBezierSpline : GenericBezierSpline
     protected float[] GetInflectionPoints(Vector2 coefA, Vector2 coefB, Vector2 coefC)
     {
         /// f'(t) X f''(t) = 0   =>   At^2 + Bt + C = 0
-        float A = 6 * Utils.MathUtils.Cross2D(coefB, coefA); ///(coefA.y * coefB.x - coefA.x * coefB.y);
-        float B = 6 * Utils.MathUtils.Cross2D(coefC, coefA); ///(coefA.y * coefC.x - coefA.x * coefC.y);
-        float C = 2 * Utils.MathUtils.Cross2D(coefC, coefB); ///(coefB.y * coefC.x - coefB.x * coefC.y);
+        float A = 3 * Utils.MathUtils.Cross2D(coefB, coefA);
+        float B = 3 * Utils.MathUtils.Cross2D(coefC, coefA);
+        float C = 1 * Utils.MathUtils.Cross2D(coefC, coefB);
 
         if (Mathf.Abs(A) < MY_EPSILON) throw new System.Exception("Curve doesn't have roots! (A == 0)");
 

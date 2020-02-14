@@ -50,7 +50,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     - _GroundAlbedo:
         m_Texture: {fileID: 2800000, guid: e01d327ef53994e4583775847e61e2d1, type: 3}
-        m_Scale: {x: 0.3, y: 0.3}
+        m_Scale: {x: 0.1, y: 0.1}
         m_Offset: {x: 0, y: 0}
     - _GroundMetallic:
         m_Texture: {fileID: 2800000, guid: bbdf2d84301c960478d3266810434d47, type: 3}
@@ -73,7 +73,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _HeightMap:
-        m_Texture: {fileID: 0}
+        m_Texture: {fileID: 2800000, guid: 5a51f3143f3eb1040a913ef4246bf0c6, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _HighlandAlbedo:
@@ -222,7 +222,7 @@ Material:
     - _OcclusionStrength: 0.2
     - _Parallax: 0.02
     - _ParallaxStrength: 1
-    - _RenderRoads: 1
+    - _RenderRoads: 0
     - _RoadBumpScale: 0.663
     - _RoadMetalStr: 0.982
     - _RoadOcclusStr: 0.648
@@ -263,7 +263,7 @@ Material:
     - _RoadTint: {r: 1, g: 1, b: 1, a: 1}
     - _RoadTransition: {r: 2, g: 0.2, b: 1, a: 1}
     - _SlopeTint: {r: 1, g: 1, b: 1, a: 1}
-    - _SlopeTransition: {r: 0, g: 0.4, b: 1, a: 1.57}
+    - _SlopeTransition: {r: 0, g: 0.3, b: 1, a: 2}
     - _TerrainSize: {r: 2048, g: 400, b: 2048, a: 0}
     - _Transition2: {r: 0.2, g: 0.9, b: 2, a: 0}
     - _WireframeColor: {r: 0, g: 0, b: 0, a: 1}

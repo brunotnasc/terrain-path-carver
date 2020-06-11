@@ -9,8 +9,8 @@ Material:
   m_PrefabAsset: {fileID: 0}
   m_Name: TerrainMaterialInstanced
   m_Shader: {fileID: 4800000, guid: 219e559202868f94aa0492b3a4c14c04, type: 3}
-  m_ShaderKeywords: _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP _NORMAL_MAP _NORMAL_PER_FRAGMENT
-    _OCCLUSION_MAP _PARALLAX_MAP
+  m_ShaderKeywords: _DETAIL_ALBEDO_MAP _DETAIL_NORMAL_MAP _NORMALMAP _NORMAL_MAP
+    _NORMAL_PER_FRAGMENT _OCCLUSION_MAP _PARALLAX_MAP
   m_LightmapFlags: 1
   m_EnableInstancingVariants: 1
   m_DoubleSidedGI: 0
@@ -73,7 +73,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _HeightMap:
-        m_Texture: {fileID: 2800000, guid: 5a51f3143f3eb1040a913ef4246bf0c6, type: 3}
+        m_Texture: {fileID: 0}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _HighlandAlbedo:
@@ -222,7 +222,7 @@ Material:
     - _OcclusionStrength: 0.2
     - _Parallax: 0.02
     - _ParallaxStrength: 1
-    - _RenderRoads: 0
+    - _RenderRoads: 1
     - _RoadBumpScale: 0.663
     - _RoadMetalStr: 0.982
     - _RoadOcclusStr: 0.648

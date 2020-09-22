@@ -217,12 +217,12 @@ Material:
     - _LateralSmoothing: 1
     - _Metallic: 0.11
     - _Mode: 0
-    - _NormalSampleDistance: 3.75
+    - _NormalSampleDistance: 3.5
     - _NormalStrength: 0.8
     - _OcclusionStrength: 0.2
     - _Parallax: 0.02
     - _ParallaxStrength: 1
-    - _RenderRoads: 1
+    - _RenderRoads: 0
     - _RoadBumpScale: 0.663
     - _RoadMetalStr: 0.982
     - _RoadOcclusStr: 0.648
@@ -267,3 +267,4 @@ Material:
     - _TerrainSize: {r: 2048, g: 400, b: 2048, a: 0}
     - _Transition2: {r: 0.2, g: 0.9, b: 2, a: 0}
     - _WireframeColor: {r: 0, g: 0, b: 0, a: 1}
+  m_BuildTextureStacks: []

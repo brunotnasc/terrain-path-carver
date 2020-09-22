@@ -37,7 +37,7 @@
 
 ///////////////////////// VARIABLES //////////
 
-RWTexture2D<float4> _TargetTex; /// r: displacement, g: distance, b: height, a: curvature
+RWTexture2D<float4> _TargetTex; /// r: displacement, g: distance, b: height, a: inclination
 float4 _TargetTex_TexelSize;
 
 ///////////////////////// FUNCTIONS //////////
@@ -51,7 +51,7 @@ void BakePath(uint3 id : SV_DispatchThreadID)
     
     float2 heightmapUV = (float2(id.xy) + 0.5) * _TargetTex_TexelSize.xy;
     float2 worldXZPos = heightmapUV * _TerrainSize.xz;
-    float4 positionInfo = EvalPosition(worldXZPos); /// x: height | y: curvature | z: distance | w: str
+    float4 positionInfo = EvalPosition(worldXZPos); /// x: height | y: inclination | z: distance | w: str
     FIX_UV(heightmapUV);
     float displacement = GetPositionDisplacement(positionInfo, GetTerrainHeight(heightmapUV));
     positionInfo.x = ((positionInfo.x / _TerrainSize.y) - 0.5) * 2.0; /// normalized height [-1, 1]

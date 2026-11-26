@@ -9,3 +9,5 @@ C# converts input polylines into 3D Bézier splines and indexes the curve segmen
 ## Research
 
 The prototype was developed for *Procedural Editing of Virtual Terrains Using 3D Bézier Curves* by Bruno Torres do Nascimento, Cesar Tadeu Pozzer, and Flavio Paulus Franzin, published at SBGames 2019. [Read the paper (PDF)](https://www.sbgames.org/sbgames2019/files/papers/ComputacaoFull/198326.pdf).
+
+In his [2020 master’s dissertation (UFSM, PDF)](https://repositorio.ufsm.br/bitstream/handle/1/22448/DIS_PPGCC_2020_NASCIMENTO_BRUNO.pdf), Nascimento used the prototype to validate a revised method that approximates cubic Bézier curves with quadratic segments so the GPU can compute point-to-curve distances analytically.

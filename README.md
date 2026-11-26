@@ -1,0 +1,11 @@
+# Terrain Path Carver
+
+A Unity research prototype for shaping terrain along roads, railways, and river channels. Given a heightmap and a path, it cuts into high ground and fills low ground so the terrain follows the path’s elevation.
+
+## How it works
+
+C# converts input polylines into 3D Bézier splines and indexes the curve segments in a spatial hash. An HLSL compute shader checks nearby segments for each heightmap sample and writes a displacement map. Adjustable width and falloff control how the path blends into the surrounding terrain.
+
+## Research
+
+The prototype was developed for *Procedural Editing of Virtual Terrains Using 3D Bézier Curves* by Bruno Torres do Nascimento, Cesar Tadeu Pozzer, and Flavio Paulus Franzin, published at SBGames 2019. [Read the paper (PDF)](https://www.sbgames.org/sbgames2019/files/papers/ComputacaoFull/198326.pdf).

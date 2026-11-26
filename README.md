@@ -12,6 +12,8 @@ C# converts input polylines into 3D Bézier splines and indexes the curve segmen
 
 ## Visual results
 
+[![Watch Bruno Nascimento's terrain carving demo on YouTube](https://i.ytimg.com/vi/p_NPN3WVPjk/hqdefault.jpg)](https://www.youtube.com/watch?v=p_NPN3WVPjk)
+
 [Watch the prototype in action on YouTube](https://www.youtube.com/watch?v=p_NPN3WVPjk). The figures below are from the [SBGames 2019 paper](https://www.sbgames.org/sbgames2019/files/papers/ComputacaoFull/198326.pdf).
 
 <a href="docs/images/road-rail-river.jpg"><img src="docs/images/road-rail-river.jpg" alt="Roads cut into a snowy mountainside, a locomotive on a graded track, and a river channel crossing a valley." width="520"></a>

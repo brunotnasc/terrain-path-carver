@@ -6,6 +6,10 @@ A Unity research prototype for shaping terrain along roads, railways, and river 
 
 C# converts input polylines into 3D Bézier splines and indexes the curve segments in a spatial hash. An HLSL compute shader checks nearby segments for each heightmap sample and writes a displacement map. Adjustable width and falloff control how the path blends into the surrounding terrain.
 
+![Input heightmap and displacement map above two views of the same hillside before and after a winding path is carved.](docs/images/terrain-path-carving.jpg)
+
+*(a) Input heightmap. (b) Displacement map showing cuts in dark tones and fills in light tones. (c–d) Terrain before and after carving. [Nascimento (2020), fig. 9.6](https://repositorio.ufsm.br/bitstream/handle/1/22448/DIS_PPGCC_2020_NASCIMENTO_BRUNO.pdf#page=48), adapted from [Nascimento, Pozzer & Franzin (2019), fig. 11](https://www.sbgames.org/sbgames2019/files/papers/ComputacaoFull/198326.pdf#page=7).*
+
 ## Research
 
 The prototype was developed for *Procedural Editing of Virtual Terrains Using 3D Bézier Curves* by Bruno Torres do Nascimento, Cesar Tadeu Pozzer, and Flavio Paulus Franzin, published at SBGames 2019. [Read the paper (PDF)](https://www.sbgames.org/sbgames2019/files/papers/ComputacaoFull/198326.pdf).

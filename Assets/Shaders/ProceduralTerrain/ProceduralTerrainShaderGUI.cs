@@ -1,8 +1,8 @@
-﻿using UnityEditor;
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Rendering;
 
 #if UNITY_EDITOR
+using UnityEditor;
 public class ProceduralTerrainShaderGUI : ShaderGUI
 {
     enum ContourLines

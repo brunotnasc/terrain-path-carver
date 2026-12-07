@@ -1,8 +1,8 @@
-﻿using UnityEditor;
-using UnityEngine;
+﻿using UnityEngine;
 
 /* Delete this file to remove the AllSky menu item. */
 #if UNITY_EDITOR
+using UnityEditor;
 namespace Com.AllSkyFree
 {
 	public class AllSkyFreeMenu : MonoBehaviour

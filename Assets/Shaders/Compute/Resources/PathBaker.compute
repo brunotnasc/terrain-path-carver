@@ -1,9 +1,4 @@
-﻿// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last modified: Jan 31 2020
-// *************************************** //
-
-////////////// Bit mask |        16       |        8        |        4        |        2        |       1       |
+﻿////////////// Bit mask |        16       |        8        |        4        |        2        |       1       |
 #pragma kernel BakePath   QUADRATIC         ITERATIVE         _                 _                 _
 #pragma kernel BakePath   QUADRATIC         ITERATIVE         _                 _                 USE_INCLINATION
 #pragma kernel BakePath   QUADRATIC         ITERATIVE         _                 BLEND_HEIGHT      _

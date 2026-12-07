@@ -1,9 +1,4 @@
-﻿// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last Modified: Jun 28 19
-// *************************************** //
-
-Shader "My Custom/Terrain Wireframe Instanced"
+﻿Shader "My Custom/Terrain Wireframe Instanced"
 {
 	Properties
 	{

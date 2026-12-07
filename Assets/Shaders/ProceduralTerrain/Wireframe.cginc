@@ -1,8 +1,3 @@
-// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last Modified: Jun 28 19
-// *************************************** //
-
 #if !defined(WIREFRAME_INCLUDED)
     #define WIREFRAME_INCLUDED
 

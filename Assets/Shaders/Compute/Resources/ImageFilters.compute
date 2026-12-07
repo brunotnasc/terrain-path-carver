@@ -1,9 +1,4 @@
-﻿// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last modified: Jun 14 2019
-// *************************************** //
-
-#pragma kernel UnsharpMasking
+﻿#pragma kernel UnsharpMasking
 #pragma kernel Sharpen
 #pragma kernel Contrast
 

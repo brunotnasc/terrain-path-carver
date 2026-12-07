@@ -1,8 +1,3 @@
-// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last Modified: Jun 28 19
-// *************************************** //
-
 #if !defined(TERRAIN_SHADOWS_INCLUDED)
     #define TERRAIN_SHADOWS_INCLUDED
 

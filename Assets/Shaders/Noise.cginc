@@ -1,8 +1,3 @@
-// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last Modified: 13 Jun 19
-// *************************************** //
-
 #if !defined(NOISE_INCLUDED)
 #define NOISE_INCLUDED
 

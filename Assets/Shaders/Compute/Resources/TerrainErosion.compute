@@ -1,9 +1,4 @@
-﻿// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last modified: Jun 14 2019
-// *************************************** //
-
-#pragma kernel ErodeTerrain
+﻿#pragma kernel ErodeTerrain
 
 #include "UnityCG.cginc"
 

@@ -5,13 +5,6 @@ using Unity.Mathematics;
 using UnityEngine;
 using Utils;
 
-/// ************************************************** ///
-/// Autor: Bruno Torres do Nascimento
-/// bruno.t.nasc@gmail.com | brunotn@inf.ufsm.br
-/// 
-/// Last update: Jan 07 2020
-/// ************************************************** ///
-
 [RequireComponent(typeof(LODDistances), typeof(TerrainQuadtree), typeof(TerrainRenderer))]
 public class ProceduralTerrain : MonoBehaviour
 {

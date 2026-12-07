@@ -1,9 +1,4 @@
-﻿// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last modified: Dec 20 2019
-// *************************************** //
-
-#pragma kernel FillTexture
+﻿#pragma kernel FillTexture
 
 #include "UnityCG.cginc"
 #include "../../Noise.cginc"

@@ -1,8 +1,3 @@
-// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last modified: Jun 30 2019
-// *************************************** //
-
 #if !defined(TERRAIN_INPUT_INCLUDED)
     #define TERRAIN_INPUT_INCLUDED
 

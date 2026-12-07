@@ -1,8 +1,3 @@
-// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last Modified: Jan 31 2020
-// *************************************** //
-
 #if !defined(MY_VECTOR_FEATURES_INCLUDED)
     #define MY_VECTOR_FEATURES_INCLUDED
 

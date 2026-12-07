@@ -1,8 +1,3 @@
-// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Date: 4 Mar 19
-// *************************************** //
-
 #if !defined(MY_TRIPLANAR_MAPPING_INCLUDED)
 #define MY_TRIPLANAR_MAPPING_INCLUDED
 

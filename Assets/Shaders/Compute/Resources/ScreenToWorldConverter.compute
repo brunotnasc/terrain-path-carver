@@ -1,9 +1,4 @@
-﻿// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last modified: Apr 16 2019
-// *************************************** //
-
-#pragma kernel SampleScreenPosition
+﻿#pragma kernel SampleScreenPosition
 
 #include "UnityCG.cginc"
 

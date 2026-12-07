@@ -1,8 +1,3 @@
-// *************************************** //
-// Author: Bruno Torres do Nascimento
-// Last Modified: Jun 28 19
-// *************************************** //
-
 #if !defined(TERRAIN_LIGHTING_INCLUDED)
     #define TERRAIN_LIGHTING_INCLUDED
 

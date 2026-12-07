@@ -2,13 +2,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// ************************************************** ///
-/// Autor: Bruno Torres do Nascimento
-/// bruno.t.nasc@gmail.com | brunotn@inf.ufsm.br
-/// 
-/// Last update: Jun 28 2019
-/// ************************************************** ///
-
 public class TerrainRenderer : MonoBehaviour
 {
     public ProceduralTerrain Terrain { get; private set; }

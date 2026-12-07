@@ -3,13 +3,6 @@ using System.Collections.Generic;
 using UnityEngine;
 using System.Runtime.CompilerServices;
 
-/// ************************************************** ///
-/// Autor: Bruno Torres do Nascimento
-/// bruno.t.nasc@gmail.com | brunotn@inf.ufsm.br
-/// 
-/// Last update: Sep 17 2018
-/// ************************************************** ///
-
 public static class TerrainUtils
 {
     /// <summary>

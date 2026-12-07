@@ -2,12 +2,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-/// ************************************************** ///
-/// Autor: Bruno Torres do Nascimento
-/// bruno.t.nasc@gmail.com | brunotn@inf.ufsm.br
-/// 
-/// Last update: Jun 27 2019
-/// ************************************************** ///
 public class LODDistances : MonoBehaviour
 {
     public enum RangeType { Linear, Exponential };

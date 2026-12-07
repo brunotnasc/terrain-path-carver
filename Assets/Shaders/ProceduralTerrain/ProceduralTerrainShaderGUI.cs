@@ -2,13 +2,6 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
-/// ************************************************** ///
-/// Autor: Bruno Torres do Nascimento
-/// bruno.t.nasc@gmail.com | brunotn@inf.ufsm.br
-/// 
-/// Last update: Jul 01 2019
-/// ************************************************** ///
-
 #if UNITY_EDITOR
 public class ProceduralTerrainShaderGUI : ShaderGUI
 {

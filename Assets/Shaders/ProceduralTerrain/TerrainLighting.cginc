@@ -313,7 +313,7 @@
         {
             /// Precomputed values
             float preDistance = abs(GetDistanceValue(i.uv.xy));
-            float preCurvature = abs(GetDistanceValue(i.uv.xy));
+            float preCurvature = abs(GetCurvatureValue(i.uv.xy));
             
             float2 halfTrack = float2(preDistance, preCurvature * preDistance);
 

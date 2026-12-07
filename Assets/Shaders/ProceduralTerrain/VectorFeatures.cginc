@@ -78,7 +78,7 @@
     float DistLineSeg(float2 a, float2 b, float2 p, out float t)
     {
         float2 pa = p - a, ba = b - a;
-        t = saturate(dot(pa, ba) / dot(ba, ba));
+        t = saturate(dot(pa, ba) / max(dot(ba, ba), 1e-8));
         return length(pa - ba * t);
     }
 
@@ -93,7 +93,7 @@
         float2 pa = p - a, ba = b - a;
         s = sign(Cross2D(ba, pa)); /// +1: point on the left | -1: point on the right
         s += s == 0; /// prevent s == 0;
-        t = saturate(dot(pa, ba) / dot(ba, ba));
+        t = saturate(dot(pa, ba) / max(dot(ba, ba), 1e-8));
         return length(pa - ba * t);
     }
 
@@ -134,7 +134,14 @@
         float2 b = p0.xz - 2.0 * p1.xz + p2.xz;
         float2 c = a * 2.0;
         float2 d = p0.xz - pos;
-        float kk = 1.0 / dot(b,b);
+        float b2 = dot(b, b);
+        if (b2 < 1e-8)
+        {
+            float tLine, sLine;
+            float dLine = DistLineSeg(p0.xz, p2.xz, pos, tLine, sLine);
+            return float3(EvalQuadratic2D(p0.yw, p1.yw, p2.yw, tLine), sLine * dLine);
+        }
+        float kk = 1.0 / b2;
         float kx = kk * dot(a,b);
         float ky = kk * (2.0 * dot(a,a) + dot(d,b)) / 3.0;
         float kz = kk * dot(d,a);

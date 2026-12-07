@@ -37,3 +37,12 @@ sysinfo.txt
 # Builds
 *.apk
 *.unitypackage
+
+# Unity logs, local user settings, and auto-generated schemas
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Uu]IElementsSchema/
+UpgradeLog*.htm
+
+# JetBrains Rider
+.idea/
